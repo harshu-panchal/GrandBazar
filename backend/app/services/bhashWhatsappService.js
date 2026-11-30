@@ -10,13 +10,12 @@ const templates = () => ({
   riderTask: process.env.BHASHSMS_TPL_RIDER_TASK || "zinto_rider_task",
 });
 
-// UNVERIFIED: BhashSMS's request/response format was not available when this
-// was written. This follows their legacy (V1) sendmsg script using the
-// BHASHSMS_* env vars; confirm with one real send and adjust ONLY this
-// function (request shape + failure detection) if it differs.
+// Request shape matches the dashboard's "HTTP WA API" page (sendmsg.php,
+// phone WITHOUT 91, sender = approved sender ID such as BUZWAP).
+// Response/failure detection is still unverified: confirm with one real send.
 async function postToBhash({ phone, templateName, params }) {
   const url = `${process.env.BHASHSMS_V1_URL || "https://bhashsms.com/api"}/${
-    process.env.BHASHSMS_UTILITY_SCRIPT || "sendmsgutil.php"
+    process.env.BHASHSMS_UTILITY_SCRIPT || "sendmsg.php"
   }`;
   const { data } = await axios.get(url, {
     params: {
@@ -69,7 +68,7 @@ export async function sendWhatsappTemplate({ phone, template, params }) {
   }
 
   try {
-    const raw = await postToBhash({ phone: to, templateName, params: safeParams });
+    const raw = await postToBhash({ phone: to.slice(2), templateName, params: safeParams });
     if (/error|fail|invalid|reject|not\s/i.test(raw)) return { success: false, error: mapWhatsappFailure(raw) };
     return { success: true };
   } catch (err) {
