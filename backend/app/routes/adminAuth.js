@@ -47,6 +47,10 @@ import {
     updateDeliveryPartner,
     getActiveFleet,
     getUnassignedOrders,
+    getOpenExceptions,
+    acknowledgeExceptionController,
+    resolveException,
+    getOperatorScorecard,
     assignOrderToRider,
     getAdminWalletData,
     getDeliveryTransactions,
@@ -84,6 +88,7 @@ import {
      createStaff,
      updateStaff,
      deleteStaff,
+     disableStaff,
      getLoginActivities,
      terminateSession
  } from "../controller/adminController.js";
@@ -403,6 +408,7 @@ router.get("/staff", verifyToken, allowSuperAdminOnly, getStaff);
 router.post("/staff", verifyToken, allowSuperAdminOnly, createStaff);
 router.put("/staff/:id", verifyToken, allowSuperAdminOnly, updateStaff);
 router.delete("/staff/:id", verifyToken, allowSuperAdminOnly, deleteStaff);
+router.post("/staff/:id/disable", verifyToken, allowSuperAdminOnly, disableStaff);
 
 // Custom Role Management (admin can define multiple roles with their own
 // permission matrices; staff accounts are then assigned to one of them).
@@ -521,6 +527,13 @@ router.put(
 // to load for them.
 router.get("/active-fleet", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery", "operations.monitor"), getActiveFleet);
 router.get("/unassigned-orders", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery", "operations.monitor"), getUnassignedOrders);
+router.get("/exceptions", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.monitor", "operations.intervene", "operations.manage_shops", "operations.payments"), getOpenExceptions);
+router.post("/exceptions/:id/acknowledge", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.monitor", "operations.intervene", "operations.manage_shops", "operations.payments"), acknowledgeExceptionController);
+router.post("/exceptions/:id/resolve", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.monitor", "operations.intervene", "operations.manage_shops", "operations.payments"), resolveException);
+
+// BRD OPR-52: cross-operator reporting, Admin-only (matches the Phase 5
+// approvals-queue decision — this is about an operator, not for one).
+router.get("/operations/scorecard", verifyToken, allowSuperAdminOnly, getOperatorScorecard);
 router.post("/orders/:orderId/assign-rider", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignOrderToRider);
 router.post("/orders/:orderId/assign-guest-courier", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignGuestCourierController);
 router.get("/guest-courier-directory", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), searchGuestCourierDirectoryController);
@@ -590,9 +603,12 @@ router.get("/accountant/audit-pack", verifyToken, allowRoles("admin"), checkAdmi
 // Operations Console — Operator-tier credit/refund with Maker-Checker
 // escalation, and the unified operator audit log.
 router.post("/operations/credits", verifyToken, allowRoles("admin"), checkAdminPermission("operations.intervene"), createCreditController);
-router.get("/operations/approvals", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.manage_shops", "operations.payments"), getApprovalsController);
-router.patch("/operations/approvals/:id/approve", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.manage_shops", "operations.payments"), approveApprovalController);
-router.patch("/operations/approvals/:id/reject", verifyToken, allowRoles("admin"), checkAnyAdminPermission("operations.manage_shops", "operations.payments"), rejectApprovalController);
+// Confirmed decision: every escalated request routes to Admin specifically
+// (not a flexible "next tier") — L3/L4's operations.manage_shops/payments
+// no longer grant access to this queue, only root admin/superadmin do.
+router.get("/operations/approvals", verifyToken, allowSuperAdminOnly, getApprovalsController);
+router.patch("/operations/approvals/:id/approve", verifyToken, allowSuperAdminOnly, approveApprovalController);
+router.patch("/operations/approvals/:id/reject", verifyToken, allowSuperAdminOnly, rejectApprovalController);
 router.get("/operations/audit-log", verifyToken, allowRoles("admin"), checkAdminPermission("operations.monitor"), getOperatorAuditLogController);
 
 export default router;

@@ -88,6 +88,11 @@ const OrderDetail = () => {
     const [externalTracking, setExternalTracking] = useState("");
     const [isAssigningExternal, setIsAssigningExternal] = useState(false);
     const [isReviewingCancel, setIsReviewingCancel] = useState(false);
+    const [revealExpiresAt, setRevealExpiresAt] = useState(null);
+    const [revealSecondsLeft, setRevealSecondsLeft] = useState(0);
+    const [isRevealing, setIsRevealing] = useState(false);
+    const [auditLog, setAuditLog] = useState([]);
+    const [auditLogLoading, setAuditLogLoading] = useState(false);
     const [reassignOpen, setReassignOpen] = useState(false);
     const [reassignCandidates, setReassignCandidates] = useState([]);
     const [reassignLoading, setReassignLoading] = useState(false);
@@ -281,6 +286,66 @@ const OrderDetail = () => {
             setReviewsLoading(false);
         }
     };
+
+    // BRD OPR-17/18: the server masks PII by default and only unmasks it for
+    // the duration of an active RevealWindow — this just drives the button
+    // and the visible countdown; the actual mask/unmask happens server-side
+    // on the next fetchDetail(), same as every other field on this page.
+    useEffect(() => {
+        if (!revealExpiresAt) return;
+        const tick = () => {
+            const secondsLeft = Math.max(0, Math.round((new Date(revealExpiresAt) - Date.now()) / 1000));
+            setRevealSecondsLeft(secondsLeft);
+            if (secondsLeft <= 0) {
+                setRevealExpiresAt(null);
+                fetchDetail();
+            }
+        };
+        tick();
+        const interval = setInterval(tick, 1000);
+        return () => clearInterval(interval);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [revealExpiresAt]);
+
+    const handleRevealAddress = async () => {
+        if (!order || isRevealing) return;
+        setIsRevealing(true);
+        try {
+            const res = await adminApi.revealOrderAddress(order.orderId);
+            setRevealExpiresAt(res.data.result.expiresAt);
+            await fetchDetail();
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Failed to reveal address', 'error');
+        } finally {
+            setIsRevealing(false);
+        }
+    };
+
+    const handleMaskAddressNow = async () => {
+        if (!order) return;
+        try {
+            await adminApi.maskOrderAddress(order.orderId);
+        } catch {
+            // best-effort — the window still auto-expires server-side even if this call fails
+        }
+        setRevealExpiresAt(null);
+        fetchDetail();
+    };
+
+    // Per-order audit trail (BRD OPR-85/86) — reuses the same unified
+    // OperatorAuditLog the Operations Console's own log reads, filtered to
+    // this order. Only fetched for operations-tier admins; a plain Orders
+    // admin with no operations.* permission would 403 on this endpoint, so
+    // the section (and the fetch) is skipped for them instead of erroring.
+    useEffect(() => {
+        if (!order?.orderId || !hasPermission('operations.monitor')) return;
+        setAuditLogLoading(true);
+        adminApi.getOperationsAuditLog({ orderId: order.orderId, limit: 50 })
+            .then((res) => setAuditLog(res.data?.result?.items || []))
+            .catch(() => setAuditLog([]))
+            .finally(() => setAuditLogLoading(false));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [order?.orderId]);
 
     const handleStatusUpdate = async (newStatus) => {
         if (!order || newStatus === getLegacyStatusFromOrder(order) || isUpdatingStatus) return;
@@ -1578,6 +1643,26 @@ const OrderDetail = () => {
                                 <span className="text-[10px] font-bold text-slate-400 flex items-center gap-3">
                                     <Phone className="h-3.5 w-3.5" /> {order.customer?.phone}
                                 </span>
+                                {order.address?.address === 'Area hidden' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRevealAddress}
+                                        disabled={isRevealing}
+                                        className="self-start text-[10px] font-black uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
+                                    >
+                                        {isRevealing ? 'Revealing…' : 'Reveal for rider booking'}
+                                    </button>
+                                )}
+                                {revealExpiresAt && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg">
+                                            Revealed · masks again in {revealSecondsLeft}s
+                                        </span>
+                                        <button type="button" onClick={handleMaskAddressNow} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">
+                                            Mask now
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                 <div className="flex items-center justify-between gap-2 mb-1">
@@ -2462,6 +2547,33 @@ const OrderDetail = () => {
                     </div>
                 </div>
             </Modal>
+
+            {hasPermission('operations.monitor') && (
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 mt-6">
+                    <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-1">Order Activity Log</h3>
+                    <p className="text-xs text-slate-400 mb-3">Every operator action on this order, oldest first. Read-only.</p>
+                    {auditLogLoading ? (
+                        <p className="text-xs text-slate-400">Loading…</p>
+                    ) : auditLog.length === 0 ? (
+                        <p className="text-xs text-slate-400 italic">No operator actions logged for this order yet.</p>
+                    ) : (
+                        <ul className="divide-y divide-slate-100">
+                            {auditLog.map((log) => (
+                                <li key={log._id} className="py-2.5 text-sm flex items-start justify-between gap-3">
+                                    <div>
+                                        <b>{log.actorId?.name || 'Unknown'}</b>
+                                        <span className="text-slate-400"> · {String(log.action || '').replace(/_/g, ' ')}</span>
+                                        {log.reason && <div className="text-slate-400 text-xs mt-0.5">{log.reason}</div>}
+                                    </div>
+                                    <span className="text-slate-400 text-xs whitespace-nowrap">
+                                        {new Date(log.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
         </div>
     );
 };

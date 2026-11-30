@@ -143,6 +143,12 @@ export const getActiveFleet = async (req, res) => {
         $in: ["confirmed", "packed", "shipped", "handed_over_to_logistics", "out_for_delivery"],
       },
     };
+    // Per-operator city scope (Admin/L4 are unscoped by default — cityScope
+    // on the JWT is empty unless the admin explicitly set it on that staff
+    // member; see admin.js's cityScope field).
+    if (Array.isArray(req.user?.cityScope) && req.user.cityScope.length > 0) {
+      query["address.city"] = { $in: req.user.cityScope };
+    }
 
     const [activeOrders, total] = await Promise.all([
       Order.find(query)
@@ -221,6 +227,9 @@ export const getUnassignedOrders = async (req, res) => {
       workflowStatus: "DELIVERY_SEARCH",
       deliveryBoy: null,
     };
+    if (Array.isArray(req.user?.cityScope) && req.user.cityScope.length > 0) {
+      query["address.city"] = { $in: req.user.cityScope };
+    }
 
     const [orders, total] = await Promise.all([
       Order.find(query)

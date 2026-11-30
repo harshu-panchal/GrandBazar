@@ -1,12 +1,24 @@
 import OperatorAuditLog from "../models/operatorAuditLog.js";
 
 export async function createOperatorAuditLog(
-  { action, actorId, actorRole = "", orderId = null, storeId = null, oldValue = null, newValue = null, reason = "" },
+  {
+    action,
+    actorId,
+    actorRole = "",
+    orderId = null,
+    storeId = null,
+    oldValue = null,
+    newValue = null,
+    reason = "",
+    deviceId = "",
+    ip = "",
+    approvedBy = null,
+  },
   { session } = {},
 ) {
   const options = session ? { session } : {};
   const log = await OperatorAuditLog.create(
-    [{ action, actorId, actorRole, orderId, storeId, oldValue, newValue, reason }],
+    [{ action, actorId, actorRole, orderId, storeId, oldValue, newValue, reason, deviceId, ip, approvedBy }],
     options,
   );
   return log[0];

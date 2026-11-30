@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import handleResponse from "../utils/helper.js";
 import User from "../models/customer.js";
 import Seller from "../models/seller.js";
+import Admin from "../models/admin.js";
 import Store from "../models/store.js";
 import { isStoreApproved, loadOwnerStores, pickDefaultActiveStoreId } from "../services/storeService.js";
 import { hasSellerModuleAccess } from "../services/sellerPermissionService.js";
@@ -111,6 +112,22 @@ export const verifyToken = async (req, res, next) => {
           res,
           403,
           "Your account has been suspended or restricted. Please contact customer support.",
+        );
+      }
+    }
+
+    // Root admin/superadmin and custom staff both carry scope: "admin". A
+    // staff member's JWT lives up to 7 days (generateToken), so disabling
+    // them (set accessExpiresAt to now/a past date) must be checked live on
+    // every request here, not only at the next login — otherwise "disable
+    // this operator" would silently wait up to 7 days to take effect.
+    if (decoded.scope === "admin") {
+      const adminDoc = await Admin.findById(decoded.id).select("accessExpiresAt").lean();
+      if (adminDoc?.accessExpiresAt && new Date(adminDoc.accessExpiresAt) <= new Date()) {
+        return handleResponse(
+          res,
+          403,
+          "Your access has expired or been disabled. Contact the platform owner.",
         );
       }
     }

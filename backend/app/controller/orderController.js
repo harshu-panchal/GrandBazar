@@ -11,7 +11,12 @@ import CheckoutGroup from "../models/checkoutGroup.js";
 import Payout from "../models/payout.js";
 import OrderOtp from "../models/orderOtp.js";
 import handleResponse, { isAdminScopedUser } from "../utils/helper.js";
-import { maskOrderForViewer, maskOrdersForViewer } from "../services/orderMaskingService.js";
+import {
+  maskOrderForViewer,
+  maskOrdersForViewer,
+  openRevealWindow,
+  closeRevealWindow,
+} from "../services/orderMaskingService.js";
 import { redactDeliveredCustomerDetails } from "../services/deliveryOrderPrivacyService.js";
 import getPagination from "../utils/pagination.js";
 import { WORKFLOW_STATUS, DEFAULT_SELLER_TIMEOUT_MS } from "../constants/orderWorkflow.js";
@@ -737,7 +742,8 @@ export const getOrderDetails = async (req, res) => {
     }
 
     const viewerSafeOrder = redactDeliveredCustomerDetails(order, req.user);
-    return handleResponse(res, 200, "Order details fetched", maskOrderForViewer(attachDisplayStatus(viewerSafeOrder), req.user));
+    const maskedOrder = await maskOrderForViewer(attachDisplayStatus(viewerSafeOrder), req.user);
+    return handleResponse(res, 200, "Order details fetched", maskedOrder);
   } catch (error) {
     console.error(`[ORDER_ERROR] Error fetching order details:`, error);
     return handleResponse(res, 500, error.message);
@@ -2708,7 +2714,7 @@ export const getSellerOrders = async (req, res) => {
     });
 
 
-    const sanitizedOrders = maskOrdersForViewer(
+    const sanitizedOrders = await maskOrdersForViewer(
       isAdminScope ? orders : orders.map((o) => sanitizeCommissionFieldsForSeller(o)),
       req.user,
     );
@@ -2942,5 +2948,37 @@ export const uploadReturnPickupProof = async (req, res) => {
     });
   } catch (error) {
     return handleResponse(res, 500, error.message);
+  }
+};
+
+// BRD OPR-17: open a time-boxed, logged PII reveal window for this operator
+// on this one order. Route-level permission check (any operations.* tier)
+// happens before this handler runs; this just resolves the window and
+// returns its expiry so the frontend can run its own countdown.
+export const revealOrderAddress = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { reason = "" } = req.body || {};
+    const { expiresAt, durationSeconds } = await openRevealWindow({
+      operatorId: req.user.id,
+      orderIdOrCode: orderId,
+      reason,
+    });
+    return handleResponse(res, 200, "Address revealed", { expiresAt, durationSeconds });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+// BRD OPR-18: end the reveal early (explicit re-mask action, rider booked,
+// or the frontend tab/session closing) rather than waiting out the window.
+export const maskOrderAddress = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { reason = "" } = req.body || {};
+    const result = await closeRevealWindow({ operatorId: req.user.id, orderIdOrCode: orderId, reason });
+    return handleResponse(res, 200, "Address masked", result);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };

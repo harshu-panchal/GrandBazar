@@ -50,6 +50,47 @@ const adminSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // Permission keys this admin may only REQUEST (not execute directly) —
+    // a key here routes the action to an ApprovalRequest instead of running
+    // it, mirroring allowedPermissions' "on" set as the BRD's third,
+    // "request" switch state. A key in both arrays is treated as "on"
+    // (allowedPermissions wins); a key in neither is "off".
+    requestOnlyPermissions: {
+      type: [String],
+      default: [],
+    },
+    // Per-operator ceilings, overriding AdminRole.moneyLimit when set.
+    // null = inherit the role's limit (existing resolveMoneyLimit behavior).
+    moneyLimitPerOrder: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    moneyLimitPerDay: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    // After this date the account can no longer authenticate, independent of
+    // password validity — for temporary/contract operators. null = no expiry.
+    accessExpiresAt: {
+      type: Date,
+      default: null,
+    },
+    // Order/seller queries are filtered to these cities when non-empty.
+    // Empty = unscoped (matches today's behavior for every existing admin).
+    cityScope: {
+      type: [String],
+      default: [],
+    },
+    // How long a PII reveal window (RevealWindow) stays open for this
+    // operator once they request one. null = platform default
+    // (REVEAL_WINDOW_DEFAULT_SECONDS, orderMaskingService.js).
+    revealWindowSeconds: {
+      type: Number,
+      default: null,
+      min: 1,
+    },
     isVerified: {
       type: Boolean,
       default: true, // Internal admins might be verified by default or via admin code

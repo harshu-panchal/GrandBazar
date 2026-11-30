@@ -1,5 +1,5 @@
 import express from "express";
-import { verifyToken, allowRoles, checkAdminPermission, checkSubSellerPermission } from "../../middleware/authMiddleware.js";
+import { verifyToken, allowRoles, checkAdminPermission, checkAnyAdminPermission, checkSubSellerPermission } from "../../middleware/authMiddleware.js";
 import {
   listCampaigns,
   createCampaign,
@@ -30,10 +30,16 @@ const router = express.Router();
 router.get("/public/validate-referral-code", validateReferralCode);
 
 // Admin routes
-router.get("/admin/campaigns", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), listCampaigns);
+// BRD OPR-29: an L1 operator should be grantable "start/stop pre-approved
+// campaigns" WITHOUT the full marketing.* management access createCampaign/
+// updateCampaign/deleteCampaign still require — marketing.reward_campaigns
+// (already a key in the frontend's PERMISSION_TREE, previously unwired to
+// any backend check) now satisfies read + status-toggle only; budget and
+// every other campaign field stay behind the broader "marketing" grant.
+router.get("/admin/campaigns", verifyToken, allowRoles("admin", "superadmin"), checkAnyAdminPermission("marketing", "marketing.reward_campaigns"), listCampaigns);
 router.post("/admin/campaigns", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), createCampaign);
 router.put("/admin/campaigns/:id", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), updateCampaign);
-router.put("/admin/campaigns/:id/status", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), updateCampaignStatus);
+router.put("/admin/campaigns/:id/status", verifyToken, allowRoles("admin", "superadmin"), checkAnyAdminPermission("marketing", "marketing.reward_campaigns"), updateCampaignStatus);
 router.delete("/admin/campaigns/:id", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), deleteCampaign);
 router.get("/admin/analytics", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), getAdminAnalytics);
 router.get("/admin/settlements", verifyToken, allowRoles("admin", "superadmin"), checkAdminPermission("marketing"), getAdminSettlements);

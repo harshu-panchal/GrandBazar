@@ -192,6 +192,10 @@ export const adminApi = {
     getOrderDetails: (orderId) => axiosInstance.get(`/orders/details/${orderId}`),
     getOrderReviews: (orderId, params) => axiosInstance.get(`/reviews/order/${orderId}`, { params }),
     updateOrderStatus: (orderId, data) => axiosInstance.put(`/orders/status/${orderId}`, data),
+    revealOrderAddress: (orderId, reason) =>
+        axiosInstance.post(`/orders/${orderId}/reveal-address`, { reason }),
+    maskOrderAddress: (orderId, reason) =>
+        axiosInstance.post(`/orders/${orderId}/mask-address`, { reason }),
     getOrderReassignCandidates: (orderId) =>
         axiosInstance.get(`/orders/${orderId}/reassign-candidates`),
     reassignOrderStore: (orderId, data) =>
@@ -235,6 +239,10 @@ export const adminApi = {
     updateDeliveryPartner: (id, data) => axiosInstance.put(`/admin/delivery-partners/${id}`, data),
     getActiveFleet: (params) => axiosInstance.get('/admin/active-fleet', { params }),
     getUnassignedOrders: (params) => axiosInstance.get('/admin/unassigned-orders', { params }),
+    getOperatorScorecard: (params) => axiosInstance.get('/admin/operations/scorecard', { params }),
+    getExceptionQueue: () => axiosInstance.get('/admin/exceptions'),
+    acknowledgeException: (id) => axiosInstance.post(`/admin/exceptions/${id}/acknowledge`),
+    resolveException: (id, note) => axiosInstance.post(`/admin/exceptions/${id}/resolve`, { note }),
     assignOrderToRider: (orderId, riderId, reason = '') => axiosInstance.post(`/admin/orders/${orderId}/assign-rider`, { riderId, reason }),
     assignGuestCourier: (orderId, data) => axiosInstance.post(`/admin/orders/${orderId}/assign-guest-courier`, data),
     searchGuestCourierDirectory: (phone, limit = 10) => axiosInstance.get('/admin/guest-courier-directory', { params: { phone, limit } }),
@@ -314,6 +322,7 @@ export const adminApi = {
     createStaff: (data) => axiosInstance.post('/admin/staff', data),
     updateStaff: (id, data) => axiosInstance.put(`/admin/staff/${id}`, data),
     deleteStaff: (id) => axiosInstance.delete(`/admin/staff/${id}`),
+    disableStaff: (id, reason) => axiosInstance.post(`/admin/staff/${id}/disable`, { reason }),
 
     // Custom Admin Roles
     getAdminRoles: () => axiosInstance.get('/admin/roles'),

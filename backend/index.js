@@ -64,6 +64,10 @@ import {
   getComplaintSlaJobInterval,
 } from "./app/jobs/complaintSlaJob.js";
 import {
+  getExceptionQueueJobHandler,
+  getExceptionQueueJobInterval,
+} from "./app/jobs/exceptionQueueJob.js";
+import {
   getSettlementReadyJobHandler,
   getSettlementReadyJobInterval,
 } from "./app/jobs/settlementReadyJob.js";
@@ -366,6 +370,14 @@ async function startScheduler() {
     'complaintSlaJob',
     getComplaintSlaJobInterval(),
     getComplaintSlaJobHandler()
+  );
+
+  // Operator exception queue: auto-close entries whose stall (seller
+  // timeout, OTP handoff failure) has cleared since they were raised.
+  registerScheduledJob(
+    'exceptionQueueJob',
+    getExceptionQueueJobInterval(),
+    getExceptionQueueJobHandler()
   );
 
   // Settlement READY sweep: mark orders READY when the 4 checks turn green.

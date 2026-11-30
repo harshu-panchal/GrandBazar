@@ -81,7 +81,11 @@ function verifyPendingToken(token) {
 // provisions everything else risks locking the whole platform out if email
 // isn't configured yet.
 export async function adminRequiresTwoFactor(admin) {
-  if (admin.role === "superadmin") return true;
+  // Confirmed requirement: 2FA is mandatory for root Admin and superadmin,
+  // and for any custom role (L3/L4 operators) the platform owner flags with
+  // AdminRole.requiresTwoFactor — root "admin" was previously exempt unless
+  // it happened to carry a customRoleId, which no root account does.
+  if (admin.role === "admin" || admin.role === "superadmin") return true;
   if (!admin.customRoleId) return false;
   const role = await AdminRole.findById(admin.customRoleId).select("requiresTwoFactor").lean();
   return Boolean(role?.requiresTwoFactor);

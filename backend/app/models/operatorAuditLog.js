@@ -50,6 +50,23 @@ const operatorAuditLogSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    // Captured server-side from the request (never trust a client-sent
+    // value) for the BRD's "who, what, when, device/IP" audit requirement.
+    deviceId: {
+      type: String,
+      default: "",
+    },
+    ip: {
+      type: String,
+      default: "",
+    },
+    // Set only when this action executed after a separate approval step
+    // (e.g. an escalated credit/refund) — the reviewer, distinct from actorId.
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
   },
   { timestamps: true },
 );

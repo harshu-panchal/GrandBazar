@@ -1,6 +1,8 @@
+import mongoose from "mongoose";
 import ApprovalRequest from "../../models/approvalRequest.js";
 import AdminRole from "../../models/adminRole.js";
 import Order from "../../models/order.js";
+import LedgerEntry from "../../models/ledgerEntry.js";
 import { creditWallet } from "./walletService.js";
 import { createLedgerEntry } from "./ledgerService.js";
 import { createOperatorAuditLog } from "../operatorAuditLogService.js";
@@ -25,16 +27,45 @@ async function resolveOrderOrThrow(orderIdOrCode) {
 }
 
 // Root admin/superadmin bypass the limit entirely (matches checkAdminPermission's
-// existing root-bypass convention). A role with no AdminRole doc (legacy/
-// bootstrap staff) is treated as unlimited too, since there's nothing to cap it
-// against — same "fail open for legacy accounts" behavior staffController.js
-// already relies on elsewhere.
+// existing root-bypass convention). A per-operator override (admin.js's
+// moneyLimitPerOrder, signed onto the JWT the same way allowedPermissions
+// is) always wins over the role's limit when set. Below that, a role with
+// no AdminRole doc now fails CLOSED (0, not Infinity) — the confirmed "new
+// operator starts at 0/Off" rule; every real operations.* caller holds a
+// customRoleId (the operator_l1..l4 roles or a custom one), so this only
+// tightens an edge case, not a path any legitimate operator takes.
 async function resolveMoneyLimit(actor) {
   if (actor.role === "admin" || actor.role === "superadmin") return Infinity;
-  if (!actor.customRoleId) return Infinity;
+  if (actor.moneyLimitPerOrder !== undefined && actor.moneyLimitPerOrder !== null) {
+    return Number(actor.moneyLimitPerOrder);
+  }
+  if (!actor.customRoleId) return 0;
   const role = await AdminRole.findById(actor.customRoleId).lean();
-  if (!role || role.moneyLimit === null || role.moneyLimit === undefined) return Infinity;
+  if (!role || role.moneyLimit === null || role.moneyLimit === undefined) return 0;
   return Number(role.moneyLimit);
+}
+
+// Per-operator daily cap (admin.js's moneyLimitPerDay) — unset = no daily
+// cap, only the per-order limit applies. Summed from LedgerEntry rather
+// than a separate counter: every executed credit/refund already writes one
+// (executeCredit below), so this stays correct even across restarts/retries
+// with no new collection to keep in sync.
+async function resolveDailySpend(actorId) {
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  const [result] = await LedgerEntry.aggregate([
+    {
+      $match: {
+        actorType: OWNER_TYPE.ADMIN,
+        actorId: new mongoose.Types.ObjectId(String(actorId)),
+        type: { $in: [LEDGER_TRANSACTION_TYPE.REFUND, LEDGER_TRANSACTION_TYPE.ADJUSTMENT] },
+        direction: LEDGER_DIRECTION.CREDIT,
+        createdAt: { $gte: startOfDay },
+      },
+    },
+    { $group: { _id: null, total: { $sum: "$amount" } } },
+  ]);
+  return Number(result?.total || 0);
 }
 
 async function executeCredit({ orderId, amount, type, reason, actor, approvalRequestId = null }) {
@@ -94,7 +125,22 @@ export async function requestCreditOrEscalate({ orderId, amount, reason, type = 
   }
 
   const moneyLimit = await resolveMoneyLimit(actor);
-  if (normalizedAmount <= moneyLimit) {
+  const withinPerOrderLimit = normalizedAmount <= moneyLimit;
+
+  // Daily cap is separate from and in addition to the per-order limit —
+  // either one being exceeded escalates. Root admin/superadmin have no
+  // daily cap (moneyLimit is already Infinity for them, so this never
+  // matters), and an operator with no moneyLimitPerDay set has no cap
+  // either (BRD sample ₹5,000/day was never confirmed as a real number —
+  // this only applies once an Admin actually sets one per operator).
+  const dailyLimit =
+    actor.moneyLimitPerDay !== undefined && actor.moneyLimitPerDay !== null
+      ? Number(actor.moneyLimitPerDay)
+      : null;
+  const withinDailyLimit =
+    dailyLimit === null || (await resolveDailySpend(actor.id)) + normalizedAmount <= dailyLimit;
+
+  if (withinPerOrderLimit && withinDailyLimit) {
     return executeCredit({ orderId, amount: normalizedAmount, type, reason, actor });
   }
 

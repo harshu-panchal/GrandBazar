@@ -31,6 +31,8 @@ import {
   updateReturnStatus,
   uploadReturnPickupProof,
   getOrderInvoice,
+  revealOrderAddress,
+  maskOrderAddress,
 } from "../controller/orderController.js";
 import {
   createOrderWithFinancialSnapshot,
@@ -727,6 +729,34 @@ router.put(
   checkAnyAdminPermission("logistics:override", "operations.manage_shops"),
   requireReason,
   adminLogisticsOverride,
+);
+
+// BRD OPR-17/18: time-boxed PII reveal, available to any operations tier
+// (L1-L4) — masking itself is enforced in orderMaskingService regardless of
+// which tier opens the window.
+router.post(
+  "/:orderId/reveal-address",
+  verifyToken,
+  allowRoles("admin"),
+  checkAnyAdminPermission(
+    "operations.monitor",
+    "operations.intervene",
+    "operations.manage_shops",
+    "operations.payments",
+  ),
+  revealOrderAddress,
+);
+router.post(
+  "/:orderId/mask-address",
+  verifyToken,
+  allowRoles("admin"),
+  checkAnyAdminPermission(
+    "operations.monitor",
+    "operations.intervene",
+    "operations.manage_shops",
+    "operations.payments",
+  ),
+  maskOrderAddress,
 );
 
 router.get(

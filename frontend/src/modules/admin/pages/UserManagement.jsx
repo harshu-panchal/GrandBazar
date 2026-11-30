@@ -279,6 +279,20 @@ const emptyStaffForm = {
   password: '',
   customRoleId: '',
   allowedPermissions: [],
+  requestOnlyPermissions: [],
+  moneyLimitPerOrder: '',
+  moneyLimitPerDay: '',
+  accessExpiresAt: '',
+  cityScope: '',
+};
+
+// YYYY-MM-DD for a <input type="date">, local to avoid a UTC day-shift.
+const toDateInputValue = (value) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const tzOffsetMs = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - tzOffsetMs).toISOString().slice(0, 10);
 };
 
 // Mirrors the 4 operator tiers seeded on boot as system AdminRoles
@@ -542,8 +556,29 @@ const UserManagement = () => {
       password: '',
       customRoleId: resolvedRoleId,
       allowedPermissions: staff.allowedPermissions || [],
+      requestOnlyPermissions: staff.requestOnlyPermissions || [],
+      moneyLimitPerOrder: staff.moneyLimitPerOrder == null ? '' : String(staff.moneyLimitPerOrder),
+      moneyLimitPerDay: staff.moneyLimitPerDay == null ? '' : String(staff.moneyLimitPerDay),
+      accessExpiresAt: toDateInputValue(staff.accessExpiresAt),
+      cityScope: (staff.cityScope || []).join(', '),
     });
     setIsStaffOpen(true);
+  };
+
+  const isStaffDisabled = (staff) =>
+    Boolean(staff.accessExpiresAt && new Date(staff.accessExpiresAt) <= new Date());
+
+  const handleStaffDisableNow = async (staff) => {
+    if (!window.confirm(`Disable ${staff.name}? They'll be logged out and blocked from logging back in immediately.`)) return;
+    try {
+      const res = await adminApi.disableStaff(staff._id);
+      if (res?.data?.success) {
+        toast.success('Staff member disabled');
+        fetchStaff();
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Failed to disable staff member');
+    }
   };
 
   const handleStaffRoleChange = (roleId) => {
@@ -579,6 +614,14 @@ const UserManagement = () => {
         email: staffForm.email,
         customRoleId: staffForm.customRoleId,
         allowedPermissions: staffForm.allowedPermissions,
+        requestOnlyPermissions: staffForm.requestOnlyPermissions,
+        moneyLimitPerOrder: staffForm.moneyLimitPerOrder === '' ? null : Number(staffForm.moneyLimitPerOrder),
+        moneyLimitPerDay: staffForm.moneyLimitPerDay === '' ? null : Number(staffForm.moneyLimitPerDay),
+        accessExpiresAt: staffForm.accessExpiresAt || null,
+        cityScope: staffForm.cityScope
+          .split(',')
+          .map((c) => c.trim())
+          .filter(Boolean),
       };
       if (staffForm.password) payload.password = staffForm.password;
 
@@ -809,6 +852,9 @@ const UserManagement = () => {
                                 {isSelf && (
                                   <span className="bg-indigo-50 text-indigo-600 text-[10px] px-2 py-0.5 rounded-full font-bold">You</span>
                                 )}
+                                {isStaffDisabled(staff) && (
+                                  <span className="bg-red-50 text-red-600 text-[10px] px-2 py-0.5 rounded-full font-bold uppercase">Disabled</span>
+                                )}
                               </div>
                               <span className="text-xs text-slate-400 font-medium block">{staff.email}</span>
                             </div>
@@ -841,6 +887,11 @@ const UserManagement = () => {
                             {!isOriginalAdmin && (
                               <button onClick={() => openEditStaff(staff)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all" title="Edit Permissions">
                                 <HiOutlinePencil className="h-5 w-5" />
+                              </button>
+                            )}
+                            {!isSelf && !isOriginalAdmin && !isStaffDisabled(staff) && (
+                              <button onClick={() => handleStaffDisableNow(staff)} className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all" title="Disable now (instant logout, blocks login)">
+                                <HiOutlineLockClosed className="h-5 w-5" />
                               </button>
                             )}
                             {!isSelf && !isOriginalAdmin && (
@@ -1172,6 +1223,75 @@ const UserManagement = () => {
                     selected={staffForm.allowedPermissions}
                     onChange={(next) => setStaffForm((p) => ({ ...p, allowedPermissions: next }))}
                   />
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider">Request-Only Permissions</h4>
+                  <p className="text-slate-400 text-[11px] mt-0.5 mb-3">
+                    A key picked here isn't granted directly — using it sends a request for Admin approval instead of running immediately. Ignored for anything also checked above (that wins as "on").
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ALL_PERMISSION_KEYS.map((key) => {
+                      const on = staffForm.requestOnlyPermissions.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() =>
+                            setStaffForm((p) => ({
+                              ...p,
+                              requestOnlyPermissions: on
+                                ? p.requestOnlyPermissions.filter((k) => k !== key)
+                                : [...p.requestOnlyPermissions, key],
+                            }))
+                          }
+                          className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border transition-all ${
+                            on
+                              ? 'bg-amber-50 text-amber-700 border-amber-300'
+                              : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          {key.replace(/_/g, ' ')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <h4 className="text-sm font-black text-slate-800 uppercase tracking-wider">Access &amp; Limits</h4>
+                  <p className="text-slate-400 text-[11px] mt-0.5 mb-3">Per-operator overrides — leave blank to fall back to the role's defaults.</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-wider text-slate-400">Credit/Refund Limit Per Order (₹)</label>
+                      <input type="number" min="0" placeholder="Role default"
+                        value={staffForm.moneyLimitPerOrder}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, moneyLimitPerOrder: e.target.value }))}
+                        className={inputBase} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-wider text-slate-400">Credit/Refund Limit Per Day (₹)</label>
+                      <input type="number" min="0" placeholder="No daily cap"
+                        value={staffForm.moneyLimitPerDay}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, moneyLimitPerDay: e.target.value }))}
+                        className={inputBase} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-wider text-slate-400">Access Expires On</label>
+                      <input type="date"
+                        value={staffForm.accessExpiresAt}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, accessExpiresAt: e.target.value }))}
+                        className={inputBase} />
+                      <p className="text-[10px] text-slate-400">For temporary/contract staff. Blank = no expiry.</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black uppercase tracking-wider text-slate-400">City Scope</label>
+                      <input type="text" placeholder="e.g. Bengaluru, Mysuru (blank = all cities)"
+                        value={staffForm.cityScope}
+                        onChange={(e) => setStaffForm((p) => ({ ...p, cityScope: e.target.value }))}
+                        className={inputBase} />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="border-t border-slate-100 pt-6 flex items-center justify-end gap-3 shrink-0">

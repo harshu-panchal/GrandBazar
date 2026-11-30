@@ -17,6 +17,7 @@ import {
   SELLER_ACCEPT_DEADLINE_MS,
 } from "../constants/orderWorkflow.js";
 import { compensateOrderCancellation } from "./orderCompensation.js";
+import { enterException } from "./exceptionQueueService.js";
 import { resolveSiblingStoreIds } from "./storeService.js";
 import {
   sellerTimeoutQueue,
@@ -1712,6 +1713,14 @@ export async function processSellerTimeoutJob({ orderId }) {
     );
     if (!bumped) return; // state changed under us (accept/cancel raced)
 
+    // Confirmed fallback trigger: seller-accept timeout with no response —
+    // give operators visibility from the first missed reminder, not just
+    // at the final 24h auto-cancel. Auto-resolved by exceptionQueueJob.js
+    // once the seller accepts or the order is cancelled.
+    if (bumped.sellerReminderCount >= 1) {
+      await enterException({ orderId: bumped._id, orderCode: bumped.orderId, reason: "seller_timeout" });
+    }
+
     try {
       await scheduleSellerTimeoutJob(orderId, delayMs);
     } catch (e) {
@@ -2578,6 +2587,10 @@ export async function verifyHandoffOtpAndDeliver(deliveryId, orderId, code) {
     throw err;
   }
   if (otp.attempts >= otp.maxAttempts) {
+    // Confirmed fallback trigger: repeated OTP handoff failure — the rider
+    // is stuck at the customer's door with no way to complete delivery
+    // through the app until an operator steps in.
+    await enterException({ orderId: order._id, orderCode: orderId, reason: "otp_handoff_failed" });
     const err = new Error("Too many OTP attempts");
     err.statusCode = 429;
     throw err;
@@ -2585,7 +2598,14 @@ export async function verifyHandoffOtpAndDeliver(deliveryId, orderId, code) {
 
   const match = OrderOtp.hashCode(String(code)) === otp.codeHash;
   if (!match) {
-    await OrderOtp.updateOne({ _id: otp._id }, { $inc: { attempts: 1 } });
+    const { attempts } = await OrderOtp.findOneAndUpdate(
+      { _id: otp._id },
+      { $inc: { attempts: 1 } },
+      { new: true },
+    ).select("attempts");
+    if (attempts >= otp.maxAttempts) {
+      await enterException({ orderId: order._id, orderCode: orderId, reason: "otp_handoff_failed" });
+    }
     const err = new Error("Invalid OTP");
     err.statusCode = 400;
     throw err;

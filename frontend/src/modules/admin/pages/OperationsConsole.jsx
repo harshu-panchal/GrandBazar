@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { Link } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
 import PageHeader from "@shared/components/ui/PageHeader";
@@ -9,6 +10,7 @@ import {
   HiOutlineClipboardDocumentCheck,
   HiOutlineBanknotes,
   HiOutlineClock,
+  HiOutlineExclamationTriangle,
 } from "react-icons/hi2";
 import { toast } from "sonner";
 import { useAuth } from "@core/context/AuthContext";
@@ -45,6 +47,7 @@ const OperationsConsole = () => {
 
   const [unassigned, setUnassigned] = useState({ items: [], total: 0 });
   const [fleet, setFleet] = useState({ items: [], total: 0 });
+  const [exceptions, setExceptions] = useState([]);
   const [approvals, setApprovals] = useState({ items: [], total: 0 });
   const [auditLog, setAuditLog] = useState({ items: [] });
   const [roles, setRoles] = useState([]);
@@ -57,17 +60,21 @@ const OperationsConsole = () => {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const wantsApprovals = can("operations.manage_shops") || can("operations.payments");
+      // Confirmed decision: escalated requests route to Admin specifically,
+      // not L3/L4 — this queue is now Admin-only server-side too (see
+      // adminAuth.js's /operations/approvals routes).
+      const wantsApprovals = isOwner;
       // allSettled, not all: a lower tier that's missing one permission (or a
       // single flaky call) must not blank the entire console for every other
       // panel it IS allowed to see — Promise.all previously meant one 403
       // (e.g. operator_l1 lacking a permission some panel needed) failed
       // everything.
-      const [unassignedRes, fleetRes, auditRes, approvalsRes] = await Promise.allSettled([
+      const [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes] = await Promise.allSettled([
         adminApi.getUnassignedOrders({ limit: 10 }),
         adminApi.getActiveFleet({ limit: 10 }),
         adminApi.getOperationsAuditLog({ limit: 10 }),
         wantsApprovals ? adminApi.getOperationsApprovals({ status: "pending", limit: 10 }) : Promise.resolve(null),
+        adminApi.getExceptionQueue(),
       ]);
 
       if (unassignedRes.status === "fulfilled" && unassignedRes.value?.data?.success) {
@@ -82,8 +89,11 @@ const OperationsConsole = () => {
       if (approvalsRes.status === "fulfilled" && approvalsRes.value?.data?.success) {
         setApprovals(approvalsRes.value.data.result || { items: [], total: 0 });
       }
+      if (exceptionsRes.status === "fulfilled" && exceptionsRes.value?.data?.success) {
+        setExceptions(exceptionsRes.value.data.result || []);
+      }
 
-      const failed = [unassignedRes, fleetRes, auditRes, approvalsRes].find((r) => r.status === "rejected");
+      const failed = [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes].find((r) => r.status === "rejected");
       if (failed) {
         toast.error(failed.reason?.response?.data?.message || "Some Operations Console panels failed to load");
       }
@@ -161,6 +171,43 @@ const OperationsConsole = () => {
     }
   };
 
+  // "Acknowledge" (claim), scoped to exceptions: the automated pipeline
+  // handles every routine order with no operator involved at all, so
+  // there's nothing meaningful to acknowledge on those — this just lets one
+  // operator claim a stuck order so the team doesn't duplicate effort.
+  const handleAcknowledgeException = async (id) => {
+    try {
+      await adminApi.acknowledgeException(id);
+      fetchAll();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to acknowledge exception");
+    }
+  };
+
+  // Manual close for an exception the operator resolved out-of-band (a
+  // phone call, not a system action) — see exceptionQueueService.js. Most
+  // entries close themselves once the underlying stall clears; this is
+  // only for the ones that need a human to say "handled".
+  const handleResolveException = async (id) => {
+    const note = window.prompt("How was this resolved? (required)");
+    if (!note || !note.trim()) {
+      toast.error("A reason is required to resolve an exception");
+      return;
+    }
+    try {
+      await adminApi.resolveException(id, note);
+      toast.success("Exception resolved");
+      fetchAll();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to resolve exception");
+    }
+  };
+
+  const EXCEPTION_REASON_LABELS = {
+    seller_timeout: "Seller not responding",
+    otp_handoff_failed: "OTP handoff stuck",
+  };
+
   const moneyLimitLabel = useMemo(() => {
     if (isOwner) return "Unlimited";
     if (myMoneyLimit === undefined) return "Loading…";
@@ -184,11 +231,49 @@ const OperationsConsole = () => {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Unassigned Orders" value={unassigned.total} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" />
         <StatCard label="Active Deliveries" value={fleet.total} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" />
-        {(can("operations.manage_shops") || can("operations.payments")) && (
+        {isOwner && (
           <StatCard label="Pending Approvals" value={approvals.total} icon={HiOutlineClipboardDocumentCheck} color="text-red-600" bg="bg-red-50" />
         )}
         <StatCard label="Your Credit Limit" value={moneyLimitLabel} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
+        <StatCard label="Action Required" value={exceptions.length} icon={HiOutlineExclamationTriangle} color="text-orange-600" bg="bg-orange-50" />
       </div>
+
+      {exceptions.length > 0 && (
+        <Card className="border-none shadow-sm border-l-4 border-orange-400">
+          <div className="p-4 border-b border-gray-100">
+            <h3 className="font-semibold text-slate-800">Action Required</h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Orders where the automated flow stalled waiting on a seller or a delivery handoff — step in manually, then resolve.
+            </p>
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {exceptions.map((ex) => (
+              <li key={ex._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+                <div>
+                  <Link to={`/admin/orders/view/${ex.orderCode || ex.orderId}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">
+                    #{formatOrderId(ex.orderCode || ex.orderId)}
+                  </Link>
+                  <span className="text-slate-400"> · {EXCEPTION_REASON_LABELS[ex.reason] || ex.reason}</span>
+                  <div className="text-slate-400 text-xs">
+                    Since {formatTime(ex.enteredExceptionAt)}
+                    {ex.acknowledgedBy && <> · Claimed by {ex.acknowledgedBy.name}</>}
+                  </div>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  {!ex.acknowledgedBy && (
+                    <button onClick={() => handleAcknowledgeException(ex._id)} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap">
+                      Acknowledge
+                    </button>
+                  )}
+                  <button onClick={() => handleResolveException(ex._id)} className="px-3 py-1.5 bg-orange-50 text-orange-700 rounded-lg text-xs font-medium whitespace-nowrap">
+                    Resolve
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="border-none shadow-sm">
@@ -202,7 +287,7 @@ const OperationsConsole = () => {
               unassigned.items.map((o) => (
                 <li key={o.id} className="flex items-center justify-between px-4 py-3 text-sm">
                   <div>
-                    <b>#{o.id}</b>
+                    <Link to={`/admin/orders/view/${o.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{o.id}</Link>
                     <span className="text-slate-400"> · {o.seller?.name} · {o.customer?.name}</span>
                   </div>
                   <span className="text-slate-400">{formatTime(o.createdAt)}</span>
@@ -224,7 +309,9 @@ const OperationsConsole = () => {
                 <li key={f.id} className="flex items-center justify-between px-4 py-3 text-sm">
                   <div>
                     <b>{f.deliveryBoy?.name}</b>
-                    <span className="text-slate-400"> · #{f.id} · {f.seller?.name}</span>
+                    <span className="text-slate-400"> · </span>
+                    <Link to={`/admin/orders/view/${f.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{f.id}</Link>
+                    <span className="text-slate-400"> · {f.seller?.name}</span>
                   </div>
                   <Badge variant="info">{f.status}</Badge>
                 </li>
@@ -271,7 +358,7 @@ const OperationsConsole = () => {
         </Card>
       )}
 
-      {(can("operations.manage_shops") || can("operations.payments")) && (
+      {isOwner && (
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">Approval Queue</h3>

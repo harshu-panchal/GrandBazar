@@ -73,6 +73,7 @@ const Expenses = React.lazy(() => import("../pages/Expenses"));
 const GstTcs = React.lazy(() => import("../pages/GstTcs"));
 const AuditPack = React.lazy(() => import("../pages/AuditPack"));
 const OperationsConsole = React.lazy(() => import("../pages/OperationsConsole"));
+const OperatorScorecard = React.lazy(() => import("../pages/OperatorScorecard"));
 const BulkSettlements = React.lazy(() => import("../pages/BulkSettlements"));
 const WithdrawalRequests = React.lazy(
   () => import("../pages/WithdrawalRequests"),
@@ -153,6 +154,16 @@ const navItems = [
     icon: Radio,
     color: "cyan",
     permission: "operations.monitor",
+  },
+  {
+    label: "Operator Scorecard",
+    path: "/admin/operator-scorecard",
+    icon: Activity,
+    color: "cyan",
+    // "staff" isn't a grantable key in PERMISSION_TREE (same sentinel
+    // UserManagement uses) — effectively Admin/superadmin-only, matching
+    // the backend route's allowSuperAdminOnly gate.
+    permission: "staff",
   },
   {
     label: "Categories",
@@ -696,10 +707,17 @@ const AdminRoutes = () => {
             <Route path="/offer-sections" element={<OfferSectionsManagement />} />
             <Route path="/shop-by-store" element={<ShopByStoreManagement />} />
             <Route path="/coupons" element={<CouponManagement />} />
-            <Route path="/reward-campaigns" element={<RewardCampaigns />} />
             <Route path="/advance-bookings" element={<AdvanceBookingCampaigns />} />
             <Route path="/reward-analytics" element={<RewardAnalytics />} />
           </>
+        )}
+        {/* BRD OPR-29: pulled out of the "marketing" block above so an
+            operator granted only the narrower marketing.reward_campaigns
+            key (start/stop, no budget edit — see reward.routes.js) can
+            reach this page; hasPermission already treats the broader
+            "marketing" grant as satisfying this child key too. */}
+        {hasPermission("marketing.reward_campaigns") && (
+          <Route path="/reward-campaigns" element={<RewardCampaigns />} />
         )}
         
         {hasPermission("delivery") && (
@@ -720,6 +738,7 @@ const AdminRoutes = () => {
         {hasPermission("accountant.gst_tcs") && <Route path="/accountant/gst-tcs" element={<GstTcs />} />}
         {hasPermission("accountant.audit_pack") && <Route path="/accountant/audit-pack" element={<AuditPack />} />}
         {hasPermission("operations.monitor") && <Route path="/operations" element={<OperationsConsole />} />}
+        {hasPermission("staff") && <Route path="/operator-scorecard" element={<OperatorScorecard />} />}
         {hasPermission("withdrawals") && <Route path="/withdrawals" element={<WithdrawalRequests />} />}
         {hasPermission("seller_payments") && <Route path="/seller-transactions" element={<SellerTransactions />} />}
         {hasPermission("seller_payments") && <Route path="/settlements" element={<SellerSettlementConsole />} />}

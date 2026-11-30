@@ -1,8 +1,38 @@
 import Admin from "../../models/admin.js";
 import AdminRole from "../../models/adminRole.js";
+import LoginActivity from "../../models/loginActivity.js";
 import handleResponse from "../../utils/helper.js";
 import { sendStaffWelcomeEmail } from "../../services/emailService.js";
 import { recordAuditLog } from "../../services/auditTrailService.js";
+import { createOperatorAuditLog } from "../../services/operatorAuditLogService.js";
+
+// Per-operator fields a caller may set directly on a staff member, beyond
+// the role/allowedPermissions resolved by resolveRoleAssignment. All five
+// are optional overrides — leaving one out keeps its current value (or the
+// role-level default it already falls back to; see admin.js's field
+// comments), so existing create/update calls that never send these keeps
+// behaving exactly as before.
+const OVERRIDE_FIELDS = [
+  "requestOnlyPermissions",
+  "moneyLimitPerOrder",
+  "moneyLimitPerDay",
+  "accessExpiresAt",
+  "cityScope",
+  "revealWindowSeconds",
+];
+
+function applyOverrideFields(target, body) {
+  for (const key of OVERRIDE_FIELDS) {
+    if (body[key] === undefined) continue;
+    if (key === "accessExpiresAt") {
+      target[key] = body[key] ? new Date(body[key]) : null;
+    } else if (key === "requestOnlyPermissions" || key === "cityScope") {
+      target[key] = Array.isArray(body[key]) ? body[key] : [];
+    } else {
+      target[key] = body[key] === null ? null : Number(body[key]);
+    }
+  }
+}
 
 const RESERVED_ROLE_NAMES = new Set(["admin", "superadmin"]);
 
@@ -76,13 +106,15 @@ export const createStaff = async (req, res) => {
 
     const resolved = await resolveRoleAssignment({ customRoleId, role, allowedPermissions });
 
-    const staff = await Admin.create({
+    const staff = new Admin({
       name,
       email,
       password,
       ...resolved,
       isVerified: true,
     });
+    applyOverrideFields(staff, req.body);
+    await staff.save();
 
     const result = staff.toObject();
     delete result.password;
@@ -164,6 +196,8 @@ export const updateStaff = async (req, res) => {
       staff.password = password;
     }
 
+    applyOverrideFields(staff, req.body);
+
     await staff.save();
 
     const after = {
@@ -191,6 +225,59 @@ export const updateStaff = async (req, res) => {
     const result = staff.toObject();
     delete result.password;
     return handleResponse(res, 200, "Staff member updated successfully", result);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+// Instant disable: sets accessExpiresAt to now (checked live on every
+// request by authMiddleware.verifyToken, so it takes effect immediately
+// rather than waiting for the staff member's existing 7-day token to
+// expire), and marks every one of their recorded login sessions logged_out
+// so SessionMonitor reflects the disable right away too.
+export const disableStaff = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { reason = "" } = req.body || {};
+
+    if (req.user.id === id) {
+      return handleResponse(res, 400, "You cannot disable your own admin account");
+    }
+
+    const staff = await Admin.findById(id);
+    if (!staff) return handleResponse(res, 404, "Staff member not found");
+    if (RESERVED_ROLE_NAMES.has(staff.role)) {
+      return handleResponse(res, 400, "Root admin accounts cannot be disabled here");
+    }
+
+    staff.accessExpiresAt = new Date();
+    await staff.save();
+
+    await LoginActivity.updateMany(
+      { userModel: "Admin", userId: staff._id, status: { $ne: "logged_out" } },
+      { $set: { status: "logged_out" } },
+    );
+
+    await createOperatorAuditLog({
+      action: "staff.disabled",
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      oldValue: null,
+      newValue: { staffId: staff._id, accessExpiresAt: staff.accessExpiresAt },
+      reason,
+    });
+
+    recordAuditLog({
+      actorId: req.user?.id,
+      actorRole: req.user?.role,
+      action: "staff.disabled",
+      targetType: "Admin",
+      targetId: staff._id,
+      before: { accessExpiresAt: null },
+      after: { accessExpiresAt: staff.accessExpiresAt },
+    });
+
+    return handleResponse(res, 200, "Staff member disabled successfully");
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
