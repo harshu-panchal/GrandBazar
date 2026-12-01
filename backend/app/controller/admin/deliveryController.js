@@ -173,6 +173,7 @@ export const getActiveFleet = async (req, res) => {
       // exposed below so that migration has the correct data to switch to.
       return {
         id: order.orderId,
+        shortOrderId: order.shortOrderId || "",
         status:
           order.status === "out_for_delivery"
             ? "On the Way"
@@ -244,6 +245,7 @@ export const getUnassignedOrders = async (req, res) => {
 
     const items = orders.map((order) => ({
       id: order.orderId,
+      shortOrderId: order.shortOrderId || "",
       _id: order._id,
       createdAt: order.createdAt,
       seller: {

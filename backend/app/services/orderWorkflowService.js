@@ -1718,7 +1718,7 @@ export async function processSellerTimeoutJob({ orderId }) {
     // at the final 24h auto-cancel. Auto-resolved by exceptionQueueJob.js
     // once the seller accepts or the order is cancelled.
     if (bumped.sellerReminderCount >= 1) {
-      await enterException({ orderId: bumped._id, orderCode: bumped.orderId, reason: "seller_timeout" });
+      await enterException({ orderId: bumped._id, orderCode: bumped.orderId, shortOrderId: bumped.shortOrderId, reason: "seller_timeout" });
     }
 
     try {
@@ -2590,7 +2590,7 @@ export async function verifyHandoffOtpAndDeliver(deliveryId, orderId, code) {
     // Confirmed fallback trigger: repeated OTP handoff failure — the rider
     // is stuck at the customer's door with no way to complete delivery
     // through the app until an operator steps in.
-    await enterException({ orderId: order._id, orderCode: orderId, reason: "otp_handoff_failed" });
+    await enterException({ orderId: order._id, orderCode: orderId, shortOrderId: order.shortOrderId, reason: "otp_handoff_failed" });
     const err = new Error("Too many OTP attempts");
     err.statusCode = 429;
     throw err;
@@ -2604,7 +2604,7 @@ export async function verifyHandoffOtpAndDeliver(deliveryId, orderId, code) {
       { new: true },
     ).select("attempts");
     if (attempts >= otp.maxAttempts) {
-      await enterException({ orderId: order._id, orderCode: orderId, reason: "otp_handoff_failed" });
+      await enterException({ orderId: order._id, orderCode: orderId, shortOrderId: order.shortOrderId, reason: "otp_handoff_failed" });
     }
     const err = new Error("Invalid OTP");
     err.statusCode = 400;

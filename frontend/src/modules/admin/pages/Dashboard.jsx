@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@core/context/AuthContext";
 import PageHeader from "@shared/components/ui/PageHeader";
 import { Skeleton } from "@shared/components/dashboard/common";
 import { exportToCSV } from "@/lib/exportUtils";
@@ -88,6 +89,11 @@ const buildReportRows = (data) => {
 };
 
 const AdminDashboard = () => {
+  const { user } = useAuth();
+  const effectiveRole = user?.adminRole ?? user?.role;
+  const isOwner = effectiveRole === "admin" || effectiveRole === "superadmin";
+  const hasPermission = (key) => isOwner || (user?.allowedPermissions || []).includes(key);
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [city, setCity] = useState("");
@@ -216,7 +222,7 @@ const AdminDashboard = () => {
         <ActivityFeed activityFeed={data?.activityFeed} />
       </div>
 
-      <NewSellerRequests />
+      {hasPermission("sellers") && <NewSellerRequests />}
     </div>
   );
 };

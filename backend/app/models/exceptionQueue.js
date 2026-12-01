@@ -25,7 +25,18 @@ const exceptionQueueSchema = new mongoose.Schema(
     },
     // Human order code, denormalized so the list/admin UI never needs a
     // populate just to show "#ORD-..." — same convenience as OperatorAuditLog.
+    // This is the LONG orderId (what order-detail navigation needs —
+    // orderMatchQueryFlexible doesn't resolve by shortOrderId); use
+    // shortOrderId below for the human-readable display label.
     orderCode: {
+      type: String,
+      default: "",
+    },
+    // The same short code the order-detail page's own header shows — kept
+    // separate from orderCode so the UI never has to derive one from the
+    // other (slicing orderCode's last 8 characters produces a DIFFERENT,
+    // wrong-looking code than the real shortOrderId).
+    shortOrderId: {
       type: String,
       default: "",
     },

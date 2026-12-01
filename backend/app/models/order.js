@@ -387,6 +387,19 @@ const orderSchema = new mongoose.Schema(
       type: Number,
       default: 1,
     },
+    // BRD OPR-01/84: which operator first reviewed this order, for the
+    // Operations Console's dashboard table — distinct from
+    // ExceptionQueue.acknowledgedBy (Phase 3/6), which is about claiming a
+    // STALLED order. This is informational only: it never gates any action.
+    acknowledgedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
+    acknowledgedAt: {
+      type: Date,
+      default: null,
+    },
     // Absolute cutoff for the seller to accept: 24 h after placement by
     // default. The reminder job pings the seller every N minutes until
     // this deadline is reached; on hit the order is auto-cancelled.

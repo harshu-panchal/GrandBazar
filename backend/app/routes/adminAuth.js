@@ -51,6 +51,8 @@ import {
     acknowledgeExceptionController,
     resolveException,
     getOperatorScorecard,
+    getOperationsOrdersOverview,
+    acknowledgeOrderController,
     assignOrderToRider,
     getAdminWalletData,
     getDeliveryTransactions,
@@ -534,6 +536,22 @@ router.post("/exceptions/:id/resolve", verifyToken, allowRoles("admin"), checkAn
 // BRD OPR-52: cross-operator reporting, Admin-only (matches the Phase 5
 // approvals-queue decision — this is about an operator, not for one).
 router.get("/operations/scorecard", verifyToken, allowSuperAdminOnly, getOperatorScorecard);
+
+// Dense per-order dashboard table (BRD OPR-04/80/84), any operations tier.
+router.get(
+  "/operations/orders-overview",
+  verifyToken,
+  allowRoles("admin"),
+  checkAnyAdminPermission("operations.monitor", "operations.intervene", "operations.manage_shops", "operations.payments"),
+  getOperationsOrdersOverview,
+);
+router.post(
+  "/orders/:orderId/acknowledge",
+  verifyToken,
+  allowRoles("admin"),
+  checkAnyAdminPermission("operations.monitor", "operations.intervene", "operations.manage_shops", "operations.payments"),
+  acknowledgeOrderController,
+);
 router.post("/orders/:orderId/assign-rider", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignOrderToRider);
 router.post("/orders/:orderId/assign-guest-courier", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignGuestCourierController);
 router.get("/guest-courier-directory", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), searchGuestCourierDirectoryController);

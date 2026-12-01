@@ -7,10 +7,10 @@ import { createOperatorAuditLog } from "./operatorAuditLogService.js";
 // Upsert the one open entry for this order+reason — safe to call every
 // time the stall condition is observed (e.g. every reminder tick); it's a
 // no-op once the entry already exists and is still open.
-export async function enterException({ orderId, orderCode = "", reason }) {
+export async function enterException({ orderId, orderCode = "", shortOrderId = "", reason }) {
   await ExceptionQueue.updateOne(
     { orderId, reason, resolvedAt: null },
-    { $setOnInsert: { orderId, orderCode, reason, enteredExceptionAt: new Date() } },
+    { $setOnInsert: { orderId, orderCode, shortOrderId, reason, enteredExceptionAt: new Date() } },
     { upsert: true },
   );
 }

@@ -128,6 +128,15 @@ const CARDS = [
   },
 ];
 
+// Same colored-left-border language as StatCard.jsx's compact cards
+// (derived from each card's own chip color), applied here without
+// dropping the trend/footnote row — that's real WoW/DoD data, not purely
+// decorative, so tightening spacing instead of deleting it.
+function deriveBorderClass(chipClass) {
+  const match = /text-([a-z]+)-\d+/.exec(chipClass || "");
+  return match ? `border-${match[1]}-400` : "border-slate-200";
+}
+
 const KpiStrip = ({ kpis, period = "daily" }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -185,16 +194,17 @@ const KpiStrip = ({ kpis, period = "daily" }) => {
                 handleCardClick();
               }
             }}
-            contentClassName="p-4"
+            contentClassName="p-3"
             className={cn(
-              "transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+              "border-l-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+              deriveBorderClass(card.chip),
               allowed ? "cursor-pointer hover:shadow-lg hover:-translate-y-0.5" : "cursor-default opacity-95"
             )}
           >
-            <IconChip icon={card.icon} className={card.chip} />
-            <p className="text-xs font-medium text-slate-500 mt-3">{label}</p>
+            <IconChip icon={card.icon} className={cn(card.chip, "h-7 w-7")} />
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mt-2">{label}</p>
             <p className="text-xl font-bold text-slate-900 mt-0.5">{value}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 min-h-4 flex-wrap">
+            <div className="flex items-center gap-1.5 mt-1 min-h-4 flex-wrap">
               <TrendChip pct={kpi.trendPct} />
               <span
                 className={cn(

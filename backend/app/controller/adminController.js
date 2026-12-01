@@ -11,3 +11,4 @@ export * from "./admin/staffController.js";
 export * from "./admin/loginActivityController.js";
 export * from "./admin/exceptionQueueController.js";
 export * from "./admin/operatorAnalyticsController.js";
+export * from "./admin/operationsOrdersController.js";

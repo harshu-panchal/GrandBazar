@@ -1,26 +1,41 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { TrendingUp, TrendingDown } from 'lucide-react';
 
-const StatCard = ({ 
-    label, 
-    value, 
-    icon: Icon, 
-    trend, 
-    trendDirection = 'up',
+// Derives the colored left-border accent from the existing `color` prop
+// (e.g. "text-emerald-600" -> "border-emerald-400") so every existing
+// caller gets it automatically, with no prop changes needed — `accent`
+// overrides this when a card needs a specific border independent of its
+// icon color (e.g. a pulsing alert state).
+function deriveBorderClass(colorClass) {
+    const match = /text-([a-z]+)-\d+/.exec(colorClass || '');
+    return match ? `border-${match[1]}-400` : 'border-slate-200';
+}
+
+// Compact KPI card — tight padding, small icon chip, one bold number.
+// `onClick`/`active` support a card doubling as a filter toggle for a table
+// below it (see OperationsConsole.jsx); omit both for a plain display card.
+const StatCard = ({
+    label,
+    value,
+    icon: Icon,
     description,
     color = 'text-brand-600',
     bg = 'bg-brand-50',
+    accent,
     onClick,
-    className 
+    active,
+    className,
 }) => {
+    const Tag = onClick ? 'button' : 'div';
     return (
-        <div 
+        <Tag
             onClick={onClick}
             className={cn(
-                "ds-stat-card group",
-                onClick && "cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-                className
+                "w-full text-left bg-white rounded-xl border-l-4 border-t border-r border-b border-gray-100 shadow-sm px-3 py-2.5 transition-all",
+                accent || deriveBorderClass(color),
+                onClick && "hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                active && "ring-2 ring-primary-100",
+                className,
             )}
             role={onClick ? "button" : undefined}
             tabIndex={onClick ? 0 : undefined}
@@ -35,32 +50,17 @@ const StatCard = ({
                     : undefined
             }
         >
-            <div className="flex flex-col space-y-3">
-                <div className="flex justify-between items-start">
-                    <div className={cn("ds-stat-card-icon", bg)}>
-                        {Icon && <Icon className={cn("ds-icon-lg", color)} strokeWidth={2.5} />}
+            <div className="flex items-center gap-2 mb-1">
+                {Icon && (
+                    <div className={cn("rounded-md p-1 shrink-0", bg)}>
+                        <Icon className={cn("w-3.5 h-3.5", color)} strokeWidth={2.5} />
                     </div>
-                    {trend && (
-                        <div className={cn(
-                            "ds-stat-card-trend",
-                            trendDirection === 'up' ? 'text-brand-600 bg-brand-50' : 'text-red-600 bg-red-50'
-                        )}>
-                            {trendDirection === 'up' ? (
-                                <TrendingUp className="ds-icon-sm mr-0.5" />
-                            ) : (
-                                <TrendingDown className="ds-icon-sm mr-0.5" />
-                            )}
-                            {trend}
-                        </div>
-                    )}
-                </div>
-                <div>
-                    <p className="ds-caption mb-1.5">{label}</p>
-                    <p className="ds-stat-large">{value}</p>
-                    {description && <p className="ds-description mt-1">{description}</p>}
-                </div>
+                )}
+                <p className="sc-label text-[10px] font-semibold uppercase tracking-wide text-slate-400 truncate">{label}</p>
             </div>
-        </div>
+            <p className="sc-value text-xl font-bold text-slate-900 leading-tight">{value}</p>
+            {description && <p className="ds-description mt-0.5">{description}</p>}
+        </Tag>
     );
 };
 

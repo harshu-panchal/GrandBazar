@@ -187,7 +187,7 @@ const AccountantHome = () => {
             icon={HiOutlineArrowTrendingUp}
             color="text-emerald-300"
             bg="bg-white/10"
-            className="sm:col-span-2 xl:col-span-2 bg-slate-900 ring-0 [&_.ds-caption]:text-slate-300 [&_.ds-stat-large]:text-white"
+            className="sm:col-span-2 xl:col-span-2 bg-slate-900 ring-0 [&_.sc-label]:text-slate-300 [&_.sc-value]:text-white"
           />
           <StatCard label="Commission" value={formatMoney(revenue.commission)} icon={HiOutlineReceiptPercent} color="text-violet-600" bg="bg-violet-50" />
           <StatCard label="Subscription Income" value={formatMoney(revenue.subscriptionIncome)} icon={HiOutlineArrowTrendingUp} color="text-violet-600" bg="bg-violet-50" />

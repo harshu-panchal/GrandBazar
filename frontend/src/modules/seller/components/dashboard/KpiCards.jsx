@@ -69,6 +69,13 @@ const CARDS = [
   },
 ];
 
+// Same colored-left-border, compact language as the admin KpiStrip's cards
+// (StatCard.jsx / KpiStrip.jsx) — derived from each card's own chip color.
+function deriveBorderClass(chipClass) {
+  const match = /text-([a-z]+)-\d+/.exec(chipClass || "");
+  return match ? `border-${match[1]}-400` : "border-slate-200";
+}
+
 const KpiCards = ({ kpis }) => {
   const navigate = useNavigate();
   if (!kpis) return null;
@@ -90,13 +97,16 @@ const KpiCards = ({ kpis }) => {
                 navigate(card.path);
               }
             }}
-            contentClassName="p-4 min-w-0"
-            className="cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 min-w-0"
+            contentClassName="p-3 min-w-0"
+            className={cn(
+              "border-l-4 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 min-w-0",
+              deriveBorderClass(card.chip),
+            )}
           >
-            <IconChip icon={card.icon} className={card.chip} />
-            <p className="text-xs font-medium text-slate-500 mt-3 truncate">{card.label}</p>
+            <IconChip icon={card.icon} className={cn(card.chip, "h-7 w-7")} />
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mt-2 truncate">{card.label}</p>
             <p className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5 truncate" title={value}>{value}</p>
-            <div className="flex items-center gap-1.5 mt-1.5 min-h-4 flex-wrap">
+            <div className="flex items-center gap-1.5 mt-1 min-h-4 flex-wrap">
               <TrendChip pct={kpi.trendPct} />
               <span
                 className={cn(

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
@@ -21,6 +21,41 @@ const formatMoney = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}
 const formatTime = (value) =>
   value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 
+const STATUS_LABELS = {
+  CREATED: "Created",
+  SELLER_PENDING: "Awaiting seller",
+  SELLER_ACCEPTED: "Seller accepted",
+  SCHEDULED_HOLD: "Scheduled",
+  AWAITING_EXTRA_PAYMENT: "Awaiting payment",
+  DELIVERY_SEARCH: "Finding rider",
+  EXTERNAL_LOGISTICS_PENDING: "Seller delivery",
+  DELIVERY_ASSIGNED: "Rider assigned",
+  PICKUP_READY: "Ready for pickup",
+  HANDED_OVER_TO_LOGISTICS: "Picked up",
+  CUSTOMER_PICKUP_READY: "Ready for pickup",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  DISPUTED: "Disputed",
+  CANCELLED: "Cancelled",
+};
+const STATUS_BADGE_VARIANT = {
+  DELIVERED: "success",
+  CANCELLED: "error",
+  DISPUTED: "error",
+  OUT_FOR_DELIVERY: "info",
+  DELIVERY_ASSIGNED: "info",
+  HANDED_OVER_TO_LOGISTICS: "info",
+};
+const ORDER_TABS = [
+  { key: "all", label: "All" },
+  { key: "seller_pending", label: "Seller Pending" },
+  { key: "in_fulfillment", label: "In Fulfillment" },
+  { key: "out_for_delivery", label: "Out for Delivery" },
+  { key: "delayed", label: "Delayed" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "completed", label: "Completed" },
+];
+
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
 const CAPABILITY_ROWS = [
   { label: "Monitor orders & own audit log", key: "operations.monitor" },
@@ -34,6 +69,7 @@ const CAPABILITY_ROWS = [
 // credit/refund + Maker-Checker flow from Phase 2, and the unified audit
 // log from Phase 4. Deliberately has no "zone load" panel — this app has
 // no zone concept, so that panel would have to be fabricated data.
+
 const OperationsConsole = () => {
   const { user } = useAuth();
   // user.role is always the literal 'admin' app-section role, including for
@@ -44,10 +80,23 @@ const OperationsConsole = () => {
   const effectiveRole = user?.adminRole ?? user?.role;
   const isOwner = effectiveRole === "admin" || effectiveRole === "superadmin";
   const can = useCallback((key) => isOwner || (user?.allowedPermissions || []).includes(key), [isOwner, user]);
+  // Phase 8: marketing.reward_campaigns is the narrower "start/stop only"
+  // grant; a broader "marketing" grant satisfies it too (mirrors the
+  // backend's checkAnyAdminPermission on these same two routes).
+  const canCampaigns = can("marketing") || can("marketing.reward_campaigns");
 
   const [unassigned, setUnassigned] = useState({ items: [], total: 0 });
   const [fleet, setFleet] = useState({ items: [], total: 0 });
   const [exceptions, setExceptions] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
+  const [ordersOverview, setOrdersOverview] = useState({ items: [], counts: {}, total: 0 });
+  const [ordersTab, setOrdersTab] = useState("all");
+  const ordersTableRef = useRef(null);
+  const handleKpiTabClick = (tab) => {
+    setOrdersTab(tab);
+    ordersTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const [ordersLoading, setOrdersLoading] = useState(true);
   const [approvals, setApprovals] = useState({ items: [], total: 0 });
   const [auditLog, setAuditLog] = useState({ items: [] });
   const [roles, setRoles] = useState([]);
@@ -69,12 +118,13 @@ const OperationsConsole = () => {
       // panel it IS allowed to see — Promise.all previously meant one 403
       // (e.g. operator_l1 lacking a permission some panel needed) failed
       // everything.
-      const [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes] = await Promise.allSettled([
+      const [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes, campaignsRes] = await Promise.allSettled([
         adminApi.getUnassignedOrders({ limit: 10 }),
         adminApi.getActiveFleet({ limit: 10 }),
         adminApi.getOperationsAuditLog({ limit: 10 }),
         wantsApprovals ? adminApi.getOperationsApprovals({ status: "pending", limit: 10 }) : Promise.resolve(null),
         adminApi.getExceptionQueue(),
+        canCampaigns ? adminApi.getRewardCampaigns() : Promise.resolve(null),
       ]);
 
       if (unassignedRes.status === "fulfilled" && unassignedRes.value?.data?.success) {
@@ -92,8 +142,11 @@ const OperationsConsole = () => {
       if (exceptionsRes.status === "fulfilled" && exceptionsRes.value?.data?.success) {
         setExceptions(exceptionsRes.value.data.result || []);
       }
+      if (campaignsRes.status === "fulfilled" && campaignsRes.value?.data?.success) {
+        setCampaigns(campaignsRes.value.data.result || []);
+      }
 
-      const failed = [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes].find((r) => r.status === "rejected");
+      const failed = [unassignedRes, fleetRes, auditRes, approvalsRes, exceptionsRes, campaignsRes].find((r) => r.status === "rejected");
       if (failed) {
         toast.error(failed.reason?.response?.data?.message || "Some Operations Console panels failed to load");
       }
@@ -121,11 +174,41 @@ const OperationsConsole = () => {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOwner]);
+  }, [isOwner, canCampaigns]);
 
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
+
+  // Separate from fetchAll: its own loading state + refetches on tab click
+  // alone, without re-triggering every other panel's network calls.
+  const fetchOrdersOverview = useCallback(async (tab) => {
+    setOrdersLoading(true);
+    try {
+      const res = await adminApi.getOperationsOrdersOverview({ tab, limit: 25 });
+      if (res?.data?.success) setOrdersOverview(res.data.result || { items: [], counts: {}, total: 0 });
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to load orders overview");
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchOrdersOverview(ordersTab);
+  }, [ordersTab, fetchOrdersOverview]);
+
+  // Order-level acknowledge (BRD OPR-01/84) — distinct from the Action
+  // Required panel's exception-claim acknowledge below; this is purely
+  // informational ("who first reviewed this order"), never gates anything.
+  const handleAcknowledgeOrder = async (orderId) => {
+    try {
+      await adminApi.acknowledgeOrderDashboard(orderId);
+      fetchOrdersOverview(ordersTab);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to acknowledge order");
+    }
+  };
 
   const handleCreditSubmit = async (e) => {
     e.preventDefault();
@@ -168,6 +251,21 @@ const OperationsConsole = () => {
       fetchAll();
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to review request");
+    }
+  };
+
+  // BRD OPR-29: start/stop only — updateCampaignStatus only ever sets
+  // `status`, never budget/terms (verified server-side in Phase 8), so this
+  // is safe to expose to an operator holding only the narrow
+  // marketing.reward_campaigns grant, not full "marketing".
+  const handleToggleCampaign = async (campaign) => {
+    const nextStatus = campaign.status === "active" ? "paused" : "active";
+    try {
+      await adminApi.updateRewardCampaignStatus(campaign._id, nextStatus);
+      toast.success(nextStatus === "active" ? "Campaign started" : "Campaign paused");
+      fetchAll();
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update campaign status");
     }
   };
 
@@ -228,20 +326,98 @@ const OperationsConsole = () => {
         badge={<Badge variant="info">Operations</Badge>}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Unassigned Orders" value={unassigned.total} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" />
-        <StatCard label="Active Deliveries" value={fleet.total} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" />
+      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+        <StatCard label="Seller Pending" value={ordersOverview.counts.seller_pending ?? "—"} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("seller_pending")} active={ordersTab === "seller_pending"} />
+        <StatCard label="Not Acknowledged" value={ordersOverview.counts.not_acknowledged ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("not_acknowledged")} active={ordersTab === "not_acknowledged"} />
+        <StatCard label="In Fulfillment" value={ordersOverview.counts.in_fulfillment ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("in_fulfillment")} active={ordersTab === "in_fulfillment"} />
+        <StatCard label="Out for Delivery" value={ordersOverview.counts.out_for_delivery ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("out_for_delivery")} active={ordersTab === "out_for_delivery"} />
+        <StatCard label="Delayed" value={ordersOverview.counts.delayed ?? "—"} icon={HiOutlineExclamationTriangle} color="text-orange-600" bg="bg-orange-50" accent={(ordersOverview.counts.delayed || 0) > 0 ? "border-orange-400 animate-pulse" : "border-orange-200"} onClick={() => handleKpiTabClick("delayed")} active={ordersTab === "delayed"} />
+        <StatCard label="Cancelled" value={ordersOverview.counts.cancelled ?? "—"} icon={HiOutlineClock} color="text-red-600" bg="bg-red-50" onClick={() => handleKpiTabClick("cancelled")} active={ordersTab === "cancelled"} />
+        <StatCard label="Completed" value={ordersOverview.counts.completed ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-emerald-600" bg="bg-emerald-50" onClick={() => handleKpiTabClick("completed")} active={ordersTab === "completed"} />
+        <StatCard label="Active Shops" value={ordersOverview.counts.active_shops ?? "—"} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
         {isOwner && (
           <StatCard label="Pending Approvals" value={approvals.total} icon={HiOutlineClipboardDocumentCheck} color="text-red-600" bg="bg-red-50" />
         )}
         <StatCard label="Your Credit Limit" value={moneyLimitLabel} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
-        <StatCard label="Action Required" value={exceptions.length} icon={HiOutlineExclamationTriangle} color="text-orange-600" bg="bg-orange-50" />
+      </div>
+
+      <div ref={ordersTableRef}>
+      <Card className="border-none shadow-sm">
+        <div className="p-4 border-b border-gray-100">
+          <h3 className="font-semibold text-slate-800">Today's Operations</h3>
+          <p className="text-xs text-slate-400 mt-1">Basic daily actions are one click on each row. Open Details for everything else.</p>
+        </div>
+        <div className="px-4 pt-3 flex flex-wrap gap-1.5">
+          {ORDER_TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setOrdersTab(t.key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                ordersTab === t.key ? "bg-primary-600 border-primary-600 text-white" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+              }`}
+            >
+              {t.label}{ordersOverview.counts[t.key] != null ? ` (${ordersOverview.counts[t.key]})` : ""}
+            </button>
+          ))}
+        </div>
+        <div className="overflow-x-auto mt-2">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs font-semibold text-slate-500 border-b border-gray-100">
+                <th className="px-4 py-3">Order</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3">Seller</th>
+                <th className="px-4 py-3">Value</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Acknowledged</th>
+                <th className="px-4 py-3">Received</th>
+                <th className="px-4 py-3">Alert</th>
+                <th className="px-4 py-3"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {ordersLoading ? (
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">Loading…</td></tr>
+              ) : ordersOverview.items.length === 0 ? (
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">No orders in this view.</td></tr>
+              ) : (
+                ordersOverview.items.map((o) => (
+                  <tr key={o._id} className={o.delayed ? "bg-orange-50/60" : ""}>
+                    <td className="px-4 py-3 font-bold whitespace-nowrap">#{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{o.customerName}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{o.sellerName}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">{formatMoney(o.value)}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <Badge variant={STATUS_BADGE_VARIANT[o.workflowStatus] || "gray"}>{STATUS_LABELS[o.workflowStatus] || o.workflowStatus}</Badge>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {o.acknowledgedBy ? <Badge variant="success">Acknowledged</Badge> : <Badge variant="warning">Not yet</Badge>}
+                    </td>
+                    <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{o.ageMinutes} min</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {o.delayed && <Badge variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="flex items-center gap-2 justify-end">
+                        {!o.acknowledgedBy && (
+                          <button onClick={() => handleAcknowledgeOrder(o._id)} className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium">Acknowledge</button>
+                        )}
+                        <Link to={`/admin/orders/view/${o.orderId}`} className="px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg text-xs font-medium whitespace-nowrap">Details ▸</Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
       </div>
 
       {exceptions.length > 0 && (
         <Card className="border-none shadow-sm border-l-4 border-orange-400">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Action Required</h3>
+            <h3 className="font-semibold text-slate-800">⚠️ Action Required</h3>
             <p className="text-xs text-slate-400 mt-1">
               Orders where the automated flow stalled waiting on a seller or a delivery handoff — step in manually, then resolve.
             </p>
@@ -251,7 +427,7 @@ const OperationsConsole = () => {
               <li key={ex._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
                 <div>
                   <Link to={`/admin/orders/view/${ex.orderCode || ex.orderId}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">
-                    #{formatOrderId(ex.orderCode || ex.orderId)}
+                    #{formatOrderId({ shortOrderId: ex.shortOrderId, orderId: ex.orderCode || ex.orderId })}
                   </Link>
                   <span className="text-slate-400"> · {EXCEPTION_REASON_LABELS[ex.reason] || ex.reason}</span>
                   <div className="text-slate-400 text-xs">
@@ -278,19 +454,22 @@ const OperationsConsole = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Unassigned Orders</h3>
+            <h3 className="font-semibold text-slate-800">🛒 Unassigned Orders</h3>
           </div>
           <ul className="divide-y divide-gray-100">
             {unassigned.items.length === 0 ? (
               <li className="px-4 py-6 text-center text-slate-400 text-sm">Nothing waiting for a rider.</li>
             ) : (
               unassigned.items.map((o) => (
-                <li key={o.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                <li key={o.id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
                   <div>
-                    <Link to={`/admin/orders/view/${o.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{o.id}</Link>
+                    <Link to={`/admin/orders/view/${o.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.id })}</Link>
                     <span className="text-slate-400"> · {o.seller?.name} · {o.customer?.name}</span>
                   </div>
-                  <span className="text-slate-400">{formatTime(o.createdAt)}</span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant="warning">Waiting</Badge>
+                    <span className="text-slate-400 whitespace-nowrap">{formatTime(o.createdAt)}</span>
+                  </div>
                 </li>
               ))
             )}
@@ -299,7 +478,7 @@ const OperationsConsole = () => {
 
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Active Fleet</h3>
+            <h3 className="font-semibold text-slate-800">🚚 Active Fleet</h3>
           </div>
           <ul className="divide-y divide-gray-100">
             {fleet.items.length === 0 ? (
@@ -310,7 +489,7 @@ const OperationsConsole = () => {
                   <div>
                     <b>{f.deliveryBoy?.name}</b>
                     <span className="text-slate-400"> · </span>
-                    <Link to={`/admin/orders/view/${f.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{f.id}</Link>
+                    <Link to={`/admin/orders/view/${f.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{formatOrderId({ shortOrderId: f.shortOrderId, orderId: f.id })}</Link>
                     <span className="text-slate-400"> · {f.seller?.name}</span>
                   </div>
                   <Badge variant="info">{f.status}</Badge>
@@ -321,10 +500,41 @@ const OperationsConsole = () => {
         </Card>
       </div>
 
+      {canCampaigns && (
+        <Card className="border-none shadow-sm">
+          <div className="p-4 border-b border-gray-100">
+            <h3 className="font-semibold text-slate-800">📣 Campaigns</h3>
+            <p className="text-xs text-slate-400 mt-1">Start or stop pre-approved campaigns. Budget and terms aren't editable here.</p>
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {campaigns.length === 0 ? (
+              <li className="px-4 py-6 text-center text-slate-400 text-sm">No campaigns yet.</li>
+            ) : (
+              campaigns.map((c) => (
+                <li key={c._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+                  <div>
+                    <b>{c.name}</b>
+                    <span className="text-slate-400"> · {c.campaignType}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Badge variant={c.status === "active" ? "success" : c.status === "paused" ? "warning" : "gray"}>{c.status}</Badge>
+                    {(c.status === "active" || c.status === "paused") && (
+                      <button onClick={() => handleToggleCampaign(c)} className="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap">
+                        {c.status === "active" ? "Stop" : "Start"}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+        </Card>
+      )}
+
       {can("operations.intervene") && (
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Issue Credit / Refund</h3>
+            <h3 className="font-semibold text-slate-800">💳 Issue Credit / Refund</h3>
           </div>
           <form onSubmit={handleCreditSubmit} className="p-4 flex flex-wrap gap-3 items-end">
             <input
@@ -361,7 +571,7 @@ const OperationsConsole = () => {
       {isOwner && (
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Approval Queue</h3>
+            <h3 className="font-semibold text-slate-800">✅ Approval Queue</h3>
           </div>
           <ul className="divide-y divide-gray-100">
             {approvals.items.length === 0 ? (
@@ -386,7 +596,7 @@ const OperationsConsole = () => {
 
       <Card className="border-none shadow-sm">
         <div className="p-4 border-b border-gray-100">
-          <h3 className="font-semibold text-slate-800">{isOwner ? "Audit Log" : "Your Audit Log"}</h3>
+          <h3 className="font-semibold text-slate-800">📝 {isOwner ? "Audit Log" : "Your Audit Log"}</h3>
         </div>
         <ul className="divide-y divide-gray-100">
           {auditLog.items.length === 0 ? (
@@ -409,7 +619,7 @@ const OperationsConsole = () => {
       {isOwner && roles.length > 0 && (
         <Card className="border-none shadow-sm">
           <div className="p-4 border-b border-gray-100">
-            <h3 className="font-semibold text-slate-800">Operator Permission Matrix</h3>
+            <h3 className="font-semibold text-slate-800">🔐 Operator Permission Matrix</h3>
             <p className="text-xs text-slate-400 mt-1">Read-only — edit under Staff &amp; Roles.</p>
           </div>
           <div className="overflow-x-auto">

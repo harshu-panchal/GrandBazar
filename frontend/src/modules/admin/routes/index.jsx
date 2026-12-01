@@ -414,6 +414,15 @@ const AdminRoutes = () => {
     return false;
   }, [isSuperAdminOrAdmin, user]);
 
+  // An operator (any operations.* tier, including a custom role built on
+  // top of it — BRD OPR-37) lands on the Operations Console, not the
+  // platform-wide Dashboard: most of that page's widgets assume Owner-level
+  // access and 403 for them (e.g. NewSellerRequests needing "sellers"), and
+  // their own live-ops view is Operations Console anyway. This wins even
+  // when the operator also happens to hold "dashboard" (seeded that way on
+  // operator_l1..l4 today) — being an operator takes priority over that.
+  const isOperatorRole = !isSuperAdminOrAdmin && hasPermission("operations.monitor");
+
   React.useEffect(() => {
     if (location.pathname !== "/admin/complaints") return undefined;
     localStorage.setItem(complaintSeenKey, new Date().toISOString());
@@ -549,6 +558,10 @@ const AdminRoutes = () => {
     const filteredItems = navItems
       .filter((item) => {
         if (item.label === "My Profile") return true;
+        // Operators land on Operations Console, not this page (see
+        // defaultAdminPath above) — the sidebar shouldn't offer a link to
+        // somewhere they're immediately redirected away from.
+        if (item.label === "Dashboard" && isOperatorRole) return false;
         if (item.permission === "staff") return isSuperAdminOrAdmin;
         if (isSuperAdminOrAdmin) return true;
         return permitted(item.permission);
@@ -623,12 +636,17 @@ const AdminRoutes = () => {
       }
       return item;
     });
-  }, [totalUnread, pendingDeliveryCount, pendingSellerAdminCount, pendingSellerShopCount, pendingReturnCount, openComplaintCount, user, isSuperAdminOrAdmin]);
+  }, [totalUnread, pendingDeliveryCount, pendingSellerAdminCount, pendingSellerShopCount, pendingReturnCount, openComplaintCount, user, isSuperAdminOrAdmin, isOperatorRole]);
 
+  // An operator (any operations.* tier, including a custom role built on
+  // top of it — BRD OPR-37) lands on the Operations Console, not the
+  // platform-wide Dashboard: most of that page's widgets assume Owner-level
+  // access and 403 for them (e.g. NewSellerRequests needing "sellers"), and
   // Scoped staff may not have dashboard access. In that case /admin (the
   // post-login destination) must land on their first visible section instead
   // of briefly rendering a dashboard they cannot use.
   const defaultAdminPath = React.useMemo(() => {
+    if (isOperatorRole) return "/admin/operations";
     if (hasPermission("dashboard")) return "/admin";
     for (const item of navItemsWithBadges) {
       if (item.path && item.path !== "/admin") return item.path;
@@ -636,7 +654,7 @@ const AdminRoutes = () => {
       if (firstChild?.path) return firstChild.path;
     }
     return "/admin/profile";
-  }, [hasPermission, navItemsWithBadges]);
+  }, [isOperatorRole, hasPermission, navItemsWithBadges]);
 
   return (
     <DashboardLayout navItems={navItemsWithBadges} title="Admin Center">
@@ -644,7 +662,7 @@ const AdminRoutes = () => {
       <Routes>
         <Route
           path="/"
-          element={hasPermission("dashboard")
+          element={!isOperatorRole && hasPermission("dashboard")
             ? <Dashboard />
             : <Navigate to={defaultAdminPath} replace />}
         />
