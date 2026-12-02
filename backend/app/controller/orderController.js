@@ -18,6 +18,7 @@ import {
   closeRevealWindow,
 } from "../services/orderMaskingService.js";
 import { redactDeliveredCustomerDetails } from "../services/deliveryOrderPrivacyService.js";
+import { hasLoggedCompletionCall } from "../services/operatorCallService.js";
 import getPagination from "../utils/pagination.js";
 import { WORKFLOW_STATUS, DEFAULT_SELLER_TIMEOUT_MS } from "../constants/orderWorkflow.js";
 import { ORDER_PAYMENT_STATUS } from "../constants/finance.js";
@@ -474,6 +475,22 @@ export const getOrderInvoice = async (req, res) => {
   }
 };
 
+// Legacy Order.status values in their real-world order (BRD §4.9's
+// abstract "Order confirmed → Rider assigned → Picked up → Out for
+// delivery → Delivered" sequence, mapped onto this codebase's actual enum
+// per shared/utils/orderStatus.js's LEGACY_ENUM/legacyFromWorkflow).
+// cancelled/disputed/refunded/etc. are terminal/side-states, not part of
+// the forward sequence, so skip-detection only applies when both the old
+// and new status are in this list.
+const ADMIN_STATUS_SEQUENCE = [
+  "pending",
+  "confirmed",
+  "packed",
+  "handed_over_to_logistics",
+  "out_for_delivery",
+  "delivered",
+];
+
 // Sellers should only ever see an admin-commission figure for a line when that
 // commission was actually configured at their own shop level — never the raw
 // admin/category/city-level commission breakdown that determines the customer's
@@ -881,7 +898,12 @@ export const approveCancelOrderRequest = async (req, res) => {
       console.warn("[approveCancelOrderRequest] cache invalidation failed:", cacheErr.message);
     }
 
-    return handleResponse(res, 200, "Cancellation request approved", updated);
+    return handleResponse(
+      res,
+      200,
+      "Cancellation request approved",
+      await maskOrderForViewer(typeof updated.toObject === "function" ? updated.toObject() : updated, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -901,7 +923,12 @@ export const rejectCancelOrderRequest = async (req, res) => {
       console.warn("[rejectCancelOrderRequest] cache invalidation failed:", cacheErr.message);
     }
 
-    return handleResponse(res, 200, "Cancellation request rejected", updated);
+    return handleResponse(
+      res,
+      200,
+      "Cancellation request rejected",
+      await maskOrderForViewer(typeof updated.toObject === "function" ? updated.toObject() : updated, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -1339,6 +1366,36 @@ export const updateOrderStatus = async (req, res) => {
     // -----------------------------
 
     const oldStatus = order.status;
+
+    // OPR-48/51/64 (BRD §5.3 Don't list): an operator/admin can't skip a
+    // status step without a reason, or mark an order Delivered without a
+    // logged, connected completion call first. Scoped to isAdmin callers
+    // only — the seller (workflowVersion>=2) and delivery-boy paths above
+    // already return earlier with their own (photo/OTP) gating, so this
+    // never touches those flows.
+    if (isAdmin && status && String(status).toLowerCase() !== String(oldStatus).toLowerCase()) {
+      const newStatusLower = String(status).toLowerCase();
+      const oldIndex = ADMIN_STATUS_SEQUENCE.indexOf(String(oldStatus).toLowerCase());
+      const newIndex = ADMIN_STATUS_SEQUENCE.indexOf(newStatusLower);
+      if (oldIndex !== -1 && newIndex !== -1 && newIndex > oldIndex + 1 && !String(req.body.reason || "").trim()) {
+        return handleResponse(
+          res,
+          400,
+          "A reason is required to skip a status step.",
+        );
+      }
+      if (newStatusLower === "delivered") {
+        const completed = await hasLoggedCompletionCall(order._id);
+        if (!completed) {
+          return handleResponse(
+            res,
+            400,
+            "A completion call to the customer must be logged before marking this order Delivered.",
+          );
+        }
+      }
+    }
+
     if (status) {
       order.status = status;
       order.orderStatus = status;
@@ -1491,7 +1548,10 @@ export const updateOrderStatus = async (req, res) => {
         settlementDeferred
           ? "Order marked as delivered; settlement will start after online payment is captured"
           : "Order marked as delivered and settlement updated",
-        deliveredOrder,
+        await maskOrderForViewer(
+          typeof deliveredOrder.toObject === "function" ? deliveredOrder.toObject() : deliveredOrder,
+          req.user,
+        ),
       );
     }
 
@@ -1540,7 +1600,12 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    return handleResponse(res, 200, "Order status updated", order);
+    return handleResponse(
+      res,
+      200,
+      "Order status updated",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, 500, error.message);
   }

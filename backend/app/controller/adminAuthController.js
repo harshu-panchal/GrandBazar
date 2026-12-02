@@ -31,7 +31,7 @@ function sanitizeAdmin(adminDoc) {
   return admin;
 }
 
-const generateToken = (admin) =>
+const generateToken = (admin, sessionId) =>
   jwt.sign(
     // `scope: "admin"` identifies this JWT as issued by the admin portal
     // regardless of the (now dynamic) role name. Middleware uses it to grant
@@ -39,6 +39,9 @@ const generateToken = (admin) =>
     // `allowedPermissions`/`customRoleId` must travel in the token itself —
     // verifyToken never re-fetches the Admin doc, so checkAdminPermission()
     // can only see what was signed in here.
+    // `sid` ties this token to its LoginActivity row so "Force Terminate
+    // Session" in Active Sessions can actually invalidate it (verifyToken
+    // checks the row's status) instead of just relabeling a log entry.
     {
       id: admin._id,
       role: admin.role || "admin",
@@ -49,6 +52,7 @@ const generateToken = (admin) =>
       moneyLimitPerOrder: admin.moneyLimitPerOrder ?? null,
       moneyLimitPerDay: admin.moneyLimitPerDay ?? null,
       cityScope: admin.cityScope || [],
+      sid: sessionId || null,
     },
     process.env.JWT_SECRET,
     { expiresIn: "7d" },
@@ -93,9 +97,9 @@ export const bootstrapAdmin = async (req, res) => {
       isVerified: true,
     });
 
-    const token = generateToken(admin);
     // Record active login session
-    await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const sessionId = await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const token = generateToken(admin, sessionId);
 
     return handleResponse(res, 201, "Admin bootstrapped successfully", {
       token,
@@ -130,9 +134,9 @@ export const signupAdmin = async (req, res) => {
       isVerified: true,
     });
 
-    const token = generateToken(admin);
     // Record active login session
-    await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const sessionId = await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const token = generateToken(admin, sessionId);
 
     return handleResponse(res, 201, "Admin registered successfully", {
       token,
@@ -170,9 +174,9 @@ export const loginAdmin = async (req, res) => {
     await admin.save();
 
     // Record active login session
-    await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const sessionId = await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
 
-    const token = generateToken(admin);
+    const token = generateToken(admin, sessionId);
     return handleResponse(res, 200, "Login successful", {
       token,
       admin: sanitizeAdmin(admin),
@@ -190,9 +194,9 @@ export const verifyAdminLoginOtp = async (req, res) => {
     admin.lastLogin = new Date();
     await admin.save();
 
-    await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
+    const sessionId = await recordLogin(admin, "Admin", req.ip, req.headers["user-agent"]);
 
-    const token = generateToken(admin);
+    const token = generateToken(admin, sessionId);
     return handleResponse(res, 200, "Login successful", {
       token,
       admin: sanitizeAdmin(admin),

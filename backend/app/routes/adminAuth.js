@@ -169,6 +169,7 @@ import {
     rejectApprovalController,
     getOperatorAuditLogController,
 } from "../controller/admin/operationsController.js";
+import { getAdminCallLogsController } from "../controller/operatorCallController.js";
 import {
     listCityBillingConfigsController,
     getCityBillingConfigController,
@@ -421,13 +422,25 @@ router.delete("/roles/:id", verifyToken, allowSuperAdminOnly, deleteAdminRole);
 router.get("/roles/access-logs", verifyToken, allowSuperAdminOnly, getRoleAccessAuditLogsController);
 router.post("/roles/ensure-system", verifyToken, allowSuperAdminOnly, ensureSystemRoles);
 
-router.get("/users", verifyToken, allowRoles("admin"), getUsers);
-router.get("/users/:id", verifyToken, allowRoles("admin"), getUserById);
-router.put("/users/:id", verifyToken, allowRoles("admin"), updateUser);
-router.patch("/users/:id/status", verifyToken, allowRoles("admin"), updateUserStatus);
-router.post("/users/:id/notify", verifyToken, allowRoles("admin"), sendCustomerNotification);
-router.get("/login-activities", verifyToken, allowRoles("admin"), getLoginActivities);
-router.delete("/login-activities/:id", verifyToken, allowRoles("admin"), terminateSession);
+// Customer registry (backs CustomerManagement.jsx, the "customers"
+// permission) — allowRoles("admin") alone admits any scope:"admin" token
+// with no further check, so every operator tier could read/edit/disable any
+// customer regardless of whether they actually hold "customers". Matches
+// the checkAdminPermission("sellers") pattern already used below.
+router.get("/users", verifyToken, allowRoles("admin"), checkAdminPermission("customers"), getUsers);
+router.get("/users/:id", verifyToken, allowRoles("admin"), checkAdminPermission("customers"), getUserById);
+router.put("/users/:id", verifyToken, allowRoles("admin"), checkAdminPermission("customers"), updateUser);
+router.patch("/users/:id/status", verifyToken, allowRoles("admin"), checkAdminPermission("customers"), updateUserStatus);
+router.post("/users/:id/notify", verifyToken, allowRoles("admin"), checkAdminPermission("customers"), sendCustomerNotification);
+// Active Sessions (backs SessionMonitor.jsx) — the frontend already treats
+// this as true-Admin-only (the "staff" permission sentinel in
+// modules/admin/routes/index.jsx resolves to isSuperAdminOrAdmin, it's never
+// a grantable operator permission); the backend never enforced that.
+// allowSuperAdminOnly matches the Role Management routes above and closes
+// the gap — found live: an L1 operator could terminate the Platform Owner's
+// own active session.
+router.get("/login-activities", verifyToken, allowSuperAdminOnly, getLoginActivities);
+router.delete("/login-activities/:id", verifyToken, allowSuperAdminOnly, terminateSession);
 router.get("/sellers", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellers);
 router.get("/sellers/locations", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellerLocations);
 router.get("/sellers/active", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getActiveSellers);
@@ -621,12 +634,19 @@ router.get("/accountant/audit-pack", verifyToken, allowRoles("admin"), checkAdmi
 // Operations Console — Operator-tier credit/refund with Maker-Checker
 // escalation, and the unified operator audit log.
 router.post("/operations/credits", verifyToken, allowRoles("admin"), checkAdminPermission("operations.intervene"), createCreditController);
-// Confirmed decision: every escalated request routes to Admin specifically
-// (not a flexible "next tier") — L3/L4's operations.manage_shops/payments
-// no longer grant access to this queue, only root admin/superadmin do.
-router.get("/operations/approvals", verifyToken, allowSuperAdminOnly, getApprovalsController);
-router.patch("/operations/approvals/:id/approve", verifyToken, allowSuperAdminOnly, approveApprovalController);
-router.patch("/operations/approvals/:id/reject", verifyToken, allowSuperAdminOnly, rejectApprovalController);
+// BRD OPR-26/OPR-74: L3 approves L2's escalated requests up to its own
+// limit, L4 approves higher values up to its own limit, anything above
+// that still only goes to Admin. L3/L4 can now reach this queue; the actual
+// per-request limit + self-approval checks live in approvalRequestService
+// (listApprovalRequests/approveApprovalRequest), since they depend on the
+// specific request's amount/requester, not just the caller's role.
+router.get("/operations/approvals", verifyToken, checkAnyAdminPermission("operations.manage_shops", "operations.payments"), getApprovalsController);
+router.patch("/operations/approvals/:id/approve", verifyToken, checkAnyAdminPermission("operations.manage_shops", "operations.payments"), approveApprovalController);
+router.patch("/operations/approvals/:id/reject", verifyToken, checkAnyAdminPermission("operations.manage_shops", "operations.payments"), rejectApprovalController);
 router.get("/operations/audit-log", verifyToken, allowRoles("admin"), checkAdminPermission("operations.monitor"), getOperatorAuditLogController);
+// OPR-14: call-outreach reporting is explicitly "Admin" level in the BRD
+// ("Admin can see how many times each operator reached out... export"),
+// not delegable to any operator tier.
+router.get("/operations/call-logs", verifyToken, allowSuperAdminOnly, getAdminCallLogsController);
 
 export default router;

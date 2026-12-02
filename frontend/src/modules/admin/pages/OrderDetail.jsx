@@ -347,6 +347,44 @@ const OrderDetail = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [order?.orderId]);
 
+    // BRD §4.3/§4.9 (OPR-12/13/44/45) — numbers stay masked everywhere else;
+    // this is the one place the real number is fetched, for exactly this
+    // click, and the outcome is logged right after (same window.prompt
+    // pattern as handleStatusUpdate's cancel-reason flow above).
+    const handleCall = async (party, callType = 'confirmation') => {
+        try {
+            const initRes = await adminApi.initiateOrderCall(orderId, { party });
+            const phone = initRes.data?.result?.phone;
+            if (phone) window.location.href = `tel:${phone}`;
+        } catch (error) {
+            showToast(error?.response?.data?.message || `Couldn't start the ${party} call`, "error");
+            return;
+        }
+
+        const connected = window.confirm(`Did the call to the ${party} connect?`);
+        const note = window.prompt(
+            callType === 'completion'
+                ? "Completion call notes (delivery confirmed with the customer):"
+                : party === 'seller'
+                    ? "What did the seller say? (e.g. available / partly / unavailable, and delivery mode)"
+                    : "Order confirmed? Address verified? Any notes:",
+            '',
+        );
+        if (note === null) return;
+        try {
+            await adminApi.logOrderCall(orderId, {
+                party,
+                outcome: connected ? 'connected' : 'no_answer',
+                callType,
+                note: note.trim(),
+            });
+            showToast(callType === 'completion' ? 'Completion call logged' : 'Call logged', 'success');
+            fetchDetail();
+        } catch (error) {
+            showToast(error?.response?.data?.message || 'Failed to log the call', 'error');
+        }
+    };
+
     const handleStatusUpdate = async (newStatus) => {
         if (!order || newStatus === getLegacyStatusFromOrder(order) || isUpdatingStatus) return;
         let cancelReason = "";
@@ -1134,6 +1172,32 @@ const OrderDetail = () => {
                             </h3>
                             <div className="flex items-center gap-2 flex-wrap justify-end">
                                 <Badge className="bg-brand-50 text-brand-700 border-none text-[9px] font-black">{order.items.length} ITEMS</Badge>
+                                {hasPermission('operations.monitor') && (
+                                    <button
+                                        onClick={() => handleCall('seller')}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5"
+                                    >
+                                        <Phone className="h-3.5 w-3.5" /> Call Seller
+                                    </button>
+                                )}
+                                {hasPermission('operations.monitor') && (
+                                    <button
+                                        onClick={() => handleCall('customer')}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5"
+                                    >
+                                        <Phone className="h-3.5 w-3.5" /> Call Customer
+                                    </button>
+                                )}
+                                {/* OPR-51/64: required before the order can be marked Delivered —
+                                    the server rejects that transition without one logged. */}
+                                {hasPermission('operations.monitor') && legacyStatus === 'out_for_delivery' && (
+                                    <button
+                                        onClick={() => handleCall('customer', 'completion')}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-teal-700 text-white hover:bg-teal-800 transition-all flex items-center gap-1.5"
+                                    >
+                                        <Phone className="h-3.5 w-3.5" /> Completion Call
+                                    </button>
+                                )}
                                 {!adjustMode && !cancelItemsMode && canShowReschedule && (
                                     <button
                                         onClick={openRescheduleModal}
@@ -2201,8 +2265,14 @@ const OrderDetail = () => {
                 </div>
             </div>
 
-            {/* Money Breakdown — every rupee, split by exactly who received it */}
-            <OrderMoneyBreakdown order={order} refundBreakdown={refundBreakdown} />
+            {/* Money Breakdown — every rupee, split by exactly who received it.
+                Commission/platform-earning are Admin-only (BRD Guiding
+                Principle #2) — the server already strips those fields for
+                operator viewers, but the panel itself is for finance roles,
+                so operators don't see an otherwise-empty breakdown card. */}
+            {(isSuperAdminOrAdmin || effectiveRole === 'accountant') && (
+                <OrderMoneyBreakdown order={order} refundBreakdown={refundBreakdown} />
+            )}
 
             {/* Hidden Printable Invoice Template */}
             <div className="fixed -left-[9999px] top-0">

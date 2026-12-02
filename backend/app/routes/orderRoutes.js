@@ -75,6 +75,11 @@ import {
   allowSuperAdminOnly,
 } from "../middleware/authMiddleware.js";
 import handleResponse from "../utils/helper.js";
+import {
+  initiateCallController,
+  logCallController,
+  getOrderCallsController,
+} from "../controller/operatorCallController.js";
 import { getPublicTracking } from "../services/orderTrackingLinkService.js";
 import { requireReason } from "../middleware/requireReasonMiddleware.js";
 import {
@@ -250,16 +255,24 @@ router.get("/details/:orderId", verifyToken, getOrderDetails);
 router.post("/:orderId/reorder", verifyToken, allowRoles("customer", "user"), reorderOrder);
 router.get("/:orderId/invoice/:type", verifyToken, getOrderInvoice);
 router.put("/cancel/:orderId", verifyToken, cancelOrder);
+// Same gap as C4 (orders/status, partial-cancel): no permission check beyond
+// allowRoles("admin") existed here, so any operator tier — including L1 —
+// could approve or reject a customer's cancellation request (which runs a
+// refund), bypassing the whole L2+ money-limit/approval system entirely.
+// Same "L2 and above" bucket as partial-cancel/adjust (closest BRD analog:
+// OPR-70's suggested default "L2 requests, L3 approves").
 router.put(
   "/cancel/:orderId/approve",
   verifyToken,
   allowRoles("admin"),
+  checkAdminPermission("orders.adjust_price"),
   approveCancelOrderRequest,
 );
 router.put(
   "/cancel/:orderId/reject",
   verifyToken,
   allowRoles("admin"),
+  checkAdminPermission("orders.adjust_price"),
   rejectCancelOrderRequest,
 );
 router.post("/:orderId/returns", verifyToken, requestReturn);
@@ -271,17 +284,38 @@ router.get(
   ...sellerOrdersReadChain,
   getSellerOrders,
 );
-// Registered before "/status/:orderId" so "bulk" isn't swallowed as an :orderId param.
+// sellerOrdersWriteChain is a no-op for any operator-tier token (built for
+// sellers: resolveActiveStore/requireApprovedSeller/checkSubSellerPermission
+// all early-return next() whenever req.user.role !== "seller" or has no
+// subSellerId, which is always true for operators) — so without this gate,
+// any scope:"admin" token could update order status regardless of level or
+// permission. "operations.monitor" is the baseline every operator tier (and
+// only operator tiers / true admin) holds — see systemRoleSeedService.js.
 router.put(
   "/status/bulk",
   ...sellerOrdersWriteChain,
+  checkAdminPermissionIfAdminCaller("operations.monitor"),
   bulkUpdateOrderStatus,
 );
 router.put(
   "/status/:orderId",
   ...sellerOrdersWriteChain,
+  checkAdminPermissionIfAdminCaller("operations.monitor"),
   updateOrderStatus,
 );
+// Operator daily-workflow call logging (BRD §4.3/§4.9, OPR-12/13/44/45) —
+// any operator tier (every level does this) or true Admin; never sellers/
+// customers, so this is its own gate rather than the seller write chain.
+const operatorCallGate = checkAnyAdminPermission(
+  "operations.monitor",
+  "operations.intervene",
+  "operations.manage_shops",
+  "operations.payments",
+);
+router.post("/:orderId/calls/initiate", verifyToken, operatorCallGate, initiateCallController);
+router.post("/:orderId/calls", verifyToken, operatorCallGate, logCallController);
+router.get("/:orderId/calls", verifyToken, operatorCallGate, getOrderCallsController);
+
 router.put(
   "/:orderId/seller-packed",
   ...sellerOrdersWriteChain,
@@ -548,6 +582,10 @@ router.put(
   verifyToken,
   allowRoles("seller", "admin"),
   requireApprovedSeller,
+  // Same gap as /status/:orderId above: no permission check previously
+  // existed for an operator-tier caller here at all. BRD: partial cancel is
+  // "L2 and above", same bucket as adjust/replace, hence the same permission.
+  checkAdminPermissionIfAdminCaller("orders.adjust_price"),
   checkSubSellerPermission("adjustments", "write"),
   partialCancelOrder,
 );
@@ -584,11 +622,16 @@ router.post(
 router.post(
   "/:orderId/item-addition/approve",
   ...sellerAdjustWriteChain,
+  // Same gap as partial-cancel above: sellerAdjustWriteChain is a no-op for
+  // any operator-tier token, so nothing previously stopped L1 from calling
+  // this directly.
+  checkAdminPermissionIfAdminCaller("orders.adjust_price"),
   approveItemAdditionController,
 );
 router.post(
   "/:orderId/item-addition/reject",
   ...sellerAdjustWriteChain,
+  checkAdminPermissionIfAdminCaller("orders.adjust_price"),
   rejectItemAdditionController,
 );
 router.post(

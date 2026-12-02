@@ -174,9 +174,19 @@ export async function requestCreditOrEscalate({ orderId, amount, reason, type = 
   return { executed: false, approvalRequest: request };
 }
 
-export async function listApprovalRequests({ status = "pending", page = 1, limit = 25 } = {}) {
+// BRD OPR-26: L3/L4 only approve up to their own limit (and never their own
+// request) — Admin/superadmin see and can act on everything, unbounded.
+async function scopeMatchToApprover(match, actor) {
+  if (!actor || actor.role === "admin" || actor.role === "superadmin") return;
+  const moneyLimit = await resolveMoneyLimit(actor);
+  match.amount = { $lte: moneyLimit };
+  match.requestedBy = { $ne: new mongoose.Types.ObjectId(String(actor.id)) };
+}
+
+export async function listApprovalRequests({ status = "pending", page = 1, limit = 25, actor } = {}) {
   const match = {};
   if (status && status !== "all") match.status = status;
+  await scopeMatchToApprover(match, actor);
 
   const pageSize = Math.max(Number(limit) || 25, 1);
   const skip = (Math.max(Number(page) || 1, 1) - 1) * pageSize;
@@ -212,6 +222,20 @@ async function loadPendingRequest(id) {
 
 export async function approveApprovalRequest(id, reviewer, note = "") {
   const request = await loadPendingRequest(id);
+
+  if (reviewer.role !== "admin" && reviewer.role !== "superadmin") {
+    if (String(request.requestedBy) === String(reviewer.id)) {
+      const err = new Error("You cannot approve your own request");
+      err.statusCode = 403;
+      throw err;
+    }
+    const reviewerLimit = await resolveMoneyLimit(reviewer);
+    if (request.amount > reviewerLimit) {
+      const err = new Error("This request exceeds your approval limit — escalate to Admin");
+      err.statusCode = 403;
+      throw err;
+    }
+  }
 
   const result = await executeCredit({
     orderId: request.orderId,

@@ -1,9 +1,13 @@
 import LoginActivity from "../models/loginActivity.js";
 
+// Returns the created LoginActivity's id so the caller can embed it in the
+// JWT as `sid` — the only way "Force Terminate Session" (which flips this
+// row's status) can actually be checked against a specific token later,
+// since nothing else ties a JWT to one login session.
 export const recordLogin = async (user, userModel, ipAddress, userAgent) => {
   try {
     const userId = user._id || user.id;
-    
+
     // Set previous active sessions for this user to logged_out
     await LoginActivity.updateMany(
       { userId, status: "active" },
@@ -19,7 +23,7 @@ export const recordLogin = async (user, userModel, ipAddress, userAgent) => {
       role = user.role || "admin";
     }
 
-    await LoginActivity.create({
+    const activity = await LoginActivity.create({
       userId,
       userModel,
       name: user.name || "Unknown",
@@ -30,8 +34,10 @@ export const recordLogin = async (user, userModel, ipAddress, userAgent) => {
       userAgent,
       status: "active",
     });
+    return activity._id;
   } catch (error) {
     console.error("Error recording login activity:", error);
+    return null;
   }
 };
 

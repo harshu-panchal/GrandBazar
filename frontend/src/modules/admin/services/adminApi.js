@@ -205,6 +205,10 @@ export const adminApi = {
     rejectOrderCancellationRequest: (orderId, data = {}) =>
         axiosInstance.put(`/orders/cancel/${orderId}/reject`, data),
     partialCancelOrder: (orderId, data) => axiosInstance.put(`/orders/${orderId}/partial-cancel`, data),
+    // Operator call logging (BRD §4.3/§4.9)
+    initiateOrderCall: (orderId, data) => axiosInstance.post(`/orders/${orderId}/calls/initiate`, data),
+    logOrderCall: (orderId, data) => axiosInstance.post(`/orders/${orderId}/calls`, data),
+    getOrderCalls: (orderId) => axiosInstance.get(`/orders/${orderId}/calls`),
     // Returns
     getReturns: (params) => axiosInstance.get('/orders/seller-returns', { params }),
     getReturnDetails: (orderId) => axiosInstance.get(`/orders/${orderId}/returns`),

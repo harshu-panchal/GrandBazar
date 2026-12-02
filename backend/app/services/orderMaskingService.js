@@ -32,6 +32,34 @@ function shouldMask(user) {
   return OPERATIONS_PERMISSIONS.some((key) => allowed.includes(key));
 }
 
+// Commission/platform-earning fields: BRD Guiding Principle #2 — "Commission
+// and profit and loss are Admin-only. No operator level (L1 to L4) sees
+// them" — stripped entirely for every masked (operations.*) viewer
+// regardless of level (unlike sellers, who keep their own shop-level
+// commission per sanitizeCommissionFieldsForSeller in orderController.js —
+// operators get none of it, so this strips unconditionally rather than
+// reusing that seller-specific carve-out).
+const COMMISSION_PAYMENT_BREAKDOWN_FIELDS = [
+  "adminProductCommissionTotal",
+  "platformLogisticsMargin",
+  "platformTotalEarning",
+  "codRiderCommissionRetained",
+];
+const COMMISSION_LINE_ITEM_FIELDS = [
+  "adminProductCommission",
+  "appliedCommissionCategoryId",
+  "appliedCommissionCategoryLevel",
+  "appliedCommissionCategoryName",
+  "appliedCommissionType",
+  "appliedCommissionValue",
+  "appliedCommissionFixedRule",
+  "appliedCommissionSourceLevel",
+  "appliedCommissionSourceId",
+  "appliedCommissionSource",
+  "commissionFallbackTrail",
+  "bulkCommissionRateApplied",
+];
+
 function maskOne(order) {
   const masked = { ...order };
   if (masked.customer && typeof masked.customer === "object") {
@@ -39,6 +67,34 @@ function maskOne(order) {
   }
   if (masked.address && typeof masked.address === "object") {
     masked.address = { ...masked.address, address: "Area hidden", phone: MASK, name: MASK };
+  }
+  delete masked.returnAdminCommissionClawback;
+  delete masked.returnDeliveryCommission;
+  if (masked.paymentBreakdown && typeof masked.paymentBreakdown === "object") {
+    masked.paymentBreakdown = { ...masked.paymentBreakdown };
+    for (const field of COMMISSION_PAYMENT_BREAKDOWN_FIELDS) {
+      delete masked.paymentBreakdown[field];
+    }
+    if (Array.isArray(masked.paymentBreakdown.lineItems)) {
+      masked.paymentBreakdown.lineItems = masked.paymentBreakdown.lineItems.map((line) => {
+        const sanitized = { ...line };
+        for (const field of COMMISSION_LINE_ITEM_FIELDS) {
+          delete sanitized[field];
+        }
+        return sanitized;
+      });
+    }
+    if (masked.paymentBreakdown.snapshots) {
+      masked.paymentBreakdown.snapshots = { ...masked.paymentBreakdown.snapshots };
+      delete masked.paymentBreakdown.snapshots.categoryCommissionSettings;
+    }
+  }
+  if (masked.pricingSnapshot) {
+    masked.pricingSnapshot = { ...masked.pricingSnapshot };
+    delete masked.pricingSnapshot.categoryCommissionSettings;
+    delete masked.pricingSnapshot.cityCommission;
+    delete masked.pricingSnapshot.appliedCommissionSources;
+    delete masked.pricingSnapshot.rolloutVerification;
   }
   return masked;
 }

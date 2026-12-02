@@ -29,7 +29,7 @@ export const createCreditController = async (req, res) => {
 export const getApprovalsController = async (req, res) => {
   try {
     const { status, page, limit } = req.query;
-    const result = await listApprovalRequests({ status, page, limit });
+    const result = await listApprovalRequests({ status, page, limit, actor: req.user });
     return handleResponse(res, 200, "Approval requests fetched successfully", result);
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);

@@ -58,7 +58,9 @@ export const SYSTEM_ADMIN_ROLES = [
       "orders.reschedule", "orders.adjust_price", "orders.replacement", "orders.split_delivery",
     ],
     moneyLimit: 2000,
-    requiresTwoFactor: false,
+    // BRD OPR-40: "Two-factor login for L3, L4 and Admin." L3 approves L2's
+    // money requests and controls shops/sellers — same trust tier as L4.
+    requiresTwoFactor: true,
   },
   {
     name: "operator_l4",

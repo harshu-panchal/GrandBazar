@@ -63,6 +63,7 @@ import { emitNotificationEvent } from "../modules/notifications/notification.emi
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { createOperatorAuditLog } from "../services/operatorAuditLogService.js";
+import { maskOrderForViewer } from "../services/orderMaskingService.js";
 import {
   getOrderReassignCandidates,
   adminReassignOrderToStore,
@@ -247,7 +248,12 @@ export const adminRescheduleOrder = async (req, res) => {
       reason: req.body?.note || req.body?.reason || "",
     });
 
-    return handleResponse(res, 200, "Order rescheduled on behalf", order);
+    return handleResponse(
+      res,
+      200,
+      "Order rescheduled on behalf",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -280,7 +286,12 @@ export const adjustOrder = async (req, res) => {
       actorLabel: isSeller ? "seller" : "admin",
       sellerId: isSeller ? req.user.id : null,
     });
-    return handleResponse(res, 200, "Order adjusted", order);
+    return handleResponse(
+      res,
+      200,
+      "Order adjusted",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -321,7 +332,12 @@ export const partialCancelOrder = async (req, res) => {
       actorLabel: isSeller ? "seller" : "admin",
       sellerId: isSeller ? req.user.id : null,
     });
-    return handleResponse(res, 200, "Partial cancellation applied", order);
+    return handleResponse(
+      res,
+      200,
+      "Partial cancellation applied",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -351,7 +367,12 @@ export const approveItemAdditionController = async (req, res) => {
       actorRole: isSeller ? "seller" : "admin",
       note: req.body?.note,
     });
-    return handleResponse(res, 200, "Item addition request approved", order);
+    return handleResponse(
+      res,
+      200,
+      "Item addition request approved",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -366,7 +387,12 @@ export const rejectItemAdditionController = async (req, res) => {
       actorRole: isSeller ? "seller" : "admin",
       note: req.body?.note,
     });
-    return handleResponse(res, 200, "Item addition request rejected", order);
+    return handleResponse(
+      res,
+      200,
+      "Item addition request rejected",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -419,7 +445,12 @@ export const requestProductReplacement = async (req, res) => {
       actorRole: req.user?.role === "admin" ? "admin" : req.user?.subSellerId ? "assistant" : "seller",
       actorId: req.user?.id,
     });
-    return handleResponse(res, 200, "Replacement request submitted to customer", order);
+    return handleResponse(
+      res,
+      200,
+      "Replacement request submitted to customer",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -453,7 +484,12 @@ export const splitOrderDelivery = async (req, res) => {
       actorId: req.user?.id,
       sellerId: isAdmin ? null : req.user?.id,
     });
-    return handleResponse(res, 200, "Split delivery plan saved", order);
+    return handleResponse(
+      res,
+      200,
+      "Split delivery plan saved",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -471,7 +507,12 @@ export const updateSplitDeliveryStatus = async (req, res) => {
       actorId: req.user?.id,
       sellerId: isAdmin ? null : req.user?.id,
     });
-    return handleResponse(res, 200, "Split delivery status updated", order);
+    return handleResponse(
+      res,
+      200,
+      "Split delivery status updated",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
@@ -794,7 +835,12 @@ export const adminReassignOrder = async (req, res) => {
       reason: note || reason || sr.reason || "",
     });
 
-    return handleResponse(res, 200, "Order reassigned to another store", order);
+    return handleResponse(
+      res,
+      200,
+      "Order reassigned to another store",
+      await maskOrderForViewer(typeof order.toObject === "function" ? order.toObject() : order, req.user),
+    );
   } catch (error) {
     return handleResponse(
       res,

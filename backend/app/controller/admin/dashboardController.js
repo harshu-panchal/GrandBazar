@@ -27,6 +27,16 @@ export const getAdminDashboard = async (req, res) => {
       city: req.query.city || "",
       period: req.query.period || "daily",
     });
+    // BRD Guiding Principle #2 — commission/P&L are Admin-only. Every
+    // operator tier (and any other custom staff role) also carries the
+    // baseline "dashboard" permission for the KPI strip, so this can't be
+    // gated at the route level — strip it here for anyone but the real
+    // Admin/superadmin or the Accountant role.
+    const role = req.user?.role;
+    const canSeeFinancials = role === "admin" || role === "superadmin" || role === "accountant";
+    if (!canSeeFinancials) {
+      delete overview.financialSummary;
+    }
     return handleResponse(res, 200, "Dashboard fetched successfully", overview);
   } catch (error) {
     console.error("getAdminDashboard error:", error);
