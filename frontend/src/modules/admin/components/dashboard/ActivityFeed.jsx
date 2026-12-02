@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 const TYPE_META = {
   approval: { icon: CheckCircle2, chip: "bg-emerald-50 text-emerald-600" },
   rejection: { icon: XCircle, chip: "bg-red-50 text-red-500" },
-  payout: { icon: Wallet, chip: "bg-blue-50 text-blue-600" },
-  subscription: { icon: CreditCard, chip: "bg-purple-50 text-purple-600" },
-  registration: { icon: UserPlus, chip: "bg-sky-50 text-sky-600" },
+  payout: { icon: Wallet, chip: "bg-slate-100 text-slate-500" },
+  subscription: { icon: CreditCard, chip: "bg-slate-100 text-slate-500" },
+  registration: { icon: UserPlus, chip: "bg-slate-100 text-slate-500" },
   dispute: { icon: Scale, chip: "bg-amber-50 text-amber-600" },
 };
 

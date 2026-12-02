@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import { inr, Skeleton } from '@shared/components/dashboard/common';
 import { adminApi } from '../../services/adminApi';
 import { useNavigate } from 'react-router-dom';
@@ -49,42 +50,38 @@ const DeliveryEarningsPanel = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                        <Truck className="h-4 w-4 text-brand-500" />
-                        <p className="ds-label">Total Rider Earnings</p>
-                    </div>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(data?.riderEarnings)}</h3>
-                    <p className="text-[10px] text-slate-400 mt-1">Base + distance + bonus + tip, across all riders</p>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                        <TrendingUp className="h-4 w-4 text-purple-500" />
-                        <p className="ds-label">Platform's Logistics Margin</p>
-                    </div>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(data?.platformLogisticsMargin)}</h3>
-                    <p className="text-[10px] text-slate-400 mt-1">Delivery + handling fees collected, minus rider pay</p>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                        <Banknote className="h-4 w-4 text-amber-500" />
-                        <p className="ds-label">Rider Cash-in-Hand</p>
-                    </div>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(data?.riderWallets?.totalCashInHand)}</h3>
-                    <p className="text-[10px] text-slate-400 mt-1">Un-remitted COD cash still with riders</p>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <div className="flex items-center gap-2 mb-2">
-                        <Wallet className="h-4 w-4 text-emerald-500" />
-                        <p className="ds-label">Rider Wallet Balances</p>
-                    </div>
-                    <h3 className="ds-stat-medium">
-                        {loading ? <Skeleton className="h-7 w-24" /> : inr((data?.riderWallets?.totalAvailable || 0) + (data?.riderWallets?.totalPending || 0))}
-                    </h3>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                        {loading ? '' : `${inr(data?.riderWallets?.totalAvailable)} available, ${inr(data?.riderWallets?.totalPending)} pending across ${data?.riderWallets?.riderCount || 0} riders`}
-                    </p>
-                </Card>
+                <StatCard
+                    label="Total Rider Earnings"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(data?.riderEarnings)}
+                    icon={Truck}
+                    color="text-brand-500"
+                    bg="bg-brand-50"
+                    description="Base + distance + bonus + tip, across all riders"
+                />
+                <StatCard
+                    label="Platform's Logistics Margin"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(data?.platformLogisticsMargin)}
+                    icon={TrendingUp}
+                    color="text-purple-500"
+                    bg="bg-purple-50"
+                    description="Delivery + handling fees collected, minus rider pay"
+                />
+                <StatCard
+                    label="Rider Cash-in-Hand"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(data?.riderWallets?.totalCashInHand)}
+                    icon={Banknote}
+                    color="text-amber-500"
+                    bg="bg-amber-50"
+                    description="Un-remitted COD cash still with riders"
+                />
+                <StatCard
+                    label="Rider Wallet Balances"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr((data?.riderWallets?.totalAvailable || 0) + (data?.riderWallets?.totalPending || 0))}
+                    icon={Wallet}
+                    color="text-emerald-500"
+                    bg="bg-emerald-50"
+                    description={loading ? '' : `${inr(data?.riderWallets?.totalAvailable)} available, ${inr(data?.riderWallets?.totalPending)} pending across ${data?.riderWallets?.riderCount || 0} riders`}
+                />
             </div>
 
             <Card title="Split by Payment Mode" subtitle={`${from} → ${to}`} contentClassName="p-5">

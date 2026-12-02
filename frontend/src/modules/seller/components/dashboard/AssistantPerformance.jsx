@@ -30,16 +30,16 @@ const AssistantPerformance = ({ assistants }) => {
         <table className="w-full">
           <thead>
             <tr className="border-b border-slate-100">
-              <th className="text-left pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <th className="text-left pb-2 text-[10px] font-bold text-slate-400">
                 Assistant
               </th>
-              <th className="text-center pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <th className="text-center pb-2 text-[10px] font-bold text-slate-400">
                 Orders
               </th>
-              <th className="text-center pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <th className="text-center pb-2 text-[10px] font-bold text-slate-400">
                 Acceptance
               </th>
-              <th className="text-right pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <th className="text-right pb-2 text-[10px] font-bold text-slate-400">
                 Rating
               </th>
             </tr>

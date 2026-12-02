@@ -27,32 +27,32 @@ const MarketingRewards = ({ marketing }) => {
       <div className="space-y-3.5">
         <Row
           icon={Gift}
-          chip="bg-rose-50 text-rose-500"
+          chip="bg-slate-100 text-slate-500"
           label="Cashback Issued"
           value={inr(m.cashbackIssued)}
         />
         <Row
           icon={TicketPercent}
-          chip="bg-purple-50 text-purple-600"
+          chip="bg-slate-100 text-slate-500"
           label="Coupons Redeemed"
           value={inr(m.couponsRedeemed)}
         />
         <Row
           icon={UserPlus2}
-          chip="bg-emerald-50 text-emerald-600"
+          chip="bg-slate-100 text-slate-500"
           label="Referral Success"
           value={m.referralSuccess}
         />
         <Row
           icon={Megaphone}
-          chip="bg-sky-50 text-sky-600"
+          chip="bg-slate-100 text-slate-500"
           label="Campaign Sales"
           value={inr(m.campaignSales)}
         />
         <div className="pt-3 border-t border-slate-100">
           <Row
             icon={Gauge}
-            chip="bg-violet-50 text-violet-600"
+            chip="bg-primary/10 text-primary"
             label="ROI"
             value={m.roi === null || m.roi === undefined ? "—" : `${m.roi}x`}
           />

@@ -21,11 +21,11 @@ const SettlementOverview = ({ settlements }) => {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-emerald-50/80 p-3">
-            <p className="text-[10px] font-semibold uppercase text-emerald-700">Completed</p>
+            <p className="text-[10px] font-semibold text-emerald-700">Completed</p>
             <p className="text-lg font-bold text-emerald-700">{inr(settlements.completedAmount)}</p>
           </div>
           <div className="rounded-xl bg-amber-50/80 p-3">
-            <p className="text-[10px] font-semibold uppercase text-amber-700">Pending</p>
+            <p className="text-[10px] font-semibold text-amber-700">Pending</p>
             <p className="text-lg font-bold text-amber-700">{inr(settlements.pendingAmount)}</p>
           </div>
         </div>
@@ -35,20 +35,20 @@ const SettlementOverview = ({ settlements }) => {
             <span className="font-bold text-slate-700">{pct}%</span>
           </div>
           <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
           <div>
-            <p className="text-[10px] text-slate-400 uppercase font-semibold">Total</p>
+            <p className="text-[10px] text-slate-400 font-semibold">Total</p>
             <p className="text-sm font-bold text-slate-800">{counts.total ?? 0}</p>
           </div>
           <div>
-            <p className="text-[10px] text-slate-400 uppercase font-semibold">Paid</p>
+            <p className="text-[10px] text-slate-400 font-semibold">Paid</p>
             <p className="text-sm font-bold text-emerald-600">{counts.completed ?? 0}</p>
           </div>
           <div>
-            <p className="text-[10px] text-slate-400 uppercase font-semibold">Pending</p>
+            <p className="text-[10px] text-slate-400 font-semibold">Pending</p>
             <p className="text-sm font-bold text-amber-600">{counts.pending ?? 0}</p>
           </div>
         </div>

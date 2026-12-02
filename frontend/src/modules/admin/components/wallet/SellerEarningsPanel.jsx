@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import { inr, Skeleton } from '@shared/components/dashboard/common';
 import { adminApi } from '../../services/adminApi';
 import { useNavigate } from 'react-router-dom';
-import { Store, Wallet, ArrowRight } from 'lucide-react';
+import { Store, Wallet, ArrowRight, Percent, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 
 function todayIso(offsetDays = 0) {
@@ -52,22 +53,34 @@ const SellerEarningsPanel = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">Total Seller Payout (period)</p>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(totals.sellerPayout)}</h3>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">Commission Charged (period)</p>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(totals.commission)}</h3>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">Available to Withdraw (all sellers)</p>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(wallets.totalAvailable)}</h3>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">Pending Payout (all sellers)</p>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(wallets.totalPending)}</h3>
-                </Card>
+                <StatCard
+                    label="Total Seller Payout (period)"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(totals.sellerPayout)}
+                    icon={Store}
+                    color="text-brand-500"
+                    bg="bg-brand-50"
+                />
+                <StatCard
+                    label="Commission Charged (period)"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(totals.commission)}
+                    icon={Percent}
+                    color="text-violet-500"
+                    bg="bg-violet-50"
+                />
+                <StatCard
+                    label="Available to Withdraw (all sellers)"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(wallets.totalAvailable)}
+                    icon={Wallet}
+                    color="text-emerald-500"
+                    bg="bg-emerald-50"
+                />
+                <StatCard
+                    label="Pending Payout (all sellers)"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(wallets.totalPending)}
+                    icon={Clock}
+                    color="text-amber-500"
+                    bg="bg-amber-50"
+                />
             </div>
 
             <Card title="Top Sellers by Commission Paid to Platform" subtitle={`${from} → ${to}`} contentClassName="p-4">

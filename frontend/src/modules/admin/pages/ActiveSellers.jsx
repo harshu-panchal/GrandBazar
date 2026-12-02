@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
+import StatCard from "@shared/components/ui/StatCard";
 import Badge from "@shared/components/ui/Badge";
 import Pagination from "@shared/components/ui/Pagination";
 import {
@@ -61,10 +62,10 @@ const formatLocation = (loc) => {
 };
 
 const statClass = {
-  blue: "bg-blue-50 text-blue-600",
-  emerald: "bg-emerald-50 text-emerald-600",
-  amber: "bg-amber-50 text-amber-600",
-  rose: "bg-rose-50 text-rose-600",
+  blue: { bg: "bg-blue-50", color: "text-blue-600" },
+  emerald: { bg: "bg-emerald-50", color: "text-emerald-600" },
+  amber: { bg: "bg-amber-50", color: "text-amber-600" },
+  rose: { bg: "bg-rose-50", color: "text-rose-600" },
 };
 
 const emptyStats = {
@@ -541,25 +542,15 @@ const ActiveSellers = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {summaryCards.map((card) => (
-          <Card key={card.label} className="border-none shadow-sm ring-1 ring-slate-100 p-5">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="ds-label">{card.label}</p>
-                <h4 className="ds-stat-medium mt-1">{card.value}</h4>
-                <p className="text-[10px] font-semibold text-slate-400 mt-1 uppercase tracking-widest">
-                  {card.note}
-                </p>
-              </div>
-              <div
-                className={cn(
-                  "h-12 w-12 rounded-2xl flex items-center justify-center",
-                  statClass[card.color],
-                )}
-              >
-                <card.icon className="h-6 w-6" />
-              </div>
-            </div>
-          </Card>
+          <StatCard
+            key={card.label}
+            label={card.label}
+            value={card.value}
+            icon={card.icon}
+            color={statClass[card.color]?.color}
+            bg={statClass[card.color]?.bg}
+            description={card.note}
+          />
         ))}
       </div>
 

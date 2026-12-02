@@ -8,7 +8,7 @@ import { inr, TrendChip, Stars, ViewAllLink } from "@shared/components/dashboard
 
 const StatCell = ({ label, children }) => (
   <div>
-    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p>
+    <p className="text-[10px] font-semibold text-slate-400">{label}</p>
     <div className="text-sm font-bold text-slate-900 mt-0.5">{children}</div>
   </div>
 );
@@ -16,7 +16,7 @@ const StatCell = ({ label, children }) => (
 const StoreCard = ({ store }) => (
   <div
     className={cn(
-      "rounded-xl border p-4 bg-white transition-all hover:shadow-md",
+      "rounded-xl border p-4 bg-white transition-shadow hover:shadow-md",
       store.isCurrent ? "border-primary/40 ring-1 ring-primary/20" : "border-slate-200",
     )}
   >

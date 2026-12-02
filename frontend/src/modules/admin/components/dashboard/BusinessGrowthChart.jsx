@@ -22,7 +22,7 @@ const formatAxis = (v) => {
 
 const Chip = ({ label, pct }) => (
   <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2">
-    <p className="text-[10px] font-semibold text-slate-500 uppercase">{label}</p>
+    <p className="text-[10px] font-semibold text-slate-500">{label}</p>
     <TrendChip pct={pct} suffix="WoW" />
   </div>
 );

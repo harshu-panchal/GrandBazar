@@ -56,7 +56,7 @@ const BusinessHealthScore = ({ healthScore }) => {
             <p className="text-2xl font-extrabold" style={{ color }}>
               {score === null ? "—" : `${score}%`}
             </p>
-            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+            <p className="text-[10px] font-bold text-slate-500">
               {label}
             </p>
             <div className="mt-0.5">

@@ -451,48 +451,17 @@ const AdminWallet = () => {
             {activeSection === 'overview' && (
             <>
             {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {stats.map((stat, idx) => (
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: idx * 0.05 }}
+                    <StatCard
                         key={idx}
-                    >
-                        <Card className="px-5 py-3 border-none shadow-sm ring-1 ring-slate-100 hover:ring-primary/20 transition-all hover:shadow-xl bg-white group relative overflow-hidden">
-                            <div className="flex flex-col h-full relative z-10">
-                                {/* Top Row: Icon and Live Status */}
-                                <div className="flex justify-between items-center mb-2">
-                                    <div className={cn("p-1.5 rounded-xl transition-all duration-500 group-hover:rotate-6", stat.bg)}>
-                                        <stat.icon className={cn("h-4 w-4", stat.iconColor)} strokeWidth={2.5} />
-                                    </div>
-                                    <div className="flex items-center gap-1.5">
-                                        <span className="text-[9px] font-black text-slate-300 uppercase tracking-widest leading-none">Live</span>
-                                        <div className="h-2 w-2 rounded-full bg-brand-400 shadow-[0_0_8px_rgba(52,211,153,0.5)] animate-pulse" />
-                                    </div>
-                                </div>
-
-                                {/* Middle Row: Label and Value */}
-                                <div className="mb-2.5">
-                                    <p className="ds-label mb-0.5">{stat.label}</p>
-                                    <h3 className="ds-stat-medium">{stat.value}</h3>
-                                </div>
-
-                                {/* Bottom Row: Description */}
-                                <div className="pt-2 border-t border-slate-50 mt-auto">
-                                    <p className="text-[10px] font-semibold text-slate-400/80 flex items-center gap-2">
-                                        <span className="w-1 h-3 rounded-full bg-slate-100" />
-                                        {stat.description}
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Background ghost icon */}
-                            <div className="absolute -bottom-3 -right-3 opacity-[0.02] group-hover:opacity-[0.05] transition-opacity duration-500 group-hover:scale-110">
-                                <stat.icon className="h-24 w-24" strokeWidth={1} />
-                            </div>
-                        </Card>
-                    </motion.div>
+                        label={stat.label}
+                        value={stat.value}
+                        icon={stat.icon}
+                        color={stat.iconColor}
+                        bg={stat.bg}
+                        description={stat.description}
+                    />
                 ))}
             </div>
 

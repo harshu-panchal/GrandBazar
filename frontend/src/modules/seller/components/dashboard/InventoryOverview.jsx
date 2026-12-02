@@ -60,15 +60,15 @@ const InventoryOverview = ({ inventory }) => {
         />
         <Row
           icon={CalendarClock}
-          chip="bg-orange-50 text-orange-500"
+          chip="bg-amber-50 text-amber-600"
           label="Expiring Soon"
           value={inventory.expiringSoon}
-          valueClass={inventory.expiringSoon > 0 ? "text-orange-500" : "text-slate-900"}
+          valueClass={inventory.expiringSoon > 0 ? "text-amber-600" : "text-slate-900"}
         />
         <div className="pt-3 border-t border-slate-100">
           <Row
             icon={IndianRupee}
-            chip="bg-sky-50 text-sky-600"
+            chip="bg-slate-100 text-slate-500"
             label="Inventory Value"
             value={inr(inventory.inventoryValue)}
           />

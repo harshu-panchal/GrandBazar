@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
 import {
     Search,
@@ -173,29 +174,23 @@ const DeliveryFunds = () => {
             </div>
 
             {/* Financial Multi-Stats */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                {stats.map((stat, idx) => (
-                    <Card key={idx} className="p-6 border-none shadow-xl ring-1 ring-slate-100 hover:ring-primary/20 transition-all group relative overflow-hidden bg-white">
-                        <div className="flex items-center gap-4 relative z-10">
-                            <div className={cn(
-                                "p-3.5 rounded-2xl transition-all duration-500 group-hover:rotate-12 shadow-lg",
-                                stat.color === 'emerald' ? "bg-brand-500/10 text-brand-600 shadow-brand-100" :
-                                    stat.color === 'amber' ? "bg-amber-500/10 text-amber-600 shadow-amber-100" :
-                                        stat.color === 'indigo' ? "bg-brand-500/10 text-brand-600 shadow-brand-100" :
-                                            "bg-rose-500/10 text-rose-600 shadow-rose-100"
-                            )}>
-                                <stat.icon className="h-6 w-6" strokeWidth={2.5} />
-                            </div>
-                            <div>
-                                <p className="ds-label mb-1.5">{stat.label}</p>
-                                <h3 className="ds-stat-medium">{stat.value}</h3>
-                            </div>
-                        </div>
-                        <div className="absolute right-0 top-0 opacity-[0.03] translate-x-4 -translate-y-4 group-hover:scale-110 transition-transform">
-                            <stat.icon className="h-32 w-32" strokeWidth={1} />
-                        </div>
-                    </Card>
-                ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {stats.map((stat, idx) => {
+                    const palette = stat.color === 'emerald' ? { bg: 'bg-emerald-50', color: 'text-emerald-600' }
+                        : stat.color === 'amber' ? { bg: 'bg-amber-50', color: 'text-amber-600' }
+                        : stat.color === 'indigo' ? { bg: 'bg-indigo-50', color: 'text-indigo-600' }
+                        : { bg: 'bg-rose-50', color: 'text-rose-600' };
+                    return (
+                        <StatCard
+                            key={idx}
+                            label={stat.label}
+                            value={stat.value}
+                            icon={stat.icon}
+                            color={palette.color}
+                            bg={palette.bg}
+                        />
+                    );
+                })}
             </div>
 
             {/* Utility Ledger Bar */}

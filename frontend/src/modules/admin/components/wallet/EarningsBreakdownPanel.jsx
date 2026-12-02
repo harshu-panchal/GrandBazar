@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Percent, Wallet, ListOrdered } from 'lucide-react';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import { inr, Skeleton } from '@shared/components/dashboard/common';
 import { adminApi } from '../../services/adminApi';
 import { cn } from '@/lib/utils';
@@ -94,22 +96,27 @@ const EarningsBreakdownPanel = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">Total Commission</p>
-                    <h3 className="ds-stat-medium">{loading ? <Skeleton className="h-7 w-24" /> : inr(totals.commission)}</h3>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">{secondaryLabel === 'Seller Payout' ? 'Total Seller Payout' : 'Total Platform Earning'}</p>
-                    <h3 className="ds-stat-medium">
-                        {loading ? <Skeleton className="h-7 w-24" /> : inr(secondaryLabel === 'Seller Payout' ? totals.sellerPayout : totals.platformEarning)}
-                    </h3>
-                </Card>
-                <Card className="p-5 border-none ring-1 ring-slate-100 shadow-sm">
-                    <p className="ds-label mb-1">{dimension === 'product' || dimension === 'category' ? 'Line Items' : 'Orders'}</p>
-                    <h3 className="ds-stat-medium">
-                        {loading ? <Skeleton className="h-7 w-16" /> : (totals.lineCount ?? totals.orderCount ?? 0).toLocaleString()}
-                    </h3>
-                </Card>
+                <StatCard
+                    label="Total Commission"
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(totals.commission)}
+                    icon={Percent}
+                    color="text-violet-500"
+                    bg="bg-violet-50"
+                />
+                <StatCard
+                    label={secondaryLabel === 'Seller Payout' ? 'Total Seller Payout' : 'Total Platform Earning'}
+                    value={loading ? <Skeleton className="h-7 w-24" /> : inr(secondaryLabel === 'Seller Payout' ? totals.sellerPayout : totals.platformEarning)}
+                    icon={Wallet}
+                    color="text-emerald-500"
+                    bg="bg-emerald-50"
+                />
+                <StatCard
+                    label={dimension === 'product' || dimension === 'category' ? 'Line Items' : 'Orders'}
+                    value={loading ? <Skeleton className="h-7 w-16" /> : (totals.lineCount ?? totals.orderCount ?? 0).toLocaleString()}
+                    icon={ListOrdered}
+                    color="text-sky-500"
+                    bg="bg-sky-50"
+                />
             </div>
 
             <Card

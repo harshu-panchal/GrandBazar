@@ -27,7 +27,7 @@ const AiInsights = ({ aiInsights }) => {
       className="h-full"
     >
       {list.length === 0 ? (
-        <p className="text-xs text-slate-400 text-center py-6">No insights yet — keep trading!</p>
+        <p className="text-xs text-slate-400 text-center py-6">No insights yet</p>
       ) : (
         <ul className="space-y-2.5">
           {list.map((item, i) => {

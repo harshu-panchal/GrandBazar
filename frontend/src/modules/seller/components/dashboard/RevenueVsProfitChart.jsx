@@ -70,15 +70,15 @@ const RevenueVsProfitChart = ({ revenueVsProfit, range, onRangeChange }) => {
                 iconType="circle"
                 iconSize={8}
               />
-              <Bar dataKey="revenue" fill="#ef4444" radius={[3, 3, 0, 0]} maxBarSize={14} />
+              <Bar dataKey="revenue" fill="#cbd5e1" radius={[3, 3, 0, 0]} maxBarSize={14} />
               <Bar dataKey="profit" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} />
             </BarChart>
           </ResponsiveContainer>
         </div>
 
         <div className="flex lg:flex-col gap-3 lg:w-40 shrink-0">
-          <div className="flex-1 lg:flex-none rounded-xl bg-red-50 border border-red-100 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-red-400">
+          <div className="flex-1 lg:flex-none rounded-xl bg-slate-50 border border-slate-100 p-3">
+            <p className="text-[10px] font-semibold text-slate-500">
               Total Revenue
             </p>
             <p className="text-lg font-bold text-slate-900 mt-0.5">
@@ -86,7 +86,7 @@ const RevenueVsProfitChart = ({ revenueVsProfit, range, onRangeChange }) => {
             </p>
           </div>
           <div className="flex-1 lg:flex-none rounded-xl bg-emerald-50 border border-emerald-100 p-3">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-500">
+            <p className="text-[10px] font-semibold text-emerald-600">
               Total Profit
             </p>
             <p className="text-lg font-bold text-emerald-600 mt-0.5">

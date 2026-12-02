@@ -33,38 +33,38 @@ const LogisticsOverview = ({ logistics }) => {
           count={m.platformLogistics?.count ?? 0}
           sharePct={m.platformLogistics?.sharePct ?? 0}
           icon={Truck}
-          chip="bg-indigo-50 text-indigo-600"
+          chip="bg-slate-100 text-slate-500"
         />
         <MethodChip
           label="Seller Self Delivery"
           count={m.sellerDelivery?.count ?? 0}
           sharePct={m.sellerDelivery?.sharePct ?? 0}
           icon={Package}
-          chip="bg-amber-50 text-amber-600"
+          chip="bg-slate-100 text-slate-500"
         />
         <MethodChip
           label="Customer Pickup"
           count={m.customerPickup?.count ?? 0}
           sharePct={m.customerPickup?.sharePct ?? 0}
           icon={MapPin}
-          chip="bg-teal-50 text-teal-600"
+          chip="bg-slate-100 text-slate-500"
         />
       </div>
       <div className="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-slate-100">
         <div>
-          <p className="text-[10px] text-slate-500 uppercase font-semibold">Success Rate</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Success rate</p>
           <p className="text-lg font-bold text-emerald-600">
             {logistics.successRatePct != null ? `${logistics.successRatePct}%` : "—"}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-slate-500 uppercase font-semibold">Avg Time</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Avg time</p>
           <p className="text-lg font-bold text-slate-900">
             {logistics.avgDeliveryMinutes != null ? `${logistics.avgDeliveryMinutes}m` : "—"}
           </p>
         </div>
         <div>
-          <p className="text-[10px] text-slate-500 uppercase font-semibold">Delayed</p>
+          <p className="text-[10px] text-slate-500 font-semibold">Delayed</p>
           <p className="text-lg font-bold text-red-500">{logistics.delayedDeliveries ?? 0}</p>
         </div>
       </div>

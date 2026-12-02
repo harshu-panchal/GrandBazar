@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
 import { adminApi } from '../services/adminApi';
 import { toast } from 'sonner';
@@ -787,17 +788,7 @@ const ProductManagement = () => {
                     { label: 'Low Stock', val: stats.lowStock, icon: HiOutlineExclamationCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
                     { label: 'Out of Stock', val: stats.outOfStock, icon: HiOutlineArchiveBox, color: 'text-rose-600', bg: 'bg-rose-50' }
                 ].map((stat, i) => (
-                    <Card key={i} className="border-none shadow-sm ring-1 ring-slate-100 p-4 relative overflow-hidden group">
-                        <div className="flex items-center gap-3">
-                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 duration-300", stat.bg, stat.color)}>
-                                <stat.icon className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <p className="ds-label">{stat.label}</p>
-                                <h4 className="ds-stat-medium">{stat.val}</h4>
-                            </div>
-                        </div>
-                    </Card>
+                    <StatCard key={i} label={stat.label} value={stat.val} icon={stat.icon} color={stat.color} bg={stat.bg} />
                 ))}
             </div>
 

@@ -37,7 +37,7 @@ const FinancialSummary = ({ financialSummary }) => {
           </div>
         </div>
         <div>
-          <p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Revenue Breakdown</p>
+          <p className="text-[10px] font-bold text-slate-400 mb-2">Revenue Breakdown</p>
           <div className="relative h-[140px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>

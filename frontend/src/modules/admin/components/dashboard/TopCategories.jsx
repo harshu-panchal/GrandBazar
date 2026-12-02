@@ -13,7 +13,7 @@ const TopCategories = ({ topCategories }) => {
         <ul className="space-y-3">
           {list.map((cat, i) => (
             <li key={cat.id} className="flex items-center gap-3">
-              <span className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-black flex items-center justify-center shrink-0">
+              <span className="h-7 w-7 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">
                 {i + 1}
               </span>
               <div className="flex-1 min-w-0">

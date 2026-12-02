@@ -84,7 +84,7 @@ const NewSellerRequests = () => {
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-[10px] font-bold uppercase text-slate-400 border-b border-slate-100 bg-slate-50/50">
+            <tr className="text-[10px] font-bold text-slate-400 border-b border-slate-100 bg-slate-50/50">
               <th className="px-4 py-3">Seller</th>
               <th className="px-4 py-3">City</th>
               <th className="px-4 py-3">Requested</th>

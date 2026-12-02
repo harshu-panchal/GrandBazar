@@ -30,27 +30,27 @@ const CustomerOverview = ({ customerOverview }) => {
       <div className="space-y-3.5">
         <Row
           icon={UserPlus}
-          chip="bg-sky-50 text-sky-600"
+          chip="bg-slate-100 text-slate-500"
           label="New Customers"
           value={c.newCustomers?.value ?? 0}
           trendPct={c.newCustomers?.trendPct}
         />
         <Row
           icon={Users}
-          chip="bg-purple-50 text-purple-600"
+          chip="bg-slate-100 text-slate-500"
           label="Repeat Customers"
           value={c.repeatCustomers?.value ?? 0}
           trendPct={c.repeatCustomers?.trendPct}
         />
         <Row
           icon={Repeat}
-          chip="bg-emerald-50 text-emerald-600"
+          chip="bg-slate-100 text-slate-500"
           label="Returning %"
           value={c.returningPct?.value === null || c.returningPct?.value === undefined ? "—" : `${c.returningPct.value}%`}
         />
         <Row
           icon={ShoppingBasket}
-          chip="bg-orange-50 text-orange-600"
+          chip="bg-slate-100 text-slate-500"
           label="Avg. Basket Size"
           value={inr(c.avgBasketSize?.value)}
         />
@@ -58,7 +58,7 @@ const CustomerOverview = ({ customerOverview }) => {
 
       {c.topCustomer && (
         <div className="flex items-center gap-3 mt-4 pt-3.5 border-t border-slate-100">
-          <IconChip icon={Crown} className="bg-violet-50 text-violet-600" />
+          <IconChip icon={Crown} className="bg-primary/10 text-primary" />
           <div className="flex-1 min-w-0">
             <p className="text-[11px] text-slate-500">Highest Spending Customer</p>
             <p className="text-xs font-bold text-slate-900 truncate">{c.topCustomer.name}</p>

@@ -3,6 +3,7 @@ import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
 import { toast } from 'sonner';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
 import Modal from '@shared/components/ui/Modal';
 import {
@@ -206,23 +207,22 @@ const CashCollection = () => {
             </div>
 
             {/* Insight Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                    { label: 'Total Cash in Hand', value: `₹${stats.totalInHand.toLocaleString()}`, icon: Wallet, color: 'blue', bg: 'bg-brand-50', iconColor: 'text-brand-600' },
-                    { label: 'Critical Over-Limit', value: stats.overLimitCount, icon: AlertTriangle, color: 'rose', bg: 'bg-rose-50', iconColor: 'text-rose-600', sub: 'Action required' },
-                    { label: 'Collected Today', value: `₹${stats.todaySettled.toLocaleString()}`, icon: ArrowDownLeft, color: 'emerald', bg: 'bg-brand-50', iconColor: 'text-brand-600' },
-                    { label: 'Avg. Rider Load', value: `₹${stats.avgBalance.toFixed(0)}`, icon: Percent, color: 'amber', bg: 'bg-amber-50', iconColor: 'text-amber-600' },
+                    { label: 'Total Cash in Hand', value: `₹${stats.totalInHand.toLocaleString()}`, icon: Wallet, bg: 'bg-brand-50', iconColor: 'text-brand-600' },
+                    { label: 'Critical Over-Limit', value: stats.overLimitCount, icon: AlertTriangle, bg: 'bg-rose-50', iconColor: 'text-rose-600', sub: 'Action required' },
+                    { label: 'Collected Today', value: `₹${stats.todaySettled.toLocaleString()}`, icon: ArrowDownLeft, bg: 'bg-brand-50', iconColor: 'text-brand-600' },
+                    { label: 'Avg. Rider Load', value: `₹${stats.avgBalance.toFixed(0)}`, icon: Percent, bg: 'bg-amber-50', iconColor: 'text-amber-600' },
                 ].map((stat, i) => (
-                    <Card key={i} className="p-6 border-none shadow-sm ring-1 ring-slate-100 bg-white group hover:ring-brand-200 transition-all">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className={cn("p-3 rounded-2xl", stat.bg)}>
-                                <stat.icon className={cn("h-6 w-6", stat.iconColor)} />
-                            </div>
-                            {stat.sub && <Badge variant="danger" className="text-[8px] px-1.5 py-0">{stat.sub}</Badge>}
-                        </div>
-                        <p className="ds-label mb-1 uppercase tracking-tight font-black">{stat.label}</p>
-                        <h3 className="ds-stat-medium ds-stat-large">{stat.value}</h3>
-                    </Card>
+                    <StatCard
+                        key={i}
+                        label={stat.label}
+                        value={stat.value}
+                        icon={stat.icon}
+                        color={stat.iconColor}
+                        bg={stat.bg}
+                        description={stat.sub}
+                    />
                 ))}
             </div>
 

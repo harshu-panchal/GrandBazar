@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import Card from '@shared/components/ui/Card';
+import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
 import { getAvatarImageUrl, handleAvatarImageError, handleDocumentImageError } from '@core/utils/imageUtils';
 import {
@@ -223,10 +224,10 @@ const ActiveDeliveryBoys = () => {
     };
 
     const stats = [
-        { label: 'Total Riders', value: riders.length, color: 'indigo', icon: Users, description: 'Total fleet size' },
-        { label: 'Available', value: riders.filter(r => r.status === 'available').length, color: 'emerald', icon: UserCheck, description: 'Ready for orders' },
-        { label: 'Busy (On Task)', value: riders.filter(r => r.status === 'busy').length, color: 'amber', icon: Activity, description: 'Currently delivering' },
-        { label: 'Top Earners', value: riders.filter(r => r.rating >= 4.5).length, color: 'rose', icon: Trophy, description: 'High performance' },
+        { label: 'Total Riders', value: riders.length, color: 'text-indigo-600', bg: 'bg-indigo-50', icon: Users, description: 'Total fleet size' },
+        { label: 'Available', value: riders.filter(r => r.status === 'available').length, color: 'text-emerald-600', bg: 'bg-emerald-50', icon: UserCheck, description: 'Ready for orders' },
+        { label: 'Busy (On Task)', value: riders.filter(r => r.status === 'busy').length, color: 'text-amber-600', bg: 'bg-amber-50', icon: Activity, description: 'Currently delivering' },
+        { label: 'Top Earners', value: riders.filter(r => r.rating >= 4.5).length, color: 'text-rose-600', bg: 'bg-rose-50', icon: Trophy, description: 'High performance' },
     ];
 
     return (
@@ -253,19 +254,17 @@ const ActiveDeliveryBoys = () => {
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {stats.map((stat, idx) => (
-                    <Card key={idx} className="p-6 border-none shadow-xl ring-1 ring-slate-100 hover:ring-primary/20 transition-all group overflow-hidden relative">
-                        <div className="flex justify-between items-start relative z-10">
-                            <div>
-                                <p className="ds-label mb-2">{stat.label}</p>
-                                <h3 className="ds-stat-medium">{stat.value}</h3>
-                            </div>
-                            <div className="h-12 w-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-700 shadow-sm group-hover:scale-110 transition-transform">
-                                <stat.icon className="h-6 w-6" />
-                            </div>
-                        </div>
-                    </Card>
+                    <StatCard
+                        key={idx}
+                        label={stat.label}
+                        value={stat.value}
+                        icon={stat.icon}
+                        color={stat.color}
+                        bg={stat.bg}
+                        description={stat.description}
+                    />
                 ))}
             </div>
 

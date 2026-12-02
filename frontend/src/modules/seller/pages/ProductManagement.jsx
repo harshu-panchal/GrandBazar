@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import Card from "@shared/components/ui/Card";
+import StatCard from "@shared/components/ui/StatCard";
 import Badge from "@shared/components/ui/Badge";
 import {
   HiOutlinePlus,
@@ -801,24 +802,16 @@ const ProductManagement = () => {
             status: "Signature",
           },
         ].map((stat, i) => (
-          <Card
+          <StatCard
             key={i}
-            className={cn(
-              "border-none shadow-sm ring-1 ring-slate-100 p-4 relative overflow-hidden group cursor-pointer",
-              filterStatus === stat.status && "ring-2 ring-brand-500",
-            )}
+            label={stat.label}
+            value={stat.val}
+            icon={stat.icon}
+            color={stat.color}
+            bg={stat.bg}
             onClick={() => setFilterStatus(stat.status)}
-          >
-            <div className="flex items-center gap-3">
-              <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 duration-300", stat.bg, stat.color)}>
-                <stat.icon className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="ds-label">{stat.label}</p>
-                <h4 className="ds-stat-medium">{stat.val}</h4>
-              </div>
-            </div>
-          </Card>
+            active={filterStatus === stat.status}
+          />
         ))}
       </div>
 

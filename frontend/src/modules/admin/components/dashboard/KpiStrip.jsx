@@ -30,7 +30,6 @@ const CARDS = [
     label: (period) => `GMV (${PERIOD_SUFFIX[period] || "Today"})`,
     money: true,
     icon: BadgeIndianRupee,
-    chip: "bg-emerald-50 text-emerald-600",
     path: "/admin/billing",
     permission: "billing",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
@@ -40,7 +39,6 @@ const CARDS = [
     label: "Platform Revenue",
     money: true,
     icon: TrendingUp,
-    chip: "bg-blue-50 text-blue-600",
     path: "/admin/billing",
     permission: "billing",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
@@ -50,7 +48,6 @@ const CARDS = [
     label: (period) => `Total Orders (${PERIOD_SUFFIX[period] || "Today"})`,
     money: false,
     icon: ShoppingBag,
-    chip: "bg-purple-50 text-purple-600",
     path: "/admin/orders/all",
     permission: "orders",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
@@ -60,7 +57,6 @@ const CARDS = [
     label: "Active Sellers",
     money: false,
     icon: Users,
-    chip: "bg-sky-50 text-sky-600",
     path: "/admin/sellers/active",
     permission: "sellers",
     footnote: "approved & active",
@@ -70,7 +66,6 @@ const CARDS = [
     label: "Active Shops",
     money: false,
     icon: Store,
-    chip: "bg-indigo-50 text-indigo-600",
     path: "/admin/sellers/active",
     permission: "sellers",
     footnote: "verified & open",
@@ -80,7 +75,6 @@ const CARDS = [
     label: "New Customers",
     money: false,
     icon: UserPlus,
-    chip: "bg-teal-50 text-teal-600",
     path: "/admin/customers",
     permission: "customers",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
@@ -90,7 +84,6 @@ const CARDS = [
     label: "Delivery Partners",
     money: false,
     icon: Bike,
-    chip: "bg-orange-50 text-orange-600",
     path: "/admin/delivery-boys/active",
     permission: "delivery",
     footnote: "", // dynamic: online count
@@ -100,7 +93,6 @@ const CARDS = [
     label: "Pending Approvals",
     money: false,
     icon: ClipboardCheck,
-    chip: "bg-amber-50 text-amber-600",
     path: "/admin/sellers/pending",
     permission: "sellers",
     footnote: "need attention",
@@ -111,7 +103,6 @@ const CARDS = [
     label: "Open Disputes",
     money: false,
     icon: AlertTriangle,
-    chip: "bg-red-50 text-red-500",
     path: "/admin/disputes",
     permission: "orders",
     footnote: "need resolution",
@@ -122,20 +113,10 @@ const CARDS = [
     label: "Business Health",
     money: false,
     icon: HeartPulse,
-    chip: "bg-rose-50 text-rose-500",
     path: null,
     footnote: "", // dynamic: label
   },
 ];
-
-// Same colored-left-border language as StatCard.jsx's compact cards
-// (derived from each card's own chip color), applied here without
-// dropping the trend/footnote row — that's real WoW/DoD data, not purely
-// decorative, so tightening spacing instead of deleting it.
-function deriveBorderClass(chipClass) {
-  const match = /text-([a-z]+)-\d+/.exec(chipClass || "");
-  return match ? `border-${match[1]}-400` : "border-slate-200";
-}
 
 const KpiStrip = ({ kpis, period = "daily" }) => {
   const navigate = useNavigate();
@@ -182,6 +163,8 @@ const KpiStrip = ({ kpis, period = "daily" }) => {
           }
         };
 
+        const isWarning = card.warnWhenPositive && Number(kpi.value) > 0;
+
         return (
           <Card
             key={card.key}
@@ -196,22 +179,17 @@ const KpiStrip = ({ kpis, period = "daily" }) => {
             }}
             contentClassName="p-3"
             className={cn(
-              "border-l-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-              deriveBorderClass(card.chip),
-              allowed ? "cursor-pointer hover:shadow-lg hover:-translate-y-0.5" : "cursor-default opacity-95"
+              "border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+              isWarning ? "border-amber-200" : "border-slate-200",
+              allowed ? "cursor-pointer hover:border-slate-300" : "cursor-default opacity-95"
             )}
           >
-            <IconChip icon={card.icon} className={cn(card.chip, "h-7 w-7")} />
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 mt-2">{label}</p>
+            <IconChip icon={card.icon} className={cn(isWarning ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-500", "h-7 w-7")} />
+            <p className="text-[10px] font-semibold text-slate-400 mt-2">{label}</p>
             <p className="text-xl font-bold text-slate-900 mt-0.5">{value}</p>
             <div className="flex items-center gap-1.5 mt-1 min-h-4 flex-wrap">
               <TrendChip pct={kpi.trendPct} />
-              <span
-                className={cn(
-                  "text-[11px] text-slate-500",
-                  card.warnWhenPositive && Number(kpi.value) > 0 && "text-red-500 font-medium",
-                )}
-              >
+              <span className={cn("text-[11px] text-slate-500", isWarning && "text-amber-600 font-medium")}>
                 {footnote}
               </span>
             </div>

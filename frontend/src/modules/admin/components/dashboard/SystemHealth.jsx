@@ -47,7 +47,7 @@ const SystemHealth = ({ systemHealth }) => {
         <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
           <div
             className={cn(
-              "h-full rounded-full transition-all",
+              "h-full rounded-full",
               load == null ? "bg-slate-300" : load > 80 ? "bg-red-500" : load > 60 ? "bg-amber-500" : "bg-emerald-500",
             )}
             style={{ width: load == null ? "0%" : `${Math.min(100, load)}%` }}
