@@ -144,6 +144,20 @@ const CouponManagement = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        // The Start/End Date inputs' native `min` constraint silently blocks
+        // submission with no toast and no network request when violated —
+        // looks exactly like a dead button. Check explicitly so a bad date
+        // surfaces the same showToast error every other validation failure
+        // in this form does. Only block a past start date on creation —
+        // editing an already-live coupon legitimately has one.
+        if (!editingCoupon && formData.validFrom && formData.validFrom < today) {
+            showToast('Start date cannot be in the past', 'error');
+            return;
+        }
+        if (formData.validFrom && formData.validTill && formData.validTill < formData.validFrom) {
+            showToast('End date cannot be before the start date', 'error');
+            return;
+        }
         try {
             const payload = {
                 ...formData,
@@ -574,7 +588,6 @@ const CouponManagement = () => {
                             <input
                                 required
                                 type="date"
-                                min={today}
                                 value={formData.validFrom}
                                 onChange={(e) => setFormData({ ...formData, validFrom: e.target.value })}
                                 className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"
@@ -585,7 +598,6 @@ const CouponManagement = () => {
                             <input
                                 required
                                 type="date"
-                                min={formData.validFrom || today}
                                 value={formData.validTill}
                                 onChange={(e) => setFormData({ ...formData, validTill: e.target.value })}
                                 className="w-full px-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-black outline-none"

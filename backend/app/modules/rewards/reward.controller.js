@@ -49,6 +49,30 @@ export const listCampaigns = async (req, res) => {
   }
 };
 
+// Mongoose wraps a bad scope-ID value (e.g. plain text typed into the
+// free-text Product/Category IDs fields, which are typed [ObjectId] in the
+// schema) in a ValidationError whose raw .message is a stack-trace-like
+// internal string ("RewardCampaign validation failed: rules.productIds.0:
+// Cast to [ObjectId] failed for value ..."). Map it to a clean, actionable
+// 400 instead of leaking that straight to the admin as a 500.
+function respondWithSaveError(res, error) {
+  if (error?.name === "ValidationError" && error.errors) {
+    const messages = Object.entries(error.errors).map(([path, err]) => {
+      const field = path.split(".")[0];
+      if (err?.name === "CastError") {
+        return `${field}: "${err.value}" is not a valid ID`;
+      }
+      return err?.message || `${field} is invalid`;
+    });
+    return handleResponse(res, 400, messages.join("; "));
+  }
+  if (error?.name === "CastError") {
+    const field = String(error.path || "").split(".")[0] || "a field";
+    return handleResponse(res, 400, `${field}: "${error.value}" is not a valid ID`);
+  }
+  return handleResponse(res, 500, error.message);
+}
+
 export const createCampaign = async (req, res) => {
   try {
     const { valid, message } = validateCampaignPayload(req.body);
@@ -64,7 +88,7 @@ export const createCampaign = async (req, res) => {
     const campaign = await RewardCampaign.create(data);
     return handleResponse(res, 201, "Campaign created", campaign);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return respondWithSaveError(res, error);
   }
 };
 
@@ -92,7 +116,7 @@ export const updateCampaign = async (req, res) => {
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
     return handleResponse(res, 200, "Campaign updated", campaign);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return respondWithSaveError(res, error);
   }
 };
 
@@ -198,7 +222,7 @@ export const createSellerCampaign = async (req, res) => {
     });
     return handleResponse(res, 201, "Campaign created", campaign);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return respondWithSaveError(res, error);
   }
 };
 
@@ -228,7 +252,7 @@ export const updateSellerCampaign = async (req, res) => {
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
     return handleResponse(res, 200, "Campaign updated", campaign);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return respondWithSaveError(res, error);
   }
 };
 

@@ -187,6 +187,13 @@ export async function applySingleCoupon({
   if (coupon.maxDiscount && discountAmount > coupon.maxDiscount) {
     discountAmount = coupon.maxDiscount;
   }
+  // Defense in depth: a misconfigured coupon (e.g. >100% with no maxDiscount
+  // cap set — createCoupon/updateCoupon now reject that going forward, but
+  // this also protects any coupon already sitting in the database) must
+  // never discount more than the order is actually worth.
+  if (discountAmount > eligibleTotal) {
+    discountAmount = eligibleTotal;
+  }
 
   if (discountAmount <= 0 && !freeDelivery) {
     const err = new Error(

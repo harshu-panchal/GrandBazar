@@ -100,6 +100,23 @@ export const listCoupons = (req, res) => buildAndRunCouponQuery(req, res);
 export const listAvailableCoupons = (req, res) =>
   buildAndRunCouponQuery(req, res, { excludeExhausted: true });
 
+// Unlike the newer reward-campaign wizard's percent_coupon type (which
+// correctly blocks >100%), this standalone coupon form had no bound at all —
+// a real seed coupon exists in the database configured as "1000% OFF".
+// Mongoose's own update-validator `this` context can't see the document
+// being updated (only the query), so this is enforced here in the
+// controller instead of the schema, for both create and update alike.
+function validateDiscountValue(discountType, discountValue) {
+  const value = Number(discountValue);
+  if (!Number.isFinite(value) || value < 0) {
+    return "Discount value must be a non-negative number";
+  }
+  if (discountType === "percentage" && value > 100) {
+    return "Percentage discount cannot exceed 100%";
+  }
+  return null;
+}
+
 export const createCoupon = async (req, res) => {
   try {
     const data = { ...req.body };
@@ -111,6 +128,9 @@ export const createCoupon = async (req, res) => {
     // Admin-created coupons are always platform coupons unless explicitly marked otherwise
     if (!data.sponsor) data.sponsor = "admin";
     if (data.sponsor === "admin") data.sellerId = null;
+
+    const discountError = validateDiscountValue(data.discountType || "percentage", data.discountValue);
+    if (discountError) return handleResponse(res, 400, discountError);
 
     const coupon = await Coupon.create(data);
     return handleResponse(res, 201, "Coupon created successfully", coupon);
@@ -125,6 +145,11 @@ export const createCoupon = async (req, res) => {
 export const updateCoupon = async (req, res) => {
   try {
     const { id } = req.params;
+    const existing = await Coupon.findById(id).select("discountType discountValue").lean();
+    if (!existing) {
+      return handleResponse(res, 404, "Coupon not found");
+    }
+
     const data = { ...req.body };
     if (data.perUserLimit !== undefined) {
       const limit = Number(data.perUserLimit);
@@ -132,6 +157,12 @@ export const updateCoupon = async (req, res) => {
     }
     if (data.validFrom) data.validFrom = normalizeCouponDateInput(data.validFrom, "start");
     if (data.validTill) data.validTill = normalizeCouponDateInput(data.validTill, "end");
+
+    const discountError = validateDiscountValue(
+      data.discountType ?? existing.discountType,
+      data.discountValue ?? existing.discountValue,
+    );
+    if (discountError) return handleResponse(res, 400, discountError);
 
     const coupon = await Coupon.findByIdAndUpdate(id, data, {
       new: true,

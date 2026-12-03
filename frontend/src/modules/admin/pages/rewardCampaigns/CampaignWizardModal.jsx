@@ -830,16 +830,18 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
                           className={inputCls}
                         />
                       </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-500 mb-1 block">Max Discount Cap (₹)</label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={form.rewardConfig.maxRewardAmount}
-                          onChange={(e) => setRewardConfig({ maxRewardAmount: Number(e.target.value) })}
-                          className={inputCls}
-                        />
-                      </div>
+                      {!offerConfig.hideMaxCap && (
+                        <div>
+                          <label className="text-xs font-bold text-slate-500 mb-1 block">Max Discount Cap (₹)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={form.rewardConfig.maxRewardAmount}
+                            onChange={(e) => setRewardConfig({ maxRewardAmount: Number(e.target.value) })}
+                            className={inputCls}
+                          />
+                        </div>
+                      )}
                     </>
                   )}
                   <div>
@@ -1080,13 +1082,20 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
                         placeholder="Select shop(s)…"
                       />
                     ) : (
-                      <input
-                        required
-                        value={form.rules[scopeMeta.key]}
-                        onChange={(e) => setRules({ [scopeMeta.key]: e.target.value })}
-                        className={inputCls}
-                        placeholder={scopeMeta.placeholder}
-                      />
+                      <>
+                        <input
+                          required
+                          value={form.rules[scopeMeta.key]}
+                          onChange={(e) => setRules({ [scopeMeta.key]: e.target.value })}
+                          className={inputCls}
+                          placeholder={scopeMeta.placeholder}
+                        />
+                        {(offerConfig.scopeField === "product" || offerConfig.scopeField === "category") && (
+                          <p className="text-[11px] text-slate-400 mt-1">
+                            Paste the product/category's internal ID (the 24-character code from its admin page URL) — not its name.
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                   <div>
@@ -1102,40 +1111,44 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
               </>
             )}
 
-            <SectionTitle>Budget & Limits</SectionTitle>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-500 mb-1 block">Total Budget (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.budgetLimit}
-                  onChange={(e) => setForm({ ...form, budgetLimit: e.target.value })}
-                  className={inputCls}
-                  placeholder="No limit"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-500 mb-1 block">Daily Limit (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.dailyLimit}
-                  onChange={(e) => setForm({ ...form, dailyLimit: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-500 mb-1 block">Monthly Limit (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={form.monthlyLimit}
-                  onChange={(e) => setForm({ ...form, monthlyLimit: e.target.value })}
-                  className={inputCls}
-                />
-              </div>
-            </div>
+            {!offerConfig.hideBudget && (
+              <>
+                <SectionTitle>Budget & Limits</SectionTitle>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 mb-1 block">Total Budget (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.budgetLimit}
+                      onChange={(e) => setForm({ ...form, budgetLimit: e.target.value })}
+                      className={inputCls}
+                      placeholder="No limit"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 mb-1 block">Daily Limit (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.dailyLimit}
+                      onChange={(e) => setForm({ ...form, dailyLimit: e.target.value })}
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-500 mb-1 block">Monthly Limit (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.monthlyLimit}
+                      onChange={(e) => setForm({ ...form, monthlyLimit: e.target.value })}
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="flex justify-end gap-3 pt-2 border-t border-slate-100">
               <Button type="button" variant="outline" onClick={onClose}>

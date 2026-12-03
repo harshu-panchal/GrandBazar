@@ -4,7 +4,19 @@ import logger from "../../services/logger.js";
 async function getOrderIdFromPayload(payload) {
   if (payload.orderId && typeof payload.orderId === "string" && !payload.orderId.match(/^[0-9a-f]{24}$/i)) {
     const Order = (await import("../../models/order.js")).default;
-    const order = await Order.findOne({ orderId: payload.orderId }).select("_id").lean();
+    // Event emitters across the codebase inconsistently put either the
+    // canonical `orderId` or the short display code `shortOrderId` in this
+    // field (e.g. orderWorkflowService.js's ORDER_DELIVERED emission uses
+    // `updated.shortOrderId || orderId` for a nicer notification message) —
+    // matching against either silently broke reward crediting/reversal for
+    // every order whose event carried the short code instead of the long
+    // one. Confirmed live: a real delivered order credited ₹0 instead of
+    // the expected cashback because this lookup matched nothing.
+    const order = await Order.findOne({
+      $or: [{ orderId: payload.orderId }, { shortOrderId: payload.orderId }],
+    })
+      .select("_id")
+      .lean();
     return order?._id || payload.orderDbId || payload.order;
   }
   return payload.orderDbId || payload.order || payload.orderId;
