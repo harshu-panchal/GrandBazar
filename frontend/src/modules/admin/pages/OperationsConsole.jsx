@@ -21,6 +21,14 @@ import { formatOrderId } from "@/shared/utils/orderId";
 const formatMoney = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
 const formatTime = (value) =>
   value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const formatAge = (minutes) => {
+  const d = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  const m = minutes % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${m}m`;
+};
 
 const STATUS_LABELS = {
   CREATED: "Created",
@@ -553,7 +561,7 @@ const OperationsConsole = () => {
                     <td className="px-4 py-3 whitespace-nowrap">
                       {o.acknowledgedBy ? <Badge variant="success">Acknowledged</Badge> : <Badge variant="warning">Not yet</Badge>}
                     </td>
-                    <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{o.ageMinutes} min</td>
+                    <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{formatAge(o.ageMinutes)}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       {o.delayed && <Badge variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>}
                     </td>
