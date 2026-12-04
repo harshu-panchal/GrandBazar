@@ -385,6 +385,64 @@ const OrderDetail = () => {
         }
     };
 
+    const refetchAuditLog = () => {
+        if (!order?.orderId || !hasPermission('operations.monitor')) return;
+        adminApi.getOperationsAuditLog({ orderId: order.orderId, limit: 50 })
+            .then((res) => setAuditLog(res.data?.result?.items || []))
+            .catch(() => {});
+    };
+
+    // Internal note (mock's "note" action) — no dedicated field, just an
+    // audit-log entry, so it shows up in the Activity Log below for free.
+    const handleAddNote = async () => {
+        const note = window.prompt('Internal note (operators/admin only, never shown to the customer):');
+        if (note === null || !note.trim()) return;
+        try {
+            await adminApi.addOrderNote(orderId, note.trim());
+            showToast('Note added', 'success');
+            refetchAuditLog();
+        } catch (error) {
+            showToast(error?.response?.data?.message || 'Failed to add note', 'error');
+        }
+    };
+
+    // Escalate — flags the order into the same Action Required queue the
+    // Operations Console already shows for automated stalls (one open
+    // escalation per order at a time).
+    const handleEscalate = async () => {
+        const note = window.prompt('Why are you escalating this order? (shown on the Operations Console until resolved)');
+        if (note === null || !note.trim()) return;
+        try {
+            await adminApi.escalateOrder(orderId, note.trim());
+            showToast('Order escalated', 'success');
+            refetchAuditLog();
+        } catch (error) {
+            showToast(error?.response?.data?.message || 'Failed to escalate', 'error');
+        }
+    };
+
+    // Correct pickup/delivery time — the two timestamps an operator can fix
+    // (wrong rider-side clock, a late status update); everything else stays
+    // system-managed.
+    const handleCorrectTime = async (field) => {
+        const label = field === 'pickup' ? 'pickup' : 'delivery';
+        const timeStr = window.prompt(`Correct ${label} time (e.g. 2026-12-04 14:30):`, '');
+        if (!timeStr || !timeStr.trim()) return;
+        const reason = window.prompt(`Reason for correcting the ${label} time:`);
+        if (!reason || !reason.trim()) {
+            showToast('A reason is required', 'error');
+            return;
+        }
+        try {
+            await adminApi.correctOrderTime(orderId, { field, time: timeStr.trim(), reason: reason.trim() });
+            showToast(`${label === 'pickup' ? 'Pickup' : 'Delivery'} time corrected`, 'success');
+            fetchDetail();
+            refetchAuditLog();
+        } catch (error) {
+            showToast(error?.response?.data?.message || 'Failed to correct the time', 'error');
+        }
+    };
+
     const handleStatusUpdate = async (newStatus) => {
         if (!order || newStatus === getLegacyStatusFromOrder(order) || isUpdatingStatus) return;
         let cancelReason = "";
@@ -1196,6 +1254,38 @@ const OrderDetail = () => {
                                         className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-teal-700 text-white hover:bg-teal-800 transition-all flex items-center gap-1.5"
                                     >
                                         <Phone className="h-3.5 w-3.5" /> Completion Call
+                                    </button>
+                                )}
+                                {hasPermission('operations.monitor') && (
+                                    <button
+                                        onClick={handleAddNote}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                    >
+                                        Note
+                                    </button>
+                                )}
+                                {hasPermission('operations.monitor') && (
+                                    <button
+                                        onClick={handleEscalate}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-rose-50 text-rose-700 hover:bg-rose-100 transition-all"
+                                    >
+                                        Escalate
+                                    </button>
+                                )}
+                                {hasPermission('operations.intervene') && (
+                                    <button
+                                        onClick={() => handleCorrectTime('pickup')}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                    >
+                                        Fix Pickup Time
+                                    </button>
+                                )}
+                                {hasPermission('operations.intervene') && (
+                                    <button
+                                        onClick={() => handleCorrectTime('delivery')}
+                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                    >
+                                        Fix Delivery Time
                                     </button>
                                 )}
                                 {!adjustMode && !cancelItemsMode && canShowReschedule && (

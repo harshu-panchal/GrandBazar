@@ -1552,7 +1552,7 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
     throw err;
   }
 
-  const rider = await Delivery.findById(deliveryOid).select("name isOnline isVerified location").lean();
+  const rider = await Delivery.findById(deliveryOid).select("name phone vehicleType vehicleNumber isOnline isVerified location").lean();
   if (!rider) {
     const err = new Error("Delivery partner not found");
     err.statusCode = 404;
@@ -1623,6 +1623,9 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
     deliveryId: deliveryOid,
     customerId: updated.customer,
     sellerId: updated.seller?._id || updated.seller,
+    riderName: rider.name,
+    riderPhone: rider.phone,
+    riderVehicle: [rider.vehicleType, rider.vehicleNumber].filter(Boolean).join(" "),
   });
 
   await retractDeliveryBroadcastForOrder(updated.orderId, deliveryOid);
@@ -1667,6 +1670,33 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
   }
 
   return { order: updated, rider, distanceKm };
+}
+
+// "Send rider details to seller" (mock's "send_rider") — the seller already
+// gets the rider's name/phone/vehicle once, in the DELIVERY_ASSIGNED
+// notification above; this just re-sends the same details on demand (e.g.
+// the seller says they didn't get it), without re-pinging the rider/customer.
+export async function resendRiderDetailsToSeller(orderIdOrCode) {
+  const canonicalOrderId = await requireCanonicalOrderId(orderIdOrCode);
+  const order = await Order.findOne({ orderId: canonicalOrderId }).select("orderId seller deliveryBoy").lean();
+  if (!order) {
+    const err = new Error("Order not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  if (!order.deliveryBoy) {
+    const err = new Error("No delivery partner is assigned to this order yet");
+    err.statusCode = 400;
+    throw err;
+  }
+  const rider = await Delivery.findById(order.deliveryBoy).select("name phone vehicleType vehicleNumber").lean();
+  emitNotificationEvent(NOTIFICATION_EVENTS.RIDER_DETAILS_RESENT, {
+    orderId: order.orderId,
+    sellerId: order.seller,
+    riderName: rider?.name,
+    riderPhone: rider?.phone,
+    riderVehicle: rider ? [rider.vehicleType, rider.vehicleNumber].filter(Boolean).join(" ") : "",
+  });
 }
 
 export async function processSellerTimeoutJob({ orderId }) {

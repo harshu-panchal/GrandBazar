@@ -3,6 +3,7 @@ import {
   listOpenExceptions,
   resolveExceptionManually,
   acknowledgeException,
+  escalateOrder,
 } from "../../services/exceptionQueueService.js";
 
 export const getOpenExceptions = async (req, res) => {
@@ -36,6 +37,17 @@ export const resolveException = async (req, res) => {
     }
     const entry = await resolveExceptionManually({ id, operatorId: req.user.id, note });
     return handleResponse(res, 200, "Exception resolved", entry);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const escalateOrderController = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { note } = req.body || {};
+    await escalateOrder({ orderIdOrCode: orderId, operatorId: req.user.id, operatorName: req.user.name, note });
+    return handleResponse(res, 201, "Order escalated");
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }

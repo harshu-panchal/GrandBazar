@@ -5,6 +5,8 @@ import {
   listCallsForOrder,
   listCallsForAdmin,
 } from "../services/operatorCallService.js";
+import { addOrderNote } from "../services/orderNoteService.js";
+import { correctOrderTime } from "../services/orderTimeCorrectionService.js";
 
 export const initiateCallController = async (req, res) => {
   try {
@@ -52,6 +54,28 @@ export const getOrderCallsController = async (req, res) => {
     const { orderId } = req.params;
     const result = await listCallsForOrder(orderId);
     return handleResponse(res, 200, "Call log fetched", result);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const addOrderNoteController = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { note } = req.body || {};
+    const log = await addOrderNote({ orderIdOrCode: orderId, operatorId: req.user.id, operatorRole: req.user.role, note });
+    return handleResponse(res, 201, "Note added", log);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const correctOrderTimeController = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    const { field, time, reason } = req.body || {};
+    const result = await correctOrderTime({ orderIdOrCode: orderId, operatorId: req.user.id, operatorRole: req.user.role, field, time, reason });
+    return handleResponse(res, 200, "Time corrected", result);
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }

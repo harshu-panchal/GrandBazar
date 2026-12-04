@@ -42,9 +42,26 @@ const exceptionQueueSchema = new mongoose.Schema(
     },
     reason: {
       type: String,
-      enum: ["seller_timeout", "otp_handoff_failed"],
+      enum: ["seller_timeout", "otp_handoff_failed", "operator_escalation"],
       required: true,
       index: true,
+    },
+    // Only set for reason: "operator_escalation" — the mock's "Escalate"
+    // action. Denormalized (name, not just the ref) for the same reason
+    // orderCode/shortOrderId are: no populate just to render the list.
+    raisedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
+    raisedByName: {
+      type: String,
+      default: "",
+    },
+    note: {
+      type: String,
+      trim: true,
+      default: "",
     },
     enteredExceptionAt: {
       type: Date,

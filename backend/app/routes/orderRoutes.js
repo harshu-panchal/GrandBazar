@@ -79,7 +79,10 @@ import {
   initiateCallController,
   logCallController,
   getOrderCallsController,
+  addOrderNoteController,
+  correctOrderTimeController,
 } from "../controller/operatorCallController.js";
+import { escalateOrderController } from "../controller/admin/exceptionQueueController.js";
 import { getPublicTracking } from "../services/orderTrackingLinkService.js";
 import { requireReason } from "../middleware/requireReasonMiddleware.js";
 import {
@@ -315,6 +318,16 @@ const operatorCallGate = checkAnyAdminPermission(
 router.post("/:orderId/calls/initiate", verifyToken, operatorCallGate, initiateCallController);
 router.post("/:orderId/calls", verifyToken, operatorCallGate, logCallController);
 router.get("/:orderId/calls", verifyToken, operatorCallGate, getOrderCallsController);
+// Internal note + escalate: same gate as calls — every operator tier does these.
+router.post("/:orderId/notes", verifyToken, operatorCallGate, addOrderNoteController);
+router.post("/:orderId/escalate", verifyToken, operatorCallGate, escalateOrderController);
+// Time correction needs operations.intervene — mirrors the mock's L2+ gating of "fix_time".
+router.put(
+  "/:orderId/correct-time",
+  verifyToken,
+  checkAnyAdminPermission("operations.intervene", "operations.manage_shops", "operations.payments"),
+  correctOrderTimeController,
+);
 
 router.put(
   "/:orderId/seller-packed",

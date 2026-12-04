@@ -167,7 +167,6 @@ export const PERMISSION_TREE = [
     ],
   },
   { key: 'settings', label: 'Settings', desc: 'Global platform configuration' },
-  { key: 'system', label: 'System Settings', desc: 'Developer environment keys & config' },
 ];
 
 // Flat list of every selectable key (parents + children) for select-all helpers.

@@ -248,12 +248,32 @@ function eventDefinition(eventType) {
             role: NOTIFICATION_ROLES.SELLER,
             recipientIds: (payload) => normalizeIdList(payload.sellerId),
             title: () => "Delivery Partner Assigned",
-            body: (payload) =>
-              payload.orderId
-                ? `A delivery partner has been assigned to order #${payload.orderId}.`
-                : "A delivery partner has been assigned to an order.",
+            body: (payload) => {
+              // Seller needs the rider's name/phone/vehicle to hand the
+              // package over — this is the "send rider details to seller"
+              // step, folded into the existing assignment notification
+              // instead of a separate manual action.
+              const riderDetail = [payload.riderName, payload.riderPhone, payload.riderVehicle].filter(Boolean).join(" · ");
+              const prefix = payload.orderId
+                ? `A delivery partner has been assigned to order #${payload.orderId}`
+                : "A delivery partner has been assigned to an order";
+              return riderDetail ? `${prefix}: ${riderDetail}.` : `${prefix}.`;
+            },
           },
         ],
+      };
+    // Manual "resend rider details to seller" (mock's "send_rider") — seller
+    // only, unlike DELIVERY_ASSIGNED which also pings the rider/customer.
+    case NOTIFICATION_EVENTS.RIDER_DETAILS_RESENT:
+      return {
+        role: NOTIFICATION_ROLES.SELLER,
+        recipientIds: (payload) => normalizeIdList(payload.sellerId),
+        title: () => "Delivery Partner Details",
+        body: (payload) => {
+          const riderDetail = [payload.riderName, payload.riderPhone, payload.riderVehicle].filter(Boolean).join(" · ");
+          const prefix = payload.orderId ? `Rider for order #${payload.orderId}` : "Rider details";
+          return riderDetail ? `${prefix}: ${riderDetail}.` : `${prefix}: details unavailable.`;
+        },
       };
     case NOTIFICATION_EVENTS.NEW_DELIVERY_BROADCAST:
       return {

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { Link } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
+import Modal from "@shared/components/ui/Modal";
 import PageHeader from "@shared/components/ui/PageHeader";
 import StatCard from "@shared/components/ui/StatCard";
 import {
@@ -56,7 +57,16 @@ const ORDER_TABS = [
   { key: "completed", label: "Completed" },
 ];
 
+// assignOrderToRider (adminAssignRiderAtomic) only succeeds from
+// DELIVERY_SEARCH with no rider yet already assigned — every other status
+// 409s. There's no separate "reassign/rebook" endpoint in this codebase.
+const RIDER_BOOKABLE_STATUS = "DELIVERY_SEARCH";
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
+// Fixed checklist items (not admin-configurable — nobody asked for that).
+const CHECKLIST_GROUPS = {
+  "Start of day": ["WhatsApp login by 8:00 AM", "Read handover notes", "Call sellers for product availability", "Check carry-forward orders"],
+  "End of day": ["Send daily handover email", "Fill Daily Work Status Report", "Review My Activity", "WhatsApp logout by 7:00 PM"],
+};
 const CAPABILITY_ROWS = [
   { label: "Monitor orders & own audit log", key: "operations.monitor" },
   { label: "Reroute, reschedule, assign rider, credit within limit", key: "operations.intervene" },
@@ -105,6 +115,151 @@ const OperationsConsole = () => {
 
   const [creditForm, setCreditForm] = useState({ orderId: "", amount: "", reason: "", type: "credit" });
   const [submittingCredit, setSubmittingCredit] = useState(false);
+
+  // Basic daily-ops row actions (BRD OPR-12/13/44/45/51/64) — the same
+  // call-logging and rider-assignment actions OrderDetail.jsx exposes, just
+  // reachable from the row directly so an operator doesn't have to open
+  // Details for the common case.
+  const canIntervene = can("operations.intervene");
+  const [availableRiders, setAvailableRiders] = useState([]);
+  const [riderModalOrder, setRiderModalOrder] = useState(null);
+  const [riderModalAddress, setRiderModalAddress] = useState(null); // masked/unmasked address of the order being booked
+  const [selectedRiderId, setSelectedRiderId] = useState("");
+  const [riderReason, setRiderReason] = useState("");
+  const [bookingRider, setBookingRider] = useState(false);
+  const [revealingAddress, setRevealingAddress] = useState(false);
+
+  useEffect(() => {
+    if (!canIntervene) return;
+    adminApi.getDeliveryPartners().then((res) => {
+      const payload = res.data?.result || res.data?.data || res.data;
+      setAvailableRiders(Array.isArray(payload?.items) ? payload.items : (Array.isArray(payload) ? payload : []));
+    }).catch(() => setAvailableRiders([]));
+  }, [canIntervene]);
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const [checklist, setChecklist] = useState({});
+  useEffect(() => {
+    adminApi.getChecklist(todayStr).then((res) => setChecklist(res.data?.result?.items || {})).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggleChecklistItem = (item, checked) => {
+    setChecklist((prev) => ({ ...prev, [item]: checked }));
+    adminApi.toggleChecklistItem({ date: todayStr, item, checked }).catch(() => toast.error("Failed to save checklist"));
+  };
+
+  const handleCall = async (order, party, callType = "confirmation") => {
+    try {
+      const initRes = await adminApi.initiateOrderCall(order.orderId, { party });
+      const phone = initRes.data?.result?.phone;
+      if (phone) window.location.href = `tel:${phone}`;
+    } catch (error) {
+      toast.error(error?.response?.data?.message || `Couldn't start the ${party} call`);
+      return;
+    }
+    const connected = window.confirm(`Did the call to the ${party} connect?`);
+    const note = window.prompt(
+      callType === "completion"
+        ? "Completion call notes (delivery confirmed with the customer):"
+        : party === "seller"
+          ? "What did the seller say? (e.g. available / partly / unavailable, and delivery mode)"
+          : "Order confirmed? Address verified? Any notes:",
+      "",
+    );
+    if (note === null) return;
+    try {
+      await adminApi.logOrderCall(order.orderId, { party, outcome: connected ? "connected" : "no_answer", callType, note: note.trim() });
+      toast.success(callType === "completion" ? "Completion call logged" : "Call logged");
+      fetchOrdersOverview(ordersTab);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to log the call");
+    }
+  };
+
+  const openRiderModal = async (order) => {
+    setRiderModalOrder(order);
+    setSelectedRiderId("");
+    setRiderReason("");
+    setRiderModalAddress(null);
+    try {
+      const res = await adminApi.getOrderDetails(order.orderId);
+      setRiderModalAddress(res.data?.result?.address || null);
+    } catch {
+      // address stays null — modal still works, it just won't show it
+    }
+  };
+
+  const handleRevealModalAddress = async () => {
+    if (!riderModalOrder) return;
+    setRevealingAddress(true);
+    try {
+      await adminApi.revealOrderAddress(riderModalOrder.orderId);
+      const res = await adminApi.getOrderDetails(riderModalOrder.orderId);
+      setRiderModalAddress(res.data?.result?.address || null);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to reveal address");
+    } finally {
+      setRevealingAddress(false);
+    }
+  };
+
+  const handleBookRider = async () => {
+    if (!selectedRiderId) {
+      toast.error("Select a delivery partner");
+      return;
+    }
+    if (!isOwner && !riderReason.trim()) {
+      toast.error("A reason is required to assign a rider");
+      return;
+    }
+    setBookingRider(true);
+    try {
+      await adminApi.assignOrderToRider(riderModalOrder.orderId, selectedRiderId, riderReason.trim());
+      toast.success("Delivery partner assigned");
+      setRiderModalOrder(null);
+      fetchOrdersOverview(ordersTab);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to assign delivery partner");
+    } finally {
+      setBookingRider(false);
+    }
+  };
+
+  const handleResendRiderDetails = async (order) => {
+    try {
+      await adminApi.resendRiderDetails(order.orderId);
+      toast.success("Rider details sent to seller");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to send rider details");
+    }
+  };
+
+  // Admin can only drive the legacy status forward one step at a time —
+  // packed → handed_over_to_logistics → out_for_delivery is the
+  // seller/rider's own physical handoff, never an admin action (server
+  // rejects it), so there's deliberately no button for that step.
+  const NEXT_STATUS_STEP = {
+    pending: { next: "confirmed", label: "Order confirmed" },
+    confirmed: { next: "packed", label: "Packed" },
+    out_for_delivery: { next: "delivered", label: "Delivered" },
+  };
+  const handleAdvanceStatus = async (order) => {
+    const step = NEXT_STATUS_STEP[order.status];
+    if (!step) return;
+    if (
+      step.next === "delivered" &&
+      !window.confirm(`Mark order #${formatOrderId({ shortOrderId: order.shortOrderId, orderId: order.orderId })} as delivered?`)
+    ) {
+      return;
+    }
+    try {
+      await adminApi.updateOrderStatus(order.orderId, { status: step.next });
+      toast.success(`Order marked ${step.label}`);
+      fetchOrdersOverview(ordersTab);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to update status");
+    }
+  };
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -304,6 +459,7 @@ const OperationsConsole = () => {
   const EXCEPTION_REASON_LABELS = {
     seller_timeout: "Seller not responding",
     otp_handoff_failed: "OTP handoff stuck",
+    operator_escalation: "Escalated",
   };
 
   const moneyLimitLabel = useMemo(() => {
@@ -383,7 +539,11 @@ const OperationsConsole = () => {
               ) : (
                 ordersOverview.items.map((o) => (
                   <tr key={o._id} className={o.delayed ? "bg-orange-50/60" : ""}>
-                    <td className="px-4 py-3 font-bold whitespace-nowrap">#{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}</td>
+                    <td className="px-4 py-3 font-bold whitespace-nowrap">
+                      <Link to={`/admin/orders/view/${o.orderId}`} className="hover:text-primary-600 underline-offset-2 hover:underline">
+                        #{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}
+                      </Link>
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">{o.customerName}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{o.sellerName}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatMoney(o.value)}</td>
@@ -398,9 +558,29 @@ const OperationsConsole = () => {
                       {o.delayed && <Badge variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex items-center gap-2 justify-end">
+                      <div className="flex flex-wrap items-center gap-1.5 justify-end max-w-xs">
                         {!o.acknowledgedBy && (
-                          <button onClick={() => handleAcknowledgeOrder(o._id)} className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium">Acknowledge</button>
+                          <button onClick={() => handleAcknowledgeOrder(o._id)} className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap">Acknowledge</button>
+                        )}
+                        {can("operations.monitor") && (
+                          <>
+                            <button onClick={() => handleCall(o, "seller")} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap">Call seller</button>
+                            <button onClick={() => handleCall(o, "customer")} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap">Call customer</button>
+                            {o.workflowStatus === "OUT_FOR_DELIVERY" && (
+                              <button onClick={() => handleCall(o, "customer", "completion")} className="px-2.5 py-1 bg-teal-50 text-teal-700 rounded-lg text-xs font-medium whitespace-nowrap">Completion call</button>
+                            )}
+                          </>
+                        )}
+                        {canIntervene && o.workflowStatus === RIDER_BOOKABLE_STATUS && (
+                          <button onClick={() => openRiderModal(o)} className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap">Book rider</button>
+                        )}
+                        {canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus) && (
+                          <button onClick={() => handleResendRiderDetails(o)} className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap">Send rider details</button>
+                        )}
+                        {can("operations.monitor") && NEXT_STATUS_STEP[o.status] && (
+                          <button onClick={() => handleAdvanceStatus(o)} className="px-2.5 py-1 bg-primary-600 text-white rounded-lg text-xs font-medium whitespace-nowrap">
+                            → {NEXT_STATUS_STEP[o.status].label}
+                          </button>
                         )}
                         <Link to={`/admin/orders/view/${o.orderId}`} className="px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg text-xs font-medium whitespace-nowrap">Details ▸</Link>
                       </div>
@@ -430,6 +610,9 @@ const OperationsConsole = () => {
                     #{formatOrderId({ shortOrderId: ex.shortOrderId, orderId: ex.orderCode || ex.orderId })}
                   </Link>
                   <span className="text-slate-400"> · {EXCEPTION_REASON_LABELS[ex.reason] || ex.reason}</span>
+                  {ex.reason === "operator_escalation" && ex.note && (
+                    <div className="text-slate-700 text-xs mt-0.5">"{ex.note}" — {ex.raisedByName || "an operator"}</div>
+                  )}
                   <div className="text-slate-400 text-xs">
                     Since {formatTime(ex.enteredExceptionAt)}
                     {ex.acknowledgedBy && <> · Claimed by {ex.acknowledgedBy.name}</>}
@@ -596,6 +779,29 @@ const OperationsConsole = () => {
 
       <Card className="border-none shadow-sm">
         <div className="p-4 border-b border-gray-100">
+          <h3 className="font-semibold text-slate-800">✅ Daily Checklist</h3>
+        </div>
+        <div className="p-4 space-y-4">
+          {Object.entries(CHECKLIST_GROUPS).map(([group, items]) => (
+            <div key={group}>
+              <p className="text-xs font-semibold text-slate-500 mb-1.5">{group}</p>
+              {items.map((item) => (
+                <label key={item} className="flex items-center gap-2 py-1 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(checklist[item])}
+                    onChange={(e) => toggleChecklistItem(item, e.target.checked)}
+                  />
+                  {item}
+                </label>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="border-none shadow-sm">
+        <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">📝 {isOwner ? "Audit Log" : "Your Audit Log"}</h3>
         </div>
         <ul className="divide-y divide-gray-100">
@@ -660,6 +866,54 @@ const OperationsConsole = () => {
           </div>
         </Card>
       )}
+
+      <Modal
+        isOpen={Boolean(riderModalOrder)}
+        onClose={() => setRiderModalOrder(null)}
+        title={`Book rider — #${riderModalOrder ? formatOrderId({ shortOrderId: riderModalOrder.shortOrderId, orderId: riderModalOrder.orderId }) : ""}`}
+        footer={
+          <>
+            <button onClick={() => setRiderModalOrder(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Cancel</button>
+            <button onClick={handleBookRider} disabled={bookingRider} className="px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-medium disabled:opacity-50">
+              {bookingRider ? "Assigning…" : "Assign rider"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+            <span className="text-slate-600">
+              {riderModalAddress?.address && riderModalAddress.address !== "Area hidden"
+                ? riderModalAddress.address
+                : "Address hidden"}
+            </span>
+            {riderModalAddress?.address === "Area hidden" && (
+              <button onClick={handleRevealModalAddress} disabled={revealingAddress} className="shrink-0 px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg font-medium disabled:opacity-50">
+                {revealingAddress ? "Revealing…" : "Reveal"}
+              </button>
+            )}
+          </div>
+          <select
+            value={selectedRiderId}
+            onChange={(e) => setSelectedRiderId(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+          >
+            <option value="">Choose a delivery partner…</option>
+            {availableRiders.map((r) => (
+              <option key={r._id || r.id} value={r._id || r.id}>
+                {r.name} ({r.phone || "No phone"}){r.isOnline ? " · Online" : ""}
+              </option>
+            ))}
+          </select>
+          <textarea
+            value={riderReason}
+            onChange={(e) => setRiderReason(e.target.value)}
+            placeholder={isOwner ? "Reason (optional)" : "Reason (required)"}
+            rows={2}
+            className="w-full text-sm border border-slate-200 rounded-xl p-3 outline-none"
+          />
+        </div>
+      </Modal>
     </div>
   );
 };

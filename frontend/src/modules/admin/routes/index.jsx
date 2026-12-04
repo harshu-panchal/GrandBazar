@@ -21,7 +21,6 @@ import {
   ClipboardList,
   RotateCcw,
   Settings,
-  Terminal,
   Sparkles,
   User,
   Activity,
@@ -121,7 +120,6 @@ const ShopByStoreManagement = React.lazy(
   () => import("../pages/ShopByStoreManagement"),
 );
 const AdminSettings = React.lazy(() => import("../pages/AdminSettings"));
-const EnvSettings = React.lazy(() => import("../pages/EnvSettings"));
 const AdminProfile = React.lazy(() => import("../pages/AdminProfile"));
 
 const navItems = [
@@ -360,18 +358,11 @@ const navItems = [
     color: "violet",
     permission: "staff",
   },
-  { 
-    label: "My Profile", 
-    path: "/admin/profile", 
-    icon: User, 
-    color: "indigo" 
-  },
-  { 
-    label: "System Settings", 
-    path: "/admin/env", 
-    icon: Terminal, 
-    color: "dark",
-    permission: "system",
+  {
+    label: "My Profile",
+    path: "/admin/profile",
+    icon: User,
+    color: "indigo"
   },
 ];
 
@@ -790,7 +781,6 @@ const AdminRoutes = () => {
         {hasPermission("billing") && <Route path="/billing" element={<BillingCharges />} />}
         {hasPermission("billing") && <Route path="/city-commissions" element={<CityCommissions />} />}
         {hasPermission("settings") && <Route path="/settings" element={<AdminSettings />} />}
-        {hasPermission("system") && <Route path="/env" element={<EnvSettings />} />}
         
         <Route path="*" element={<Navigate to={defaultAdminPath} replace />} />
       </Routes>

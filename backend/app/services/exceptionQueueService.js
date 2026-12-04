@@ -3,16 +3,67 @@ import Order from "../models/order.js";
 import OrderOtp from "../models/orderOtp.js";
 import { WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
 import { createOperatorAuditLog } from "./operatorAuditLogService.js";
+import { orderMatchQueryFromRouteParam } from "../utils/orderLookup.js";
 
 // Upsert the one open entry for this order+reason — safe to call every
 // time the stall condition is observed (e.g. every reminder tick); it's a
 // no-op once the entry already exists and is still open.
-export async function enterException({ orderId, orderCode = "", shortOrderId = "", reason }) {
+export async function enterException({ orderId, orderCode = "", shortOrderId = "", reason, raisedBy = null, raisedByName = "", note = "" }) {
   await ExceptionQueue.updateOne(
     { orderId, reason, resolvedAt: null },
-    { $setOnInsert: { orderId, orderCode, shortOrderId, reason, enteredExceptionAt: new Date() } },
+    { $setOnInsert: { orderId, orderCode, shortOrderId, reason, enteredExceptionAt: new Date(), raisedBy, raisedByName, note } },
     { upsert: true },
   );
+}
+
+// "Escalate" (mock's generic flag-to-a-manager action) — reuses the same
+// open/acknowledge/resolve queue as the automated stall reasons, so it
+// shows up in the Console's existing "Action Required" panel with no new
+// UI surface. One open escalation per order at a time (same unique index
+// as the automated reasons); raising again while one is open is a no-op.
+export async function escalateOrder({ orderIdOrCode, operatorId, operatorName, note }) {
+  if (!note || !note.trim()) {
+    const err = new Error("A note is required to escalate an order");
+    err.statusCode = 400;
+    throw err;
+  }
+  const match = orderMatchQueryFromRouteParam(orderIdOrCode);
+  const order = match ? await Order.findOne(match).select("orderId shortOrderId").lean() : null;
+  if (!order) {
+    const err = new Error("Order not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  const alreadyOpen = await ExceptionQueue.exists({ orderId: order._id, reason: "operator_escalation", resolvedAt: null });
+  if (alreadyOpen) {
+    const err = new Error("This order already has an open escalation — see Action Required");
+    err.statusCode = 409;
+    throw err;
+  }
+  try {
+    await enterException({
+      orderId: order._id,
+      orderCode: order.orderId,
+      shortOrderId: order.shortOrderId || "",
+      reason: "operator_escalation",
+      raisedBy: operatorId,
+      raisedByName: operatorName || "",
+      note: note.trim(),
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      const err = new Error("This order already has an open escalation — see Action Required");
+      err.statusCode = 409;
+      throw err;
+    }
+    throw error;
+  }
+  await createOperatorAuditLog({
+    action: "order_escalated",
+    actorId: operatorId,
+    orderId: order._id,
+    reason: note.trim(),
+  });
 }
 
 // Claim, not a lock: anyone with access can still resolve an unclaimed or

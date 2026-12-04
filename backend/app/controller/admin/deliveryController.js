@@ -2,7 +2,7 @@ import Delivery from "../../models/delivery.js";
 import Order from "../../models/order.js";
 import handleResponse from "../../utils/helper.js";
 import getPagination from "../../utils/pagination.js";
-import { adminAssignRiderAtomic } from "../../services/orderWorkflowService.js";
+import { adminAssignRiderAtomic, resendRiderDetailsToSeller } from "../../services/orderWorkflowService.js";
 import { resolveOrderStatus } from "../../services/orderStatusResolver.js";
 import { createOperatorAuditLog } from "../../services/operatorAuditLogService.js";
 import { requireCanonicalOrderId } from "../../utils/orderLookup.js";
@@ -313,6 +313,16 @@ export const assignOrderToRider = async (req, res) => {
       rider: { id: rider._id, name: rider.name },
       distanceKm,
     });
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const resendRiderDetails = async (req, res) => {
+  try {
+    const { orderId } = req.params;
+    await resendRiderDetailsToSeller(orderId);
+    return handleResponse(res, 200, "Rider details sent to seller");
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }

@@ -54,6 +54,7 @@ import {
     getOperationsOrdersOverview,
     acknowledgeOrderController,
     assignOrderToRider,
+    resendRiderDetails,
     getAdminWalletData,
     getDeliveryTransactions,
     settleTransaction,
@@ -170,6 +171,7 @@ import {
     getOperatorAuditLogController,
 } from "../controller/admin/operationsController.js";
 import { getAdminCallLogsController } from "../controller/operatorCallController.js";
+import { getChecklist, toggleChecklistItem } from "../controller/admin/operatorChecklistController.js";
 import {
     listCityBillingConfigsController,
     getCityBillingConfigController,
@@ -566,6 +568,7 @@ router.post(
   acknowledgeOrderController,
 );
 router.post("/orders/:orderId/assign-rider", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignOrderToRider);
+router.post("/orders/:orderId/resend-rider-details", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), resendRiderDetails);
 router.post("/orders/:orderId/assign-guest-courier", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, assignGuestCourierController);
 router.get("/guest-courier-directory", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), searchGuestCourierDirectoryController);
 router.post("/guest-couriers/:assignmentId/resend", verifyToken, allowRoles("admin"), checkAnyAdminPermission("delivery.write", "operations.intervene"), requireReason, resendGuestCourierLinkController);
@@ -648,5 +651,11 @@ router.get("/operations/audit-log", verifyToken, allowRoles("admin"), checkAdmin
 // ("Admin can see how many times each operator reached out... export"),
 // not delegable to any operator tier.
 router.get("/operations/call-logs", verifyToken, allowSuperAdminOnly, getAdminCallLogsController);
+
+// Daily start/end-of-day checklist — self-service, scoped to the caller's
+// own operatorId/date, same as every other operator tier gets (no
+// operations.* permission needed beyond being an admin-scoped caller).
+router.get("/operations/checklist", verifyToken, allowRoles("admin"), getChecklist);
+router.put("/operations/checklist", verifyToken, allowRoles("admin"), toggleChecklistItem);
 
 export default router;
