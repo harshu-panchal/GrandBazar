@@ -115,7 +115,16 @@ axiosInstance.interceptors.response.use(
             typeof message === 'string' &&
             message.toLowerCase().includes('suspended or restricted');
 
-        if (isSuspendedAccount && !originalRequest._blockedSessionCleared) {
+        // Force Terminate Session (admin Active Sessions page) flips the token's
+        // LoginActivity row, which verifyToken now rejects with this exact 401
+        // message — without this, the user stays "logged in" in the UI forever
+        // since every request just keeps failing instead of kicking them out.
+        const isSessionTerminated =
+            status === 401 &&
+            typeof message === 'string' &&
+            message.toLowerCase().includes('session terminated');
+
+        if ((isSuspendedAccount || isSessionTerminated) && !originalRequest._blockedSessionCleared) {
             originalRequest._blockedSessionCleared = true;
             try {
                 const { clearRoleToken } = await import('@core/utils/authSession');
@@ -135,8 +144,15 @@ axiosInstance.interceptors.response.use(
                     clearRoleToken(role);
                     sessionStorage.removeItem(`push:registered:${role}`);
                     sessionStorage.removeItem('auth_customer_profile_snapshot');
-                    if (!window.location.pathname.startsWith('/login')) {
-                        window.location.href = '/login';
+                    const loginPath = role === 'admin'
+                        ? '/admin/auth'
+                        : role === 'seller'
+                            ? '/seller/auth'
+                            : role === 'delivery'
+                                ? '/delivery/auth'
+                                : '/login';
+                    if (!window.location.pathname.startsWith(loginPath)) {
+                        window.location.href = loginPath;
                     }
                 }
             } catch (cleanupError) {

@@ -7,6 +7,7 @@ const AboutPage = () => {
     const navigate = useNavigate();
     const { settings } = useSettings();
     const appName = settings?.appName || 'App';
+    const legalName = settings?.companyName || 'APNADUKAN PRIVATE LIMITED';
     return (
         <div className="min-h-screen bg-slate-50 font-sans pb-24">
             <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
@@ -30,6 +31,29 @@ const AboutPage = () => {
                         <h2 className="text-xl font-semibold mb-1 tracking-tight text-slate-900">{appName}</h2>
                         <p className="text-slate-600 text-sm max-w-sm mx-auto">Delivering happiness to your doorstep in minutes.</p>
                     </div>
+                </div>
+
+                {/* Company (legal entity) — required for Meta business verification */}
+                <div className="bg-white rounded-xl p-4 border border-slate-200 space-y-3 text-sm text-slate-600 leading-relaxed">
+                    <h3 className="text-base font-semibold text-slate-800">Who We Are</h3>
+                    <p>
+                        {appName} is owned and operated by <strong>{legalName}</strong>, a private limited company
+                        registered in India. {legalName} runs the {appName} platform, which connects customers with
+                        trusted local stores for fresh groceries, fruits and vegetables, dairy, bakery items,
+                        beverages and other daily essentials, delivered quickly to their doorstep.
+                    </p>
+                    <p>
+                        Through {appName}, {legalName} works with local sellers and delivery partners to make everyday
+                        shopping simple, reliable and affordable. We handle orders, payments, deliveries and customer
+                        support, and we are committed to quality products, fair pricing, secure payments and
+                        responsive service for every customer we serve.
+                    </p>
+                    {(settings?.address || settings?.supportEmail) && (
+                        <p className="text-slate-500">
+                            {settings?.address && <>Registered address: {settings.address}<br /></>}
+                            {settings?.supportEmail && <>Email: <a href={`mailto:${settings.supportEmail}`} className="underline">{settings.supportEmail}</a></>}
+                        </p>
+                    )}
                 </div>
 
                 {/* Mission Card */}
@@ -70,7 +94,7 @@ const AboutPage = () => {
                 </div>
 
                 <div className="text-center pt-2">
-                    <p className="text-xs text-slate-400">© {new Date().getFullYear()} {appName}. All rights reserved.</p>
+                    <p className="text-xs text-slate-400">© {new Date().getFullYear()} {appName}. All rights reserved. Powered By {legalName}.</p>
                 </div>
 
             </div>

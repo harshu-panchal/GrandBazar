@@ -13,9 +13,9 @@ async function getAdminIds() {
     return (admins || []).map((a) => a?._id).filter(Boolean);
 }
 
-const generateToken = (delivery) =>
+const generateToken = (delivery, sid = null) =>
     jwt.sign(
-        { id: delivery._id, role: "delivery" },
+        { id: delivery._id, role: "delivery", sid },
         process.env.JWT_SECRET,
         { expiresIn: "7d" }
     );
@@ -201,9 +201,9 @@ export const verifyDeliveryOTP = async (req, res) => {
         }
 
         // Record active login session
-        await recordLogin(delivery, "Delivery", req.ip, req.headers["user-agent"]);
+        const sid = await recordLogin(delivery, "Delivery", req.ip, req.headers["user-agent"]);
 
-        const token = generateToken(delivery);
+        const token = generateToken(delivery, sid);
 
         return handleResponse(res, 200, "Login successful", {
             token,

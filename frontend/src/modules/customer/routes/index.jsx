@@ -18,6 +18,7 @@ import TermsPage from '../pages/TermsPage';
 import PrivacyPage from '../pages/PrivacyPage';
 import ReturnPolicyPage from '../pages/ReturnPolicyPage';
 import AboutPage from '../pages/AboutPage';
+import ContactPage from '../pages/ContactPage';
 import EditProfilePage from '../pages/EditProfilePage';
 import OrderDetailPage from '../pages/OrderDetailPage';
 import ProductDetailPage from '../pages/ProductDetailPage';
@@ -53,6 +54,7 @@ const CustomerRoutes = () => {
                             <Route path="return-policy" element={<ReturnPolicyPage />} />
                             <Route path="returns" element={<ReturnPolicyPage />} />
                             <Route path="about" element={<AboutPage />} />
+                            <Route path="contact" element={<ContactPage />} />
                             <Route path="offers" element={<OffersPage />} />
                             <Route path="preorder" element={<PreOrderBrowsePage />} />
                             <Route path="preorder/:campaignId" element={<PreOrderDetailPage />} />

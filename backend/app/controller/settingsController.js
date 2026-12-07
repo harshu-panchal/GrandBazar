@@ -169,7 +169,7 @@ export const getPublicSettings = async (req, res) => {
             // and the customer-facing complaint countdown needs the current
             // value, not a stale duplicate. complaint.slaDays/photosRequired/
             // etc. and the razorpay/settlement blocks stay admin-only (SEC-01).
-            "appName supportEmail supportPhone currencySymbol currencyCode timezone logoUrl faviconUrl primaryColor secondaryColor returnDeliveryCommission deliveryPricingMode pricingMode customerBaseDeliveryFee riderBasePayout baseDeliveryCharge baseDistanceCapacityKm incrementalKmSurcharge deliveryPartnerRatePerKm fleetCommissionRatePerKm fixedDeliveryFee handlingFeeStrategy codEnabled onlineEnabled lowStockAlertsEnabled productApproval defaultDeliveryProvider refundWindowHours complaint.windowHours deliveryEta operatingHours createdAt",
+            "appName companyName address supportEmail supportPhone currencySymbol currencyCode timezone logoUrl faviconUrl primaryColor secondaryColor returnDeliveryCommission deliveryPricingMode pricingMode customerBaseDeliveryFee riderBasePayout baseDeliveryCharge baseDistanceCapacityKm incrementalKmSurcharge deliveryPartnerRatePerKm fleetCommissionRatePerKm fixedDeliveryFee handlingFeeStrategy codEnabled onlineEnabled lowStockAlertsEnabled productApproval defaultDeliveryProvider refundWindowHours complaint.windowHours deliveryEta operatingHours createdAt",
           )
           .lean();
         return existing || null;

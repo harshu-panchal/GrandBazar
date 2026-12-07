@@ -127,12 +127,13 @@ export function isStoreApproved(store) {
   return isStoreApplicationApproved(store) && store.isActive === true;
 }
 
-export function generateSellerToken({ activeStoreId, accountId, staffRecord = null }) {
+export function generateSellerToken({ activeStoreId, accountId, staffRecord = null, sid = null }) {
   const resolvedStoreId = activeStoreId || accountId;
   const payload = {
     id: String(resolvedStoreId),
     activeStoreId: activeStoreId ? String(activeStoreId) : null,
     role: "seller",
+    sid,
   };
 
   if (staffRecord) {

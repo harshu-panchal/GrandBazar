@@ -58,7 +58,7 @@ const Footer = () => {
                             <li><Link to="/about" className="hover:text-brand-300 transition-colors md:text-base md:font-semibold flex items-center group text-white"><span className="hidden md:block w-0 h-px bg-white group-hover:w-4 group-hover:mr-2 transition-all"></span>About Us</Link></li>
                             <li><Link to="/stores" className="hover:text-brand-300 transition-colors md:text-base md:font-semibold flex items-center group text-white"><span className="hidden md:block w-0 h-px bg-white group-hover:w-4 group-hover:mr-2 transition-all"></span>Stores</Link></li>
                             <li><Link to="/categories" className="hover:text-brand-300 transition-colors md:text-base md:font-semibold flex items-center group text-white"><span className="hidden md:block w-0 h-px bg-white group-hover:w-4 group-hover:mr-2 transition-all"></span>Categories</Link></li>
-                            <li><Link to="/support" className="hover:text-brand-300 transition-colors md:text-base md:font-semibold flex items-center group text-white"><span className="hidden md:block w-0 h-px bg-white group-hover:w-4 group-hover:mr-2 transition-all"></span>Contact</Link></li>
+                            <li><Link to="/contact" className="hover:text-brand-300 transition-colors md:text-base md:font-semibold flex items-center group text-white"><span className="hidden md:block w-0 h-px bg-white group-hover:w-4 group-hover:mr-2 transition-all"></span>Contact</Link></li>
                         </ul>
                     </div>
 
@@ -95,14 +95,16 @@ const Footer = () => {
                             <li className="flex items-center gap-3 md:gap-5 group">
                                 <div className="hidden md:flex h-12 w-12 rounded-xl bg-white/10 items-center justify-center text-white transition-all shrink-0 group-hover:opacity-90"><Mail size={22} /></div>
                                 <Mail className="shrink-0 md:hidden" size={18} style={{ color: primaryColor }} />
-                                <span className="md:text-base text-white font-medium">{settings?.supportEmail || '—'}</span>
+                                {settings?.supportEmail
+                                    ? <a href={`mailto:${settings.supportEmail}`} className="md:text-base text-white font-medium hover:underline">{settings.supportEmail}</a>
+                                    : <span className="md:text-base text-white font-medium">—</span>}
                             </li>
                         </ul>
                     </div>
                 </div>
 
                 <div className="border-t border-white/10 mt-12 pt-8 text-center text-sm md:flex md:justify-between md:text-left md:mt-24 md:pt-12">
-                    <p className="md:text-base text-white/60">&copy; {new Date().getFullYear()} {settings?.appName || 'App'}. All rights reserved.</p>
+                    <p className="md:text-base text-white/60">&copy; {new Date().getFullYear()} {appName}. All rights reserved. Powered By {settings?.companyName || 'APNADUKAN PRIVATE LIMITED'}.</p>
                     <div className="flex gap-4 sm:gap-6 justify-center md:justify-end mt-4 md:mt-0 md:gap-8 flex-wrap">
                         <Link to="/privacy" className="hover:text-brand-300 md:text-base text-white/60 transition-all">Privacy Policy</Link>
                         <Link to="/terms" className="hover:text-brand-300 md:text-base text-white/60 transition-all">Terms of Service</Link>

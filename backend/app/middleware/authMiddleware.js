@@ -131,17 +131,19 @@ export const verifyToken = async (req, res, next) => {
           "Your access has expired or been disabled. Contact the platform owner.",
         );
       }
-      // "Force Terminate Session" (Active Sessions screen) flips this one
-      // login's LoginActivity row to logged_out — previously that only
-      // relabeled the log, since nothing checked it here, so the JWT kept
-      // working for its full 7-day life. Tokens issued before this field
-      // existed (no `sid`) are let through unchanged rather than force-
-      // logging-out everyone already signed in.
-      if (decoded.sid) {
-        const session = await LoginActivity.findById(decoded.sid).select("status").lean();
-        if (session && session.status !== "active") {
-          return handleResponse(res, 401, "Session terminated. Please log in again.");
-        }
+    }
+
+    // "Force Terminate Session" (Active Sessions screen) flips this one
+    // login's LoginActivity row to logged_out — previously that only
+    // relabeled the log, since nothing checked it here, so the JWT kept
+    // working for its full 7-day life. Tokens issued before this field
+    // existed (no `sid`) are let through unchanged rather than force-
+    // logging-out everyone already signed in. Applies to every role, not
+    // just admin, now that all four auth controllers embed a `sid`.
+    if (decoded.sid) {
+      const session = await LoginActivity.findById(decoded.sid).select("status").lean();
+      if (session && session.status !== "active") {
+        return handleResponse(res, 401, "Session terminated. Please log in again.");
       }
     }
 

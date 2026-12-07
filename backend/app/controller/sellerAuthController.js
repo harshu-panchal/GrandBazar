@@ -219,11 +219,12 @@ export const loginSeller = async (req, res) => {
 
             seller.lastLogin = new Date();
             await seller.save();
-            await recordLogin(seller, "Seller", req.ip, req.headers["user-agent"]);
+            const sid = await recordLogin(seller, "Seller", req.ip, req.headers["user-agent"]);
 
             const token = generateSellerToken({
                 activeStoreId: store._id,
                 staffRecord: seller,
+                sid,
             });
 
             return handleResponse(res, 200, "Login successful", {
@@ -248,11 +249,12 @@ export const loginSeller = async (req, res) => {
             seller.lastActiveStoreId = activeStoreId;
         }
         await seller.save();
-        await recordLogin(seller, "Seller", req.ip, req.headers["user-agent"]);
+        const sid = await recordLogin(seller, "Seller", req.ip, req.headers["user-agent"]);
 
         const token = generateSellerToken({
             activeStoreId,
             accountId: seller._id,
+            sid,
         });
 
         return handleResponse(res, 200, "Login successful", {

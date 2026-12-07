@@ -23,9 +23,9 @@ import {
 import { sendBecomeSellerLinksEmail } from "../services/emailService.js";
 import { recordLogin } from "../services/loginActivityService.js";
 
-const generateToken = (customer) =>
+const generateToken = (customer, sid = null) =>
     jwt.sign(
-        { id: customer._id, role: "customer" },
+        { id: customer._id, role: "customer", sid },
         process.env.JWT_SECRET,
         { expiresIn: "7d" }
     );
@@ -104,8 +104,8 @@ export const verifyCustomerLoginOtpEmail = async (req, res) => {
             return handleResponse(res, 403, "This account has been deleted. Please contact support.");
         }
 
-        const token = generateToken(customer);
-        await recordLogin(customer, "Customer", req.ip, req.headers["user-agent"]).catch(() => {});
+        const sid = await recordLogin(customer, "Customer", req.ip, req.headers["user-agent"]).catch(() => null);
+        const token = generateToken(customer, sid);
 
         return handleResponse(res, 200, "Login successful", {
             token,
@@ -143,10 +143,10 @@ export const verifyCustomerOTP = async (req, res) => {
 
         const { ensureCustomerReferralCode } = await import("../modules/rewards/services/referralService.js");
         await ensureCustomerReferralCode(customer._id).catch(() => {});
-        const token = generateToken(customer);
 
         // Record active login session
-        await recordLogin(customer, "Customer", req.ip, req.headers["user-agent"]);
+        const sid = await recordLogin(customer, "Customer", req.ip, req.headers["user-agent"]);
+        const token = generateToken(customer, sid);
 
         return handleResponse(
             res,
