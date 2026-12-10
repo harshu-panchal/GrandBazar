@@ -36,10 +36,13 @@ async function run() {
           status: "confirmed",
           deliveryBoy: null,
           assignedAt: null,
-          deliveryRiderStep: 0,
           deliverySearchExpiresAt: new Date(now.getTime() + 60 * 60000),
           deliverySearchMeta: { radiusMeters: 5000, attempt: 1, lastBroadcastAt: now },
         },
+        // deliveryRiderStep's schema requires >= 1, so "no step yet" must be
+        // absent, not 0 — a stored 0 fails Mongoose's whole-document
+        // validation on every future order.save(), even for unrelated edits.
+        $unset: { deliveryRiderStep: "" },
       },
     );
     console.log(`Repurposed order ${order.orderId || order._id} -> unassigned`);

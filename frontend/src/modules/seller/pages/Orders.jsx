@@ -111,6 +111,14 @@ function formatSellerOrder(order) {
         pickupProofImages: order.pickupProofImages || [],
         hasCustomerComplaint: Boolean(order.complaintRef),
         handedOverToLogisticsAt: order.handedOverToLogisticsAt || null,
+        rider: order.deliveryBoy && typeof order.deliveryBoy === 'object'
+            ? {
+                name: order.deliveryBoy.name || '',
+                phone: order.deliveryBoy.phone || '',
+                vehicleType: order.deliveryBoy.vehicleType || '',
+                vehicleNumber: order.deliveryBoy.vehicleNumber || '',
+            }
+            : null,
         revisedInvoices: order.revisedInvoices || [],
         date: order.createdAt
             ? new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -3032,6 +3040,24 @@ const Orders = () => {
                                                         <p className="text-xs font-semibold text-slate-600 mt-0.5">{selectedOrder.customer.phone}</p>
                                                     </div>
                                                 </div>
+                                                {selectedOrder.rider && (
+                                                    <div>
+                                                        <h4 className="text-xs font-black text-slate-600 uppercase tracking-widest mb-2 flex items-center gap-2">
+                                                            <HiOutlineTruck className="h-3 w-3 text-sky-500" /> Delivery Partner
+                                                        </h4>
+                                                        <div className="bg-sky-50 p-3 rounded-2xl border border-sky-100 shadow-sm">
+                                                            <p className="text-xs font-bold text-slate-800">{selectedOrder.rider.name || 'Rider assigned'}</p>
+                                                            {selectedOrder.rider.phone && (
+                                                                <p className="text-xs font-semibold text-slate-600 mt-0.5">{selectedOrder.rider.phone}</p>
+                                                            )}
+                                                            {(selectedOrder.rider.vehicleType || selectedOrder.rider.vehicleNumber) && (
+                                                                <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                                                                    {[selectedOrder.rider.vehicleType, selectedOrder.rider.vehicleNumber].filter(Boolean).join(' · ')}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="space-y-3 sm:space-y-4">
                                                 <div className="bg-primary/5 p-3 sm:p-4 rounded-3xl border border-primary/10">

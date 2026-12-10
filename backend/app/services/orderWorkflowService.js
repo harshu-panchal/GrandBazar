@@ -1543,6 +1543,17 @@ export async function deliveryAcceptAtomic(deliveryId, orderId, idempotencyKey) 
  * broadcast-specific gates (accept window, per-rider skip list) since the admin
  * is deliberately bypassing that matching mechanism.
  */
+// An operator can hand an order to a rider any time after the seller has
+// accepted it, without waiting for (or instead of) the automated search —
+// as long as nobody's been assigned yet. Terminal/pre-acceptance/on-hold
+// statuses are excluded; every later status already implies deliveryBoy is
+// set, so the deliveryBoy: null guard below makes them moot in practice.
+export const RIDER_ASSIGNABLE_STATUSES = [
+  WORKFLOW_STATUS.SELLER_ACCEPTED,
+  WORKFLOW_STATUS.DELIVERY_SEARCH,
+  WORKFLOW_STATUS.EXTERNAL_LOGISTICS_PENDING,
+];
+
 export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
   orderId = await requireCanonicalOrderId(orderId);
   const deliveryOid = toDeliveryObjectId(riderId);
@@ -1574,7 +1585,7 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
     {
       orderId,
       workflowVersion: { $gte: 2 },
-      workflowStatus: WORKFLOW_STATUS.DELIVERY_SEARCH,
+      workflowStatus: { $in: RIDER_ASSIGNABLE_STATUSES },
       deliveryBoy: null,
     },
     {

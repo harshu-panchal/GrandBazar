@@ -6,6 +6,7 @@ import GuestCourierAssignment from "../models/guestCourierAssignment.js";
 import { normalizePhoneNumber, isValidE164Phone } from "../utils/phone.js";
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { WORKFLOW_STATUS, legacyStatusFromWorkflow } from "../constants/orderWorkflow.js";
+import { RIDER_ASSIGNABLE_STATUSES } from "./orderWorkflowService.js";
 import {
   removeDeliveryTimeoutJob,
   scheduleDeliveryTimeoutJob,
@@ -134,7 +135,7 @@ export async function assignGuestCourier({ adminId, actorRole, orderRef, taskTyp
     updated = await Order.findOneAndUpdate(
       {
         _id: order._id,
-        workflowStatus: WORKFLOW_STATUS.DELIVERY_SEARCH,
+        workflowStatus: { $in: RIDER_ASSIGNABLE_STATUSES },
         deliveryBoy: null,
         guestCourierAssignment: null,
         $or: [

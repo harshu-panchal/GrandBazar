@@ -65,11 +65,32 @@ const ORDER_TABS = [
   { key: "completed", label: "Completed" },
 ];
 
-// assignOrderToRider (adminAssignRiderAtomic) only succeeds from
-// DELIVERY_SEARCH with no rider yet already assigned — every other status
-// 409s. There's no separate "reassign/rebook" endpoint in this codebase.
-const RIDER_BOOKABLE_STATUS = "DELIVERY_SEARCH";
+// assignOrderToRider (adminAssignRiderAtomic) succeeds any time after the
+// seller has accepted the order and no rider is assigned yet — operators
+// don't have to wait for (or be inside) the automated search window. Keep
+// this in sync with RIDER_ASSIGNABLE_STATUSES in orderWorkflowService.js.
+const RIDER_BOOKABLE_STATUSES = ["SELLER_ACCEPTED", "DELIVERY_SEARCH", "EXTERNAL_LOGISTICS_PENDING"];
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
+
+// Row actions always render (so operators can see every action that exists),
+// but show as disabled and explain why via toast on click instead of
+// vanishing, when the action doesn't apply yet.
+function ActionButton({ enabled, disabledReason, onClick, className, children }) {
+  if (enabled) {
+    return <button onClick={onClick} className={className}>{children}</button>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => toast.error(disabledReason)}
+      className={`${className} opacity-40 cursor-not-allowed`}
+      title={disabledReason}
+    >
+      {children}
+    </button>
+  );
+}
+const NO_PERMISSION_REASON = "You don't have permission for this action";
 // Fixed checklist items (not admin-configurable — nobody asked for that).
 const CHECKLIST_GROUPS = {
   "Start of day": ["WhatsApp login by 8:00 AM", "Read handover notes", "Call sellers for product availability", "Check carry-forward orders"],
@@ -135,6 +156,10 @@ const OperationsConsole = () => {
   const [selectedRiderId, setSelectedRiderId] = useState("");
   const [riderReason, setRiderReason] = useState("");
   const [bookingRider, setBookingRider] = useState(false);
+  // "Enter manually" = guest courier (name/phone/email, task link sent on
+  // WhatsApp/email) — for a rider who isn't a registered delivery partner.
+  const [useGuestCourier, setUseGuestCourier] = useState(false);
+  const [guestCourier, setGuestCourier] = useState({ name: "", phone: "", email: "" });
   const [revealingAddress, setRevealingAddress] = useState(false);
 
   useEffect(() => {
@@ -189,6 +214,8 @@ const OperationsConsole = () => {
     setSelectedRiderId("");
     setRiderReason("");
     setRiderModalAddress(null);
+    setUseGuestCourier(false);
+    setGuestCourier({ name: "", phone: "", email: "" });
     try {
       const res = await adminApi.getOrderDetails(order.orderId);
       setRiderModalAddress(res.data?.result?.address || null);
@@ -212,6 +239,34 @@ const OperationsConsole = () => {
   };
 
   const handleBookRider = async () => {
+    if (useGuestCourier) {
+      if (!guestCourier.name.trim() || !guestCourier.phone.trim() || !guestCourier.email.trim()) {
+        toast.error("Name, phone and email are all required for a manually entered rider");
+        return;
+      }
+      if (!riderReason.trim()) {
+        toast.error("A reason is required to assign a rider");
+        return;
+      }
+      setBookingRider(true);
+      try {
+        const res = await adminApi.assignGuestCourier(riderModalOrder.orderId, {
+          taskType: "forward_delivery",
+          name: guestCourier.name.trim(),
+          phone: guestCourier.phone.trim(),
+          email: guestCourier.email.trim(),
+          reason: riderReason.trim(),
+        });
+        toast.success(res.data?.message || "Rider assigned");
+        setRiderModalOrder(null);
+        fetchOrdersOverview(ordersTab);
+      } catch (error) {
+        toast.error(error.response?.data?.message || "Failed to assign the manually entered rider");
+      } finally {
+        setBookingRider(false);
+      }
+      return;
+    }
     if (!selectedRiderId) {
       toast.error("Select a delivery partner");
       return;
@@ -567,29 +622,74 @@ const OperationsConsole = () => {
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-1.5 justify-end max-w-xs">
-                        {!o.acknowledgedBy && (
-                          <button onClick={() => handleAcknowledgeOrder(o._id)} className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap">Acknowledge</button>
-                        )}
-                        {can("operations.monitor") && (
-                          <>
-                            <button onClick={() => handleCall(o, "seller")} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap">Call seller</button>
-                            <button onClick={() => handleCall(o, "customer")} className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap">Call customer</button>
-                            {o.workflowStatus === "OUT_FOR_DELIVERY" && (
-                              <button onClick={() => handleCall(o, "customer", "completion")} className="px-2.5 py-1 bg-teal-50 text-teal-700 rounded-lg text-xs font-medium whitespace-nowrap">Completion call</button>
-                            )}
-                          </>
-                        )}
-                        {canIntervene && o.workflowStatus === RIDER_BOOKABLE_STATUS && (
-                          <button onClick={() => openRiderModal(o)} className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap">Book rider</button>
-                        )}
-                        {canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus) && (
-                          <button onClick={() => handleResendRiderDetails(o)} className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap">Send rider details</button>
-                        )}
-                        {can("operations.monitor") && NEXT_STATUS_STEP[o.status] && (
-                          <button onClick={() => handleAdvanceStatus(o)} className="px-2.5 py-1 bg-primary-600 text-white rounded-lg text-xs font-medium whitespace-nowrap">
-                            → {NEXT_STATUS_STEP[o.status].label}
-                          </button>
-                        )}
+                        <ActionButton
+                          enabled={!o.acknowledgedBy}
+                          disabledReason="Already acknowledged"
+                          onClick={() => handleAcknowledgeOrder(o._id)}
+                          className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Acknowledge
+                        </ActionButton>
+                        <ActionButton
+                          enabled={can("operations.monitor")}
+                          disabledReason={NO_PERMISSION_REASON}
+                          onClick={() => handleCall(o, "seller")}
+                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Call seller
+                        </ActionButton>
+                        <ActionButton
+                          enabled={can("operations.monitor")}
+                          disabledReason={NO_PERMISSION_REASON}
+                          onClick={() => handleCall(o, "customer")}
+                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Call customer
+                        </ActionButton>
+                        <ActionButton
+                          enabled={can("operations.monitor") && o.workflowStatus === "OUT_FOR_DELIVERY"}
+                          disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "Only available once the order is out for delivery"}
+                          onClick={() => handleCall(o, "customer", "completion")}
+                          className="px-2.5 py-1 bg-teal-50 text-teal-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Completion call
+                        </ActionButton>
+                        <ActionButton
+                          enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
+                          disabledReason={
+                            !canIntervene
+                              ? NO_PERMISSION_REASON
+                              : o.hasRider
+                                ? "A rider is already booked for this order"
+                                : "Only available once the seller has accepted this order"
+                          }
+                          onClick={() => openRiderModal(o)}
+                          className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Book rider
+                        </ActionButton>
+                        <ActionButton
+                          enabled={canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus)}
+                          disabledReason={
+                            !canIntervene
+                              ? NO_PERMISSION_REASON
+                              : !o.hasRider
+                                ? "No rider assigned yet"
+                                : "This order is already completed"
+                          }
+                          onClick={() => handleResendRiderDetails(o)}
+                          className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          Send rider details
+                        </ActionButton>
+                        <ActionButton
+                          enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
+                          disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
+                          onClick={() => handleAdvanceStatus(o)}
+                          className="px-2.5 py-1 bg-primary-600 text-white rounded-lg text-xs font-medium whitespace-nowrap"
+                        >
+                          → {NEXT_STATUS_STEP[o.status]?.label || "Next"}
+                        </ActionButton>
                         <Link to={`/admin/orders/view/${o.orderId}`} className="px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg text-xs font-medium whitespace-nowrap">Details ▸</Link>
                       </div>
                     </td>
@@ -901,22 +1001,61 @@ const OperationsConsole = () => {
               </button>
             )}
           </div>
-          <select
-            value={selectedRiderId}
-            onChange={(e) => setSelectedRiderId(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
-          >
-            <option value="">Choose a delivery partner…</option>
-            {availableRiders.map((r) => (
-              <option key={r._id || r.id} value={r._id || r.id}>
-                {r.name} ({r.phone || "No phone"}){r.isOnline ? " · Online" : ""}
-              </option>
-            ))}
-          </select>
+          <div className="flex gap-1.5 p-1 bg-slate-100 rounded-xl text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setUseGuestCourier(false)}
+              className={`flex-1 px-2.5 py-1.5 rounded-lg ${!useGuestCourier ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}
+            >
+              Registered partner
+            </button>
+            <button
+              type="button"
+              onClick={() => setUseGuestCourier(true)}
+              className={`flex-1 px-2.5 py-1.5 rounded-lg ${useGuestCourier ? "bg-white shadow-sm text-slate-900" : "text-slate-500"}`}
+            >
+              Enter manually (WhatsApp)
+            </button>
+          </div>
+          {useGuestCourier ? (
+            <div className="space-y-2">
+              <input
+                value={guestCourier.name}
+                onChange={(e) => setGuestCourier((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="Rider name"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+              />
+              <input
+                value={guestCourier.phone}
+                onChange={(e) => setGuestCourier((prev) => ({ ...prev, phone: e.target.value }))}
+                placeholder="Rider phone (WhatsApp number)"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+              />
+              <input
+                value={guestCourier.email}
+                onChange={(e) => setGuestCourier((prev) => ({ ...prev, email: e.target.value }))}
+                placeholder="Rider email"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+              />
+            </div>
+          ) : (
+            <select
+              value={selectedRiderId}
+              onChange={(e) => setSelectedRiderId(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+            >
+              <option value="">Choose a delivery partner…</option>
+              {availableRiders.map((r) => (
+                <option key={r._id || r.id} value={r._id || r.id}>
+                  {r.name} ({r.phone || "No phone"}){r.isOnline ? " · Online" : ""}
+                </option>
+              ))}
+            </select>
+          )}
           <textarea
             value={riderReason}
             onChange={(e) => setRiderReason(e.target.value)}
-            placeholder={isOwner ? "Reason (optional)" : "Reason (required)"}
+            placeholder={useGuestCourier || !isOwner ? "Reason (required)" : "Reason (optional)"}
             rows={2}
             className="w-full text-sm border border-slate-200 rounded-xl p-3 outline-none"
           />

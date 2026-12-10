@@ -1,7 +1,7 @@
 # WhatsApp templates to create in the BhashSMS dashboard
 
 Category: **Utility**, language: English. Variables are positional and must be sent in this order
-(see `app/services/bhashWhatsappService.js`). Names can be changed via the `BHASHSMS_TPL_*` env vars.
+(see `app/services/bhashWhatsappService.js`). After approval, put each template's `templateCode` (not its name) in the matching `BHASHSMS_TPL_*` env var.
 
 | Env var | Default name | Body |
 |---|---|---|

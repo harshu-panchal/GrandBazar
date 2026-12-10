@@ -2,35 +2,53 @@ import axios from "axios";
 import { toIndianNumber } from "../utils/smsHelpers.js";
 import { useMockOtpEnabled } from "../utils/otp.js";
 
-// Template names to register in the BhashSMS dashboard (override via env).
-// Body text + variables are in backend/docs/WHATSAPP_TEMPLATES.md.
+// BHASHSMS_TPL_* hold the templateCode (e.g. TEMPLATE001) that BhashSMS assigns
+// to each approved template (app.bhashsms.com -> Templates, or the List Templates API).
+// Template body text + variables are in backend/docs/WHATSAPP_TEMPLATES.md.
 const templates = () => ({
-  payLink: process.env.BHASHSMS_TPL_PAY_LINK || "zinto_order_pay_link",
-  tracking: process.env.BHASHSMS_TPL_TRACKING || "zinto_order_tracking",
-  riderTask: process.env.BHASHSMS_TPL_RIDER_TASK || "zinto_rider_task",
+  payLink: process.env.BHASHSMS_TPL_PAY_LINK,
+  tracking: process.env.BHASHSMS_TPL_TRACKING,
+  riderTask: process.env.BHASHSMS_TPL_RIDER_TASK,
 });
 
-// Request shape matches the dashboard's "HTTP WA API" page (sendmsg.php,
-// phone WITHOUT 91, sender = approved sender ID such as BUZWAP).
-// Response/failure detection is still unverified: confirm with one real send.
-async function postToBhash({ phone, templateName, params }) {
-  const url = `${process.env.BHASHSMS_V1_URL || "https://bhashsms.com/api"}/${
-    process.env.BHASHSMS_UTILITY_SCRIPT || "sendmsg.php"
-  }`;
-  const { data } = await axios.get(url, {
-    params: {
-      user: process.env.BHASHSMS_USER,
-      pass: process.env.BHASHSMS_PASS,
-      sender: process.env.BHASHSMS_SENDER,
-      phone,
-      text: templateName,
-      priority: "wa",
-      stype: "normal",
-      Params: params.join(","),
-    },
-    timeout: parseInt(process.env.BHASHSMS_TIMEOUT_MS || "10000", 10),
-  });
-  return typeof data === "string" ? data : JSON.stringify(data);
+// Docs: https://developer.bhashsms.com/ (apiKey -> 10-min accessToken -> Bearer).
+const baseUrl = () => process.env.BHASHSMS_API_URL || "https://apiv2.bhashsms.com";
+const timeout = () => parseInt(process.env.BHASHSMS_TIMEOUT_MS || "10000", 10);
+
+// shortcut: token cached per process, fine for one backend instance; re-auth is cheap if several run.
+let token = { value: "", expiresAt: 0 };
+async function getToken(force) {
+  if (!force && token.value && Date.now() < token.expiresAt) return token.value;
+  const { data } = await axios.post(
+    `${baseUrl()}/auth/v1/appAuthenticate`,
+    { apiKey: process.env.BHASHSMS_API_KEY },
+    { timeout: timeout() },
+  );
+  const accessToken = data?.content?.accessToken;
+  if (!accessToken) throw new Error(data?.message || "BhashSMS auth failed");
+  token = { value: accessToken, expiresAt: Date.now() + 9 * 60 * 1000 }; // token lives 10 min
+  return accessToken;
+}
+
+// Returns the provider's JSON; throws on HTTP errors. Retries once on 401 with a fresh token.
+async function postToBhash({ phone, templateCode, params }) {
+  const body = {
+    businessCode: process.env.BHASHSMS_BUSINESS_CODE,
+    templateCode,
+    mobileNumbers: phone,
+    values: params.map((value, i) => ({ variable: String(i + 1), value })),
+  };
+  const send = async (force) =>
+    (await axios.post(`${baseUrl()}/customer/api/v1/campaign/sendMessage`, body, {
+      headers: { Authorization: `Bearer ${await getToken(force)}` },
+      timeout: timeout(),
+    })).data;
+  try {
+    return await send(false);
+  } catch (err) {
+    if (err.response?.status !== 401) throw err;
+    return send(true);
+  }
 }
 
 // Turns provider text into something an operator can act on.
@@ -55,24 +73,24 @@ export async function sendWhatsappTemplate({ phone, template, params }) {
   if (to.length !== 12) {
     return { success: false, error: "Enter a valid 10-digit mobile number for WhatsApp." };
   }
-  const templateName = templates()[template];
-  // Commas separate variables in the provider call, so drop them from values.
-  const safeParams = params.map((p) => String(p ?? "").replace(/,/g, " "));
+  const templateCode = templates()[template];
+  const safeParams = params.map((p) => String(p ?? ""));
 
   if (useMockOtpEnabled()) {
-    console.log(`[bhashWhatsapp] mock ${templateName} -> ${to}: ${safeParams.join(" | ")}`);
+    console.log(`[bhashWhatsapp] mock ${templateCode} -> ${to}: ${safeParams.join(" | ")}`);
     return { success: true, mocked: true };
   }
-  for (const key of ["BHASHSMS_USER", "BHASHSMS_PASS", "BHASHSMS_SENDER"]) {
-    if (!process.env[key]) return { success: false, error: "WhatsApp service is not configured. Contact support." };
+  if (!templateCode || !process.env.BHASHSMS_API_KEY || !process.env.BHASHSMS_BUSINESS_CODE) {
+    return { success: false, error: "WhatsApp service is not configured. Contact support." };
   }
 
   try {
-    const raw = await postToBhash({ phone: to.slice(2), templateName, params: safeParams });
-    if (/error|fail|invalid|reject|not\s/i.test(raw)) return { success: false, error: mapWhatsappFailure(raw) };
-    return { success: true };
+    const res = await postToBhash({ phone: to, templateCode, params: safeParams });
+    if (res?.success !== true) return { success: false, error: mapWhatsappFailure(res?.message) };
+    return { success: true, requestCode: res.content?.requestCode };
   } catch (err) {
-    return { success: false, error: mapWhatsappFailure(err.response?.data || err.message) };
+    const d = err.response?.data;
+    return { success: false, error: mapWhatsappFailure(d?.message || (d && JSON.stringify(d)) || err.message) };
   }
 }
 
