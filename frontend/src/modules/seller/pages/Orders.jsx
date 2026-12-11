@@ -35,7 +35,7 @@ import ShimmerButton from '@/components/ui/shimmer-button';
 import { sellerApi } from '../services/sellerApi';
 import { useToast } from '@shared/components/ui/Toast';
 import { getLegacyStatusFromOrder, getOrderStatusLabel, isScheduledHoldOrder, canSellerManuallyUpdateStatus, canSellerSplitOrReplace, getOrderStoreReassignment } from '@/shared/utils/orderStatus';
-import { getFulfillmentDisplay, resolveFulfillmentMethod } from '@/shared/utils/orderFulfillment';
+import { getFulfillmentDisplay, resolveFulfillmentMethod, canAssignGuestCourier } from '@/shared/utils/orderFulfillment';
 import { getSellerOrderPayout, getCustomerOrderTotal, formatInr } from '@/shared/utils/sellerOrderMoney';
 import { Loader2 } from 'lucide-react';
 import Pagination from '@shared/components/ui/Pagination';
@@ -3115,7 +3115,7 @@ const Orders = () => {
                                             orderId={selectedOrder.id}
                                             taskType="forward_delivery"
                                             assignment={selectedOrder.guestCourierAssignment}
-                                            eligible={String(selectedOrder.workflowStatus || '').toUpperCase() === 'DELIVERY_SEARCH' && !selectedOrder.guestCourierAssignment}
+                                            eligible={canAssignGuestCourier(selectedOrder)}
                                             onChanged={async () => {
                                                 const response = await sellerApi.getOrderDetails(selectedOrder.id);
                                                 if (response.data?.success) setSelectedOrder(formatSellerOrder(response.data.result));

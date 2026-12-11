@@ -55,7 +55,7 @@ const Row = ({ label, value, sub, bold, tone }) => (
 );
 
 const RecipientTile = ({ icon: Icon, label, amount, description, accent }) => (
-    <div className={cn('p-4 rounded-2xl border', accent)}>
+    <div className={cn('p-4 rounded-lg border', accent)}>
         <div className="flex items-center gap-2 mb-1.5">
             <Icon className="h-3.5 w-3.5" />
             <span className="text-[10px] font-black uppercase tracking-widest">{label}</span>
@@ -120,9 +120,9 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
     const isIntraState = pb.taxJurisdiction === 'intra_state';
 
     return (
-        <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl overflow-hidden text-left">
-            <div className="p-6 border-b border-slate-50 bg-slate-50/30">
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-3">
+        <Card className="bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-sm overflow-hidden text-left" contentClassName="p-0">
+            <div className="px-4 py-3 border-b border-slate-100">
+                <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
                     <IndianRupee className="h-4 w-4 text-brand-500" />
                     Money Breakdown
                 </h3>
@@ -132,14 +132,14 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
             </div>
 
             {!hasBreakdown ? (
-                <div className="p-8 text-center">
+                <div className="p-4 text-center">
                     <Info className="h-6 w-6 text-slate-300 mx-auto mb-2" />
                     <p className="text-xs font-bold text-slate-400">
                         No frozen financial snapshot exists for this order (likely placed before the finance engine tracked per-order breakdowns).
                     </p>
                 </div>
             ) : (
-                <div className="p-6 space-y-8">
+                <div className="p-4 space-y-5">
                     {/* Recipient summary tiles */}
                     <div>
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Customer Paid {inr(pb.grandTotal)} — Seller Net Reflects Completed Refunds and Clawbacks</p>
@@ -182,7 +182,7 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
                                 accent="bg-rose-50 border-rose-100 text-rose-800"
                             />
                         </div>
-                        <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50/40 p-4">
+                        <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50/40 p-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <p className="text-[10px] font-black uppercase tracking-widest text-rose-800">Refund impact before final settlement</p>
@@ -255,7 +255,7 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         {/* What the customer paid */}
                         <div>
                             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">What The Customer Paid</p>
@@ -395,7 +395,7 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
 
                     {/* Return / refund clawback */}
                     {isReturned && (
-                        <div className="p-4 bg-rose-50/50 rounded-2xl border border-rose-100">
+                        <div className="p-4 bg-rose-50/50 rounded-lg border border-rose-100">
                             <p className="text-[10px] font-black text-rose-700 uppercase tracking-widest mb-3 flex items-center gap-2">
                                 <Undo2 className="h-3.5 w-3.5" />
                                 Return / Refund — Money Reversed

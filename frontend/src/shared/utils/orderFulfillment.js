@@ -100,3 +100,10 @@ export function getFulfillmentDisplay(order) {
     detail: getFulfillmentScheduleDetail(order),
   };
 }
+
+// Keep in sync with RIDER_ASSIGNABLE_STATUSES in backend orderWorkflowService.js.
+export const canAssignGuestCourier = (order) =>
+    ['SELLER_ACCEPTED', 'DELIVERY_SEARCH', 'EXTERNAL_LOGISTICS_PENDING']
+        .includes(String(order?.workflowStatus || '').toUpperCase()) &&
+    order.fulfillmentMethod !== 'customer_pickup' &&
+    !order.guestCourierAssignment;

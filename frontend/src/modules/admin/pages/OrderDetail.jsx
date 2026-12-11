@@ -44,7 +44,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@shared/components/ui/Toast';
-import { getFulfillmentDisplay, resolveFulfillmentMethod } from '@/shared/utils/orderFulfillment';
+import { getFulfillmentDisplay, resolveFulfillmentMethod, canAssignGuestCourier } from '@/shared/utils/orderFulfillment';
 import {
     getOrderStoreReassignment,
     getLegacyStatusFromOrder,
@@ -58,6 +58,11 @@ import { formatOrderId } from '@/shared/utils/orderId';
 import OrderReviewsPanel from '@shared/components/reviews/OrderReviewsPanel';
 import GuestCourierPhoneLookup from '../components/GuestCourierPhoneLookup';
 import { qtyLabel, nameWithVariant } from "@shared/utils/variantLabel";
+
+// One flat surface per section: no cards inside cards, padding applied once.
+const PANEL = "bg-white border border-slate-200 rounded-lg shadow-sm hover:shadow-sm overflow-hidden text-left";
+const PANEL_HEADER = "px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap";
+const PANEL_TITLE = "text-sm font-semibold text-slate-900 flex items-center gap-2";
 
 const OrderDetail = () => {
     const { orderId } = useParams();
@@ -1038,19 +1043,19 @@ const OrderDetail = () => {
         && hasPermission('orders.reschedule');
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
+        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
             {/* Control Bar */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
                 <div className="flex items-center gap-4">
                     <button
                         onClick={() => navigate(-1)}
-                        className="p-3 bg-white ring-1 ring-slate-200 rounded-2xl hover:bg-slate-50 transition-all text-slate-400 group"
+                        className="p-2 bg-white ring-1 ring-slate-200 rounded-md hover:bg-slate-50 transition-all text-slate-400 group"
                     >
                         <ChevronLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
                     </button>
                     <div>
                         <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight" title={order.orderId}>Order #{formatOrderId(order)}</h1>
+                            <h1 className="text-xl font-bold text-slate-900 tracking-tight" title={order.orderId}>Order #{formatOrderId(order)}</h1>
                             <div className="relative inline-block w-44">
                                 <select
                                     value={legacyStatus}
@@ -1110,7 +1115,7 @@ const OrderDetail = () => {
                 <div className="flex items-center gap-3">
                     <button 
                         onClick={handlePrintInvoice}
-                        className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm"
+                        className="inline-flex items-center gap-2 h-9 px-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-md text-xs font-semibold hover:bg-slate-50 transition-colors"
                     >
                         <Printer className="h-4 w-4 text-slate-400" />
                         Print Invoice
@@ -1119,122 +1124,13 @@ const OrderDetail = () => {
 
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Left Column */}
-                <div className="lg:col-span-2 space-y-6">
-                    {/* Live Order Tracking Google Map Card - Only shown when order is active / in-transit */}
-                    {!['delivered', 'completed', 'cancelled', 'returned'].includes(legacyStatus) && (
-                        <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl overflow-hidden p-0 text-left">
-                            <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3 flex-wrap">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shadow-sm shrink-0">
-                                        <MapPin className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
-                                            Live Order Route & Tracking
-                                        </h3>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-                                            Real-time Geolocation (Store ➔ Rider ➔ Customer)
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 text-[9px] font-black uppercase tracking-wider">
-                                        📍 Live Map Active
-                                    </Badge>
-                                    {(destinationLocation || sellerLocation) && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                const target = destinationLocation || sellerLocation;
-                                                window.open(
-                                                    `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`,
-                                                    "_blank"
-                                                );
-                                            }}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-colors shadow-sm active:scale-95"
-                                        >
-                                            <Globe className="h-3 w-3" />
-                                            Open Google Maps
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Interactive Google Map Component */}
-                            <div className="h-[380px] w-full relative bg-slate-100">
-                                <LiveTrackingMap
-                                    status={legacyStatus}
-                                    eta={order.deliveryEta?.label || "10-20 mins"}
-                                    riderName={order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider"}
-                                    riderLocation={riderLocation}
-                                    sellerLocation={sellerLocation}
-                                    destinationLocation={destinationLocation}
-                                    routePhase={['out_for_delivery', 'delivered'].includes(legacyStatus) ? 'delivery' : 'pickup'}
-                                    onOpenInMaps={({ destinationLocation: dest }) => {
-                                        const target = dest || destinationLocation || sellerLocation;
-                                        if (target) {
-                                            window.open(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`, "_blank");
-                                        }
-                                    }}
-                                />
-                            </div>
-
-                            {/* Geolocation Quick Node Status Strip */}
-                            <div className="p-4 bg-slate-50/80 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                    <div className="h-7 w-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center shrink-0 font-black text-xs">
-                                        🏬
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Store Node</p>
-                                        <p className="text-xs font-black text-slate-800 truncate">
-                                            {order.seller?.shopName || "Store Location"}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                    <div className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 font-black text-xs">
-                                        🛵
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Delivery Fleet</p>
-                                        <p className="text-xs font-black text-slate-800 truncate">
-                                            {order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider Unassigned"}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                    <div className="h-7 w-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 font-black text-xs">
-                                        📍
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Destination</p>
-                                        <p className="text-xs font-black text-slate-800 truncate">
-                                            {order.address?.city || order.address?.address || "Customer Location"}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </Card>
-                    )}
-
-                    {/* Items Section */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
-                        <div className="p-6 border-b border-slate-50 bg-slate-50/30 flex items-center justify-between gap-3 flex-wrap">
-                            <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-3">
-                                <Box className="h-4 w-4 text-brand-500" />
-                                Items in Order
-                            </h3>
-                            <div className="flex items-center gap-2 flex-wrap justify-end">
-                                <Badge className="bg-brand-50 text-brand-700 border-none text-[9px] font-black">{order.items.length} ITEMS</Badge>
+            {(hasPermission('operations.monitor') || hasPermission('operations.intervene')) && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm">
+                    <span className="mr-1 text-xs font-semibold text-slate-500">Actions</span>
                                 {hasPermission('operations.monitor') && (
                                     <button
                                         onClick={() => handleCall('seller')}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                                     >
                                         <Phone className="h-3.5 w-3.5" /> Call Seller
                                     </button>
@@ -1242,7 +1138,7 @@ const OrderDetail = () => {
                                 {hasPermission('operations.monitor') && (
                                     <button
                                         onClick={() => handleCall('customer')}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
                                     >
                                         <Phone className="h-3.5 w-3.5" /> Call Customer
                                     </button>
@@ -1252,7 +1148,7 @@ const OrderDetail = () => {
                                 {hasPermission('operations.monitor') && legacyStatus === 'out_for_delivery' && (
                                     <button
                                         onClick={() => handleCall('customer', 'completion')}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-teal-700 text-white hover:bg-teal-800 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100"
                                     >
                                         <Phone className="h-3.5 w-3.5" /> Completion Call
                                     </button>
@@ -1260,7 +1156,7 @@ const OrderDetail = () => {
                                 {hasPermission('operations.monitor') && (
                                     <button
                                         onClick={handleAddNote}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
                                     >
                                         Note
                                     </button>
@@ -1268,7 +1164,7 @@ const OrderDetail = () => {
                                 {hasPermission('operations.monitor') && (
                                     <button
                                         onClick={handleEscalate}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-rose-50 text-rose-700 hover:bg-rose-100 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                                     >
                                         Escalate
                                     </button>
@@ -1276,7 +1172,7 @@ const OrderDetail = () => {
                                 {hasPermission('operations.intervene') && (
                                     <button
                                         onClick={() => handleCorrectTime('pickup')}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
                                     >
                                         Fix Pickup Time
                                     </button>
@@ -1284,15 +1180,30 @@ const OrderDetail = () => {
                                 {hasPermission('operations.intervene') && (
                                     <button
                                         onClick={() => handleCorrectTime('delivery')}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                                     >
                                         Fix Delivery Time
                                     </button>
                                 )}
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                {/* Left Column */}
+                <div className="lg:col-span-2 space-y-4 min-w-0">
+                    {/* Items Section */}
+                    <Card className={PANEL} contentClassName="p-0">
+                        <div className={PANEL_HEADER}>
+                            <h3 className={PANEL_TITLE}>
+                                <Box className="h-4 w-4 text-slate-400" />
+                                Items in Order
+                                <span className="text-xs font-medium text-slate-400">({order.items.length})</span>
+                            </h3>
+                            <div className="flex items-center gap-2 flex-wrap justify-end">
                                 {!adjustMode && !cancelItemsMode && canShowReschedule && (
                                     <button
                                         onClick={openRescheduleModal}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                     >
                                         <CalendarClock className="h-3.5 w-3.5" /> Reschedule
                                     </button>
@@ -1300,7 +1211,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canAdjustPrice && (
                                     <button
                                         onClick={openAdjustEditor}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-brand-600 text-white hover:bg-brand-700 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-brand-600 bg-brand-600 text-white hover:bg-brand-700"
                                     >
                                         Adjust Price
                                     </button>
@@ -1308,7 +1219,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canShowReplacement && (
                                     <button
                                         onClick={openReplacementModal}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-amber-600 text-white hover:bg-amber-700 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                     >
                                         <Repeat className="h-3.5 w-3.5" /> Replacement
                                     </button>
@@ -1316,7 +1227,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canShowSplitDelivery && (
                                     <button
                                         onClick={openSplitModal}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-indigo-600 text-white hover:bg-indigo-700 transition-all flex items-center gap-1.5"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                     >
                                         <GitBranch className="h-3.5 w-3.5" /> Split Delivery
                                     </button>
@@ -1331,14 +1242,14 @@ const OrderDetail = () => {
                                     return cancelItemsMode ? (
                                         <button
                                             onClick={closeCancelItemsEditor}
-                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-100 transition-all"
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                         >
                                             Cancel Edit
                                         </button>
                                     ) : (
                                         <button
                                             onClick={() => setCancelItemsMode(true)}
-                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-rose-600 text-white hover:bg-rose-700 transition-all"
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
                                         >
                                             Item Unavailable
                                         </button>
@@ -1347,7 +1258,7 @@ const OrderDetail = () => {
                                 {adjustMode && (
                                     <button
                                         onClick={closeAdjustEditor}
-                                        className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-600 hover:bg-slate-100 transition-all"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                                     >
                                         Cancel Edit
                                     </button>
@@ -1355,7 +1266,7 @@ const OrderDetail = () => {
                             </div>
                         </div>
                         {adjustMode && (
-                            <div className="px-6 py-4 bg-brand-50/50 border-b border-brand-100 space-y-3">
+                            <div className="px-4 py-3 bg-brand-50/50 border-b border-brand-100 space-y-3">
                                 <p className="text-[11px] text-slate-700 leading-relaxed">
                                     Change item prices and/or quantities. Set a quantity to 0 to drop an item entirely (at least one item must remain).
                                 </p>
@@ -1385,7 +1296,7 @@ const OrderDetail = () => {
                             </div>
                         )}
                         {cancelItemsMode && (
-                            <div className="px-6 py-4 bg-rose-50/50 border-b border-rose-100 space-y-3">
+                            <div className="px-4 py-3 bg-rose-50/50 border-b border-rose-100 space-y-3">
                                 <p className="text-[11px] text-rose-900 leading-relaxed">
                                     Select the item(s) that are unavailable. The customer is refunded for exactly those items and the remaining items continue as normal — stock reserved for the cancelled item(s) is released.
                                 </p>
@@ -1415,17 +1326,17 @@ const OrderDetail = () => {
                                         {cancelItemsMode && (
                                             <th className="px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest w-10"></th>
                                         )}
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Product Node</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Unit Price</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Qty</th>
-                                        <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Aggregate</th>
+                                        <th className="px-4 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Product</th>
+                                        <th className="px-4 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide text-center">Unit Price</th>
+                                        <th className="px-4 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide text-center">Qty</th>
+                                        <th className="px-4 py-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide text-right">Total</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-50">
                                     {(adjustMode ? adjustItems : order.items).map((item, idx) => (
                                         <tr key={item._id || idx} className="group hover:bg-slate-50/30 transition-all">
                                             {cancelItemsMode && (
-                                                <td className="px-4 py-5">
+                                                <td className="px-4 py-3">
                                                     <input
                                                         type="checkbox"
                                                         checked={cancelItemIndexes.includes(idx)}
@@ -1434,9 +1345,9 @@ const OrderDetail = () => {
                                                     />
                                                 </td>
                                             )}
-                                            <td className="px-6 py-5">
+                                            <td className="px-4 py-3">
                                                 <div className="flex items-center gap-4">
-                                                    <div className="h-14 w-14 bg-slate-50 rounded-2xl flex items-center justify-center ds-h1 shadow-inner border border-slate-100 group-hover:scale-110 transition-transform overflow-hidden">
+                                                    <div className="h-11 w-11 shrink-0 bg-slate-50 rounded-md flex items-center justify-center border border-slate-200 overflow-hidden">
                                                         {item.image ? (
                                                             <img src={item.image} alt="" className="w-full h-full object-cover" />
                                                         ) : (
@@ -1444,14 +1355,14 @@ const OrderDetail = () => {
                                                         )}
                                                     </div>
                                                     <div>
-                                                        <h4 className="text-sm font-black text-slate-900">{nameWithVariant(item)}</h4>
-                                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">ID: {item.product?._id || item.product}</p>
+                                                        <h4 className="text-sm font-semibold text-slate-900">{nameWithVariant(item)}</h4>
+                                                        <p className="text-[11px] text-slate-400 mt-0.5">ID: {item.product?._id || item.product}</p>
                                                     </div>
                                                 </div>
                                             </td>
                                             {adjustMode ? (
                                                 <>
-                                                    <td className="px-6 py-5 text-center">
+                                                    <td className="px-4 py-3 text-center">
                                                         <input
                                                             type="number"
                                                             min="0"
@@ -1461,7 +1372,7 @@ const OrderDetail = () => {
                                                             className="w-24 text-center text-sm font-bold border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-200"
                                                         />
                                                     </td>
-                                                    <td className="px-6 py-5 text-center">
+                                                    <td className="px-4 py-3 text-center">
                                                         <input
                                                             type="number"
                                                             min="0"
@@ -1473,31 +1384,145 @@ const OrderDetail = () => {
                                                 </>
                                             ) : (
                                                 <>
-                                                    <td className="px-6 py-5 text-center text-sm font-bold text-slate-600">₹{item.price}</td>
-                                                    <td className="px-6 py-5 text-center">
-                                                        <span className="bg-slate-100 px-3 py-1 rounded-lg text-xs font-black text-slate-700">{qtyLabel(item, "x")}</span>
+                                                    <td className="px-4 py-3 text-center text-sm font-bold text-slate-600">₹{item.price}</td>
+                                                    <td className="px-4 py-3 text-center">
+                                                        <span className="whitespace-nowrap bg-slate-100 px-2 py-0.5 rounded-md text-xs font-semibold text-slate-700">{qtyLabel(item, "x")}</span>
                                                     </td>
                                                 </>
                                             )}
-                                            <td className="px-6 py-5 text-right text-sm font-black text-slate-900">₹{(Number(item.price) || 0) * (Number(item.quantity) || 0)}</td>
+                                            <td className="px-4 py-3 text-right text-sm font-black text-slate-900">₹{(Number(item.price) || 0) * (Number(item.quantity) || 0)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
-                        <div className="p-4 bg-slate-50/50 flex flex-col items-end gap-3 text-right">
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Subtotal</span>
-                                <span className="text-sm font-black text-slate-700">₹{order.pricing?.subtotal || 0}</span>
+                        <dl className="ml-auto w-full max-w-xs space-y-1.5 border-t border-slate-100 px-4 py-3 text-sm">
+                            <div className="flex justify-between text-slate-500">
+                                <dt>Subtotal</dt>
+                                <dd className="font-medium text-slate-900">₹{order.pricing?.subtotal || 0}</dd>
                             </div>
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Delivery Fee</span>
-                                <span className="text-sm font-bold text-brand-600">₹{order.pricing?.deliveryFee || 0}</span>
+                            <div className="flex justify-between text-slate-500">
+                                <dt>Delivery fee</dt>
+                                <dd className="font-medium text-slate-900">₹{order.pricing?.deliveryFee || 0}</dd>
                             </div>
-                            <div className="h-px w-full max-w-[240px] bg-slate-200 my-2" />
-                            <div className="flex items-center justify-between w-full max-w-[240px]">
-                                <span className="text-xs font-black text-slate-900 uppercase tracking-tight">Total Payable</span>
-                                <span className="text-2xl font-black text-fuchsia-600">₹{order.pricing?.total || 0}</span>
+                            <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
+                                <dt>Total payable</dt>
+                                <dd className="text-lg font-bold">₹{order.pricing?.total || 0}</dd>
+                            </div>
+                        </dl>
+                    </Card>
+
+                    {/* Live Order Tracking Google Map Card - Only shown when order is active / in-transit */}
+                    {!['delivered', 'completed', 'cancelled', 'returned'].includes(legacyStatus) && (
+                        <Card className={PANEL} contentClassName="p-0">
+                            <div className={PANEL_HEADER}>
+                                <h3 className={PANEL_TITLE}>
+                                <MapPin className="h-4 w-4 text-slate-400" />
+                                Live Tracking
+                            </h3>
+                                <div className="flex items-center gap-2">
+                                    {(destinationLocation || sellerLocation) && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                const target = destinationLocation || sellerLocation;
+                                                window.open(
+                                                    `https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`,
+                                                    "_blank"
+                                                );
+                                            }}
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                        >
+                                            <Globe className="h-3 w-3" />
+                                            Open Google Maps
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Interactive Google Map Component */}
+                            <div className="h-[320px] w-full relative bg-slate-100">
+                                <LiveTrackingMap
+                                    status={legacyStatus}
+                                    eta={order.deliveryEta?.label || "10-20 mins"}
+                                    riderName={order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider"}
+                                    riderLocation={riderLocation}
+                                    sellerLocation={sellerLocation}
+                                    destinationLocation={destinationLocation}
+                                    routePhase={['out_for_delivery', 'delivered'].includes(legacyStatus) ? 'delivery' : 'pickup'}
+                                    onOpenInMaps={({ destinationLocation: dest }) => {
+                                        const target = dest || destinationLocation || sellerLocation;
+                                        if (target) {
+                                            window.open(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}`, "_blank");
+                                        }
+                                    }}
+                                />
+                            </div>
+
+                            <dl className="grid grid-cols-1 divide-y divide-slate-100 border-t border-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                                {[
+                                    ['Store', order.seller?.shopName || 'Store Location'],
+                                    ['Rider', order.deliveryBoy?.name || order.deliveryPartner?.name || 'Unassigned'],
+                                    ['Destination', order.address?.city || order.address?.address || 'Customer Location'],
+                                ].map(([label, value]) => (
+                                    <div key={label} className="min-w-0 px-4 py-2">
+                                        <dt className="text-[11px] text-slate-500">{label}</dt>
+                                        <dd className="truncate text-sm font-semibold text-slate-900">{value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </Card>
+                    )}
+
+                    {/* Logistical Nodes */}
+                    <Card className={PANEL} contentClassName="p-4">
+                        <div className="mb-3">
+                            <h3 className={PANEL_TITLE}>
+                                <Navigation className="h-4 w-4 text-slate-400" />
+                                Order Status
+                            </h3>
+                        </div>
+                        <div className="space-y-3 relative">
+                            <div className="absolute top-0 bottom-0 left-[7.5px] w-0.5 bg-slate-100" />
+                            {storeReassignment && (
+                                <div className="flex gap-3 relative">
+                                    <div className="h-4 w-4 rounded-full ring-4 ring-white z-10 mt-1 bg-violet-500 shadow-lg shadow-violet-200" />
+                                    <div className="flex-1">
+                                        <div className="flex items-center justify-between mb-1">
+                                            <h4 className="text-xs font-semibold text-slate-900 flex items-center gap-2">
+                                                <ArrowRightLeft className="h-3.5 w-3.5 text-violet-600" />
+                                                Store Reassigned
+                                            </h4>
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase">
+                                                {storeReassignment.reassignedAt
+                                                    ? new Date(storeReassignment.reassignedAt).toLocaleString('en-IN')
+                                                    : ''}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
+                                            Moved from <span className="text-slate-800">{storeReassignment.fromShopName}</span>
+                                            {' '}→{' '}
+                                            <span className="text-slate-800">{storeReassignment.toShopName}</span>.
+                                            Order reset to seller pending for acceptance.
+                                        </p>
+                                        {storeReassignment.note ? (
+                                            <p className="text-[10px] font-semibold text-slate-400 mt-1 italic">
+                                                {storeReassignment.note}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                            )}
+                            <div className="flex gap-3 relative">
+                                <div className="h-4 w-4 rounded-full ring-4 ring-white z-10 mt-1 bg-brand-500 shadow-lg shadow-brand-200" />
+                                <div className="flex-1">
+                                    <div className="flex items-center justify-between mb-1">
+                                        <h4 className="text-xs font-semibold text-slate-900">
+                                            Status: {statusLabel}
+                                        </h4>
+                                        <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(order.updatedAt).toLocaleTimeString()}</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </Card>
@@ -1506,51 +1531,542 @@ const OrderDetail = () => {
                         reviews={orderReviews}
                         loading={reviewsLoading}
                         showStatus
-                        className="shadow-xl ring-1 ring-slate-100"
+                        className="rounded-lg shadow-sm [&_h3]:font-semibold [&_h3]:normal-case [&_h3]:tracking-normal"
                     />
+                </div>
+
+                {/* Right Column */}
+                <div className="space-y-4 min-w-0">
+                    {order.cancellationRequest?.status && order.cancellationRequest.status !== 'none' && (
+                        <Card className={PANEL} contentClassName="p-4">
+                            <div className="flex items-start justify-between gap-3 mb-2">
+                                <div>
+                                    <h4 className="text-sm font-semibold text-slate-900 mb-1 flex items-center gap-2">
+                                        <AlertCircle className="h-4 w-4" />
+                                        Cancellation Request
+                                    </h4>
+                                    <p className="text-sm font-black text-slate-900 uppercase">
+                                        {order.cancellationRequest.status === 'pending' ? 'Pending Admin Action' : order.cancellationRequest.status}
+                                    </p>
+                                </div>
+                                <Badge
+                                    className={cn(
+                                        "border-none text-[8px] font-black uppercase tracking-widest",
+                                        order.cancellationRequest.status === 'pending'
+                                            ? 'bg-amber-100 text-amber-700'
+                                            : order.cancellationRequest.status === 'approved'
+                                                ? 'bg-brand-100 text-brand-700'
+                                                : 'bg-rose-100 text-rose-700'
+                                    )}
+                                >
+                                    {order.cancellationRequest.status}
+                                </Badge>
+                            </div>
+                            <div className="space-y-1 text-xs text-slate-600">
+                                {order.cancellationRequest.requestedBy && (
+                                    <p>Requested by: {order.cancellationRequest.requestedBy}</p>
+                                )}
+                                <p>Reason: {order.cancellationRequest.reason || 'Not provided'}</p>
+                                {order.cancellationRequest.requestedAt && (
+                                    <p>Requested at: {new Date(order.cancellationRequest.requestedAt).toLocaleString()}</p>
+                                )}
+                                {order.cancellationRequest.adminNote && (
+                                    <p>Admin note: {order.cancellationRequest.adminNote}</p>
+                                )}
+                            </div>
+                            {order.cancellationRequest.status === 'pending' && (
+                                <div className="mt-3 flex gap-2">
+                                    <button
+                                        onClick={handleApproveCancellationRequest}
+                                        disabled={isReviewingCancel}
+                                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-brand-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-brand-700 transition-all disabled:opacity-50"
+                                    >
+                                        <CheckCircle2 className="h-4 w-4" />
+                                        {isReviewingCancel ? 'Processing...' : 'Approve'}
+                                    </button>
+                                    <button
+                                        onClick={handleRejectCancellationRequest}
+                                        disabled={isReviewingCancel}
+                                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 bg-rose-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-rose-700 transition-all disabled:opacity-50"
+                                    >
+                                        <XCircle className="h-4 w-4" />
+                                        {isReviewingCancel ? 'Processing...' : 'Reject'}
+                                    </button>
+                                </div>
+                            )}
+                        </Card>
+                    )}
+
+                    {/* Customer Node */}
+                    <Card className={PANEL} contentClassName="p-4">
+                        <div className="mb-3">
+                            <h3 className={PANEL_TITLE}>
+                                <User className="h-4 w-4 text-slate-400" />
+                                Customer
+                            </h3>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 shrink-0 rounded-md bg-slate-100 flex items-center justify-center text-base font-bold uppercase text-slate-600">
+                                {order.customer?.name?.[0] || 'C'}
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="text-sm font-semibold text-slate-900 leading-tight">
+                                    {order.customer?.name}
+                                </h3>
+                                <p className="truncate text-[11px] text-slate-400">ID: {order.customer?._id}</p>
+                            </div>
+                        </div>
+                        <div className="mt-3 space-y-3">
+                            <div className="flex flex-col gap-1.5">
+                                <span className="text-xs text-slate-600 flex items-center gap-2">
+                                    <Mail className="h-3.5 w-3.5" /> {order.customer?.email}
+                                </span>
+                                <span className="text-xs text-slate-600 flex items-center gap-2">
+                                    <Phone className="h-3.5 w-3.5" /> {order.customer?.phone}
+                                </span>
+                                {order.address?.address === 'Area hidden' && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRevealAddress}
+                                        disabled={isRevealing}
+                                        className="self-start text-[10px] font-black uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
+                                    >
+                                        {isRevealing ? 'Revealing…' : 'Reveal for rider booking'}
+                                    </button>
+                                )}
+                                {revealExpiresAt && (
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg">
+                                            Revealed · masks again in {revealSecondsLeft}s
+                                        </span>
+                                        <button type="button" onClick={handleMaskAddressNow} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">
+                                            Mask now
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                            <div className="border-t border-slate-100 pt-3">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <span className="text-[11px] font-semibold text-slate-500">
+                                        Delivery address
+                                    </span>
+                                    {order?.address?.location &&
+                                        typeof order.address.location.lat === "number" &&
+                                        typeof order.address.location.lng === "number" && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const { lat, lng } = order.address.location;
+                                                    window.open(
+                                                        `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+                                                        "_blank",
+                                                    );
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-primary hover:bg-primary/5 transition-colors"
+                                            >
+                                                <MapPin className="h-3 w-3" />
+                                                Open in Maps
+                                            </button>
+                                        )}
+                                </div>
+                                <p className="text-sm text-slate-700 leading-snug">
+                                    {[order.address?.address, order.address?.landmark, order.address?.city].filter(Boolean).join(', ')}
+                                </p>
+                            </div>
+                            {order.address?.type === "Other" &&
+                                (order.address?.name || order.address?.phone) && (
+                                    <div className="border-t border-slate-100 pt-3 space-y-1">
+                                        <div className="flex items-center justify-between gap-2 mb-1">
+                                            <span className="text-[10px] font-black text-brand-700 uppercase tracking-widest">
+                                                Recipient (Order For Someone Else)
+                                            </span>
+                                        </div>
+                                        <p className="text-xs font-black text-slate-800">
+                                            {order.address?.name}
+                                        </p>
+                                        {order.address?.phone && (
+                                            <p className="text-[11px] font-bold text-brand-700 flex items-center gap-2">
+                                                <Phone className="h-3.5 w-3.5" />
+                                                {order.address.phone}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                        </div>
+                    </Card>
+
+                    {/* Delivery Partner Node Information Card */}
+                    {(() => {
+                        const deliveryBoy = order.deliveryBoy || order.deliveryPartner;
+                        const hasInternalRider = Boolean(deliveryBoy && (deliveryBoy.name || deliveryBoy._id));
+                        const hasExternalLogistics = Boolean(order.externalLogisticsProvider);
+                        const activeGuestStatuses = new Set(['email_pending', 'active', 'email_failed']);
+                        const forwardGuest = order.deliveryAssignee?.type === 'guest'
+                            ? order.deliveryAssignee
+                            : null;
+                        const returnGuest = order.returnDeliveryAssignee?.type === 'guest'
+                            ? order.returnDeliveryAssignee
+                            : null;
+                        // Completed/revoked forward assignments are history, not
+                        // candidates for resend/replace. Prefer an active return
+                        // assignment when the order has entered the return flow.
+                        const activeForwardGuest = forwardGuest && activeGuestStatuses.has(forwardGuest.status)
+                            ? forwardGuest
+                            : null;
+                        const activeReturnGuest = returnGuest && activeGuestStatuses.has(returnGuest.status)
+                            ? returnGuest
+                            : null;
+                        const guestAssignee = activeReturnGuest || activeForwardGuest;
+                        const guestAssignmentId = guestAssignee?.assignmentId;
+                        const guestTaskType = guestAssignee === activeReturnGuest ? 'return_pickup' : 'forward_delivery';
+                        const canAssignForwardGuest = canAssignGuestCourier(order) && !hasInternalRider;
+                        const canAssignReturnGuest = ['return_approved', 'return_pickup_assigned'].includes(order.returnStatus) && !order.returnDeliveryBoy && !order.returnGuestCourierAssignment;
+
+                        return (
+                            <Card className={PANEL} contentClassName="p-3 space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h4 className={PANEL_TITLE}>
+                                        <Truck className="h-4 w-4 text-slate-400 shrink-0" />
+                                        Delivery Partner
+                                    </h4>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        {guestAssignee ? (
+                                            <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
+                                                Temporary Courier
+                                            </Badge>
+                                        ) : hasInternalRider ? (
+                                            <Badge variant="success" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
+                                                {legacyStatus === "handed_over_to_logistics"
+                                                    ? "HANDED OVER TO LOGISTICS"
+                                                    : legacyStatus === "out_for_delivery"
+                                                        ? "OUT FOR DELIVERY"
+                                                        : legacyStatus === "delivered" ? "DELIVERED" : "ASSIGNED"}
+                                            </Badge>
+                                        ) : hasExternalLogistics ? (
+                                            <Badge variant="success" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
+                                                EXTERNAL LOGISTICS
+                                            </Badge>
+                                        ) : (
+                                            <Badge variant="secondary" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
+                                                UNASSIGNED
+                                            </Badge>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {guestAssignee && (
+                                    <div className="rounded-lg border border-orange-200 bg-orange-50/70 p-3 space-y-3">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div><p className="text-[10px] font-black uppercase tracking-widest text-orange-600">Temporary courier</p><h5 className="mt-1 text-base font-black text-slate-900">{guestAssignee.name}</h5></div>
+                                            <Badge className={cn('text-[8px] uppercase', guestAssignee.emailStatus === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700')}>{guestAssignee.emailStatus || guestAssignee.status}</Badge>
+                                        </div>
+                                        <div className="grid gap-2 sm:grid-cols-2">
+                                            <a href={`tel:${guestAssignee.phone}`} className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-700"><Phone className="mr-2 inline h-3.5 w-3.5 text-orange-600" />{guestAssignee.phone}</a>
+                                            <a href={`mailto:${guestAssignee.email}`} className="truncate rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-700"><Mail className="mr-2 inline h-3.5 w-3.5 text-orange-600" />{guestAssignee.email}</a>
+                                        </div>
+                                        <p className="text-[10px] font-semibold text-slate-500">Assigned {guestAssignee.assignedAt ? new Date(guestAssignee.assignedAt).toLocaleString('en-IN') : ''}{guestAssignee.lastAccessedAt ? ` · Last opened ${new Date(guestAssignee.lastAccessedAt).toLocaleString('en-IN')}` : ' · Link not opened yet'}</p>
+                                        <div className="flex flex-wrap gap-2">
+                                            <button type="button" onClick={() => handleResendGuestLink(guestAssignmentId)} className="rounded-xl bg-orange-600 px-3 py-2 text-[10px] font-black uppercase text-white">Resend link</button>
+                                            <button type="button" onClick={() => { setGuestCourierForm((prev) => ({ ...prev, taskType: guestTaskType })); setShowGuestCourierForm(true); }} className="rounded-xl border border-orange-200 bg-white px-3 py-2 text-[10px] font-black uppercase text-orange-700">Replace</button>
+                                            <button type="button" onClick={() => handleRevokeGuest(guestAssignmentId)} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-[10px] font-black uppercase text-rose-600">Revoke</button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Internal Delivery Partner / Rider details */}
+                                {hasInternalRider && (
+                                    <div className="space-y-2">
+                                        <div className="flex items-center gap-3.5">
+                                            <div className="h-10 w-10 rounded-md bg-emerald-600 text-white font-bold text-base flex items-center justify-center shrink-0 shadow-md ring-2 ring-white overflow-hidden relative">
+                                                {deliveryBoy.profileImage ? (
+                                                    <img
+                                                        src={deliveryBoy.profileImage}
+                                                        alt={deliveryBoy.name}
+                                                        className="h-full w-full object-cover"
+                                                        onError={(e) => {
+                                                            e.currentTarget.style.display = "none";
+                                                        }}
+                                                    />
+                                                ) : null}
+                                                <span className="leading-none">{String(deliveryBoy.name || "D").charAt(0).toUpperCase()}</span>
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <h5 className="text-sm font-semibold text-slate-900 truncate leading-tight">{deliveryBoy.name}</h5>
+                                                    {deliveryBoy.isOnline !== undefined && (
+                                                        <span className={cn("text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0", deliveryBoy.isOnline ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200")}>
+                                                            {deliveryBoy.isOnline ? "Online" : "Offline"}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] font-bold text-slate-400 truncate mt-0.5">
+                                                    Partner ID: <span className="font-mono text-slate-600">{deliveryBoy._id || deliveryBoy.id || "N/A"}</span>
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <div className="divide-y divide-slate-100 border-t border-slate-100">
+                                            {/* Phone Row */}
+                                            {deliveryBoy.phone && (
+                                                <div className="flex items-center justify-between gap-3 py-2">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="text-slate-400 shrink-0">
+                                                            <Phone className="h-3.5 w-3.5" />
+                                                        </div>
+                                                        <span className="text-xs text-slate-500">Phone</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 shrink-0">
+                                                        <a
+                                                            href={`tel:${deliveryBoy.phone}`}
+                                                            className="text-xs font-black text-slate-800 hover:text-emerald-600 transition-colors"
+                                                        >
+                                                            {deliveryBoy.phone}
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => copyToClipboard(deliveryBoy.phone, "Phone number")}
+                                                            className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
+                                                            title="Copy Phone"
+                                                        >
+                                                            <Copy className="h-3 w-3" />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {/* Vehicle Row */}
+                                            {(deliveryBoy.vehicleNumber || deliveryBoy.vehicleType) && (
+                                                <div className="flex items-center justify-between gap-3 py-2">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="text-slate-400 shrink-0">
+                                                            <Truck className="h-3.5 w-3.5" />
+                                                        </div>
+                                                        <span className="text-xs text-slate-500">Vehicle</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        {deliveryBoy.vehicleType && (
+                                                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider border border-indigo-100">
+                                                                {deliveryBoy.vehicleType}
+                                                            </span>
+                                                        )}
+                                                        {deliveryBoy.vehicleNumber && (
+                                                            <span className="text-xs font-black text-slate-800 tracking-tight">
+                                                                {deliveryBoy.vehicleNumber}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+
+                                            {/* Email Row */}
+                                            {deliveryBoy.email && (
+                                                <div className="flex items-center justify-between gap-3 py-2">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="text-slate-400 shrink-0">
+                                                            <Mail className="h-3.5 w-3.5" />
+                                                        </div>
+                                                        <span className="text-xs text-slate-500">Email</span>
+                                                    </div>
+                                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[180px] sm:max-w-[220px]">
+                                                        {deliveryBoy.email}
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            {/* Zone Row */}
+                                            {deliveryBoy.currentArea && (
+                                                <div className="flex items-center justify-between gap-3 py-2">
+                                                    <div className="flex items-center gap-2.5 min-w-0">
+                                                        <div className="text-slate-400 shrink-0">
+                                                            <MapPin className="h-3.5 w-3.5" />
+                                                        </div>
+                                                        <span className="text-xs text-slate-500">Zone</span>
+                                                    </div>
+                                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[180px] sm:max-w-[220px]">
+                                                        {deliveryBoy.currentArea}
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* External Logistics Details */}
+                                {hasExternalLogistics && (
+                                    <div className="p-4 bg-brand-50/60 rounded-lg border border-brand-100 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-[10px] font-black text-brand-700 uppercase tracking-widest flex items-center gap-1.5">
+                                                <Globe className="h-3.5 w-3.5" /> External Provider
+                                            </span>
+                                        </div>
+                                        <p className="text-sm font-black text-slate-900">{order.externalLogisticsProvider}</p>
+                                        {order.externalTrackingLink && (
+                                            <a
+                                                href={order.externalTrackingLink}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors shadow-sm"
+                                            >
+                                                Track Package
+                                            </a>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Delivery Partner Selector / Assignment Action */}
+                                <div className="pt-3 border-t border-slate-100 space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold text-slate-600">
+                                            {hasInternalRider ? "Partner Operations" : "Partner Assignment"}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowRiderSelector(!showRiderSelector)}
+                                            disabled={Boolean(guestAssignee)}
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                                        >
+                                            <RefreshCw className={cn("h-3 w-3", showRiderSelector && "animate-spin")} />
+                                            {guestAssignee ? "Guest assigned" : showRiderSelector ? "Close Selector" : hasInternalRider ? "Reassign Rider" : "Assign Fleet Rider"}
+                                        </button>
+                                    </div>
+
+                                    {showRiderSelector && (
+                                        <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200/80 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                                            <label className="block text-[10px] font-black text-slate-600 uppercase tracking-widest">
+                                                Select Active Delivery Partner
+                                            </label>
+                                            <select
+                                                value={selectedRiderId}
+                                                onChange={(e) => setSelectedRiderId(e.target.value)}
+                                                className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                            >
+                                                <option value="">Choose a partner from active fleet...</option>
+                                                {availableRiders.map((r) => (
+                                                    <option key={r._id || r.id} value={r._id || r.id}>
+                                                        {r.name} ({r.phone || "No phone"}) {r.vehicleType ? `· ${r.vehicleType.toUpperCase()}` : ""} {r.isOnline ? "· Online" : ""}
+                                                    </option>
+                                                ))}
+                                            </select>
+
+                                            <div className="flex justify-end gap-2 pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowRiderSelector(false)}
+                                                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-[10px] font-black uppercase text-slate-600 hover:bg-slate-100 transition-colors"
+                                                >
+                                                    Cancel
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleAssignRider()}
+                                                    disabled={isAssigningRider || !selectedRiderId}
+                                                    className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                                                >
+                                                    {isAssigningRider ? "Assigning..." : "Confirm Assignment"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {(canAssignForwardGuest || canAssignReturnGuest || guestAssignee) && !showRiderSelector && (
+                                        <div className="space-y-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (!showGuestCourierForm) {
+                                                        setGuestCourierForm((prev) => ({ ...prev, taskType: guestAssignee ? guestTaskType : canAssignForwardGuest ? 'forward_delivery' : 'return_pickup' }));
+                                                    }
+                                                    setShowGuestCourierForm(!showGuestCourierForm);
+                                                }}
+                                                className="w-full rounded-xl border border-orange-200 bg-orange-50 py-2.5 text-[10px] font-black uppercase tracking-wider text-orange-700 hover:bg-orange-100"
+                                            >
+                                                {showGuestCourierForm ? 'Close temporary courier form' : guestAssignee ? 'Replace temporary courier' : 'Assign temporary courier'}
+                                            </button>
+                                            {showGuestCourierForm && (
+                                                <div className="rounded-lg border border-orange-200 bg-orange-50/60 p-3 space-y-3">
+                                                    {canAssignForwardGuest && canAssignReturnGuest && !guestAssignee && <select value={guestCourierForm.taskType} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, taskType: e.target.value }))} className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold"><option value="forward_delivery">Forward delivery</option><option value="return_pickup">Return pickup</option></select>}
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        <input value={guestCourierForm.name} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" className="rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
+                                                        <GuestCourierPhoneLookup
+                                                            value={guestCourierForm.phone}
+                                                            onChange={(phone) => setGuestCourierForm((prev) => ({ ...prev, phone }))}
+                                                            onSelect={(courier) => setGuestCourierForm((prev) => ({ ...prev, name: courier.name || '', phone: courier.phone || '', email: courier.email || '' }))}
+                                                        />
+                                                    </div>
+                                                    <input type="email" value={guestCourierForm.email} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
+                                                    <textarea value={guestCourierForm.reason} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, reason: e.target.value }))} placeholder="Assignment reason" rows={2} className="w-full resize-none rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
+                                                    <button type="button" disabled={guestCourierSaving} onClick={() => handleGuestCourierAction(guestAssignee ? 'replace' : 'assign', guestAssignmentId)} className="w-full rounded-xl bg-orange-600 py-3 text-[10px] font-black uppercase tracking-wider text-white disabled:opacity-50">{guestCourierSaving ? 'Assigning…' : guestAssignee ? 'Replace and email new link' : 'Assign and email link'}</button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {!hasExternalLogistics && !showRiderSelector && (
+                                        <details className="text-xs group">
+                                            <summary className="cursor-pointer text-xs font-medium text-slate-500 hover:text-slate-700 list-none flex items-center justify-between py-1.5 px-1 rounded-lg hover:bg-slate-50 transition-colors">
+                                                <span>+ Assign External Logistics (Dunzo / Porter / Delhivery)</span>
+                                                <span className="group-open:rotate-180 transition-transform text-[10px]">▼</span>
+                                            </summary>
+                                            <div className="mt-2 space-y-3 p-3 bg-slate-50 rounded-lg border border-slate-200/60">
+                                                <div>
+                                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Logistics Provider Name</label>
+                                                    <input
+                                                        type="text"
+                                                        value={externalProvider}
+                                                        onChange={(e) => setExternalProvider(e.target.value)}
+                                                        placeholder="e.g., Porter, Dunzo, Delhivery"
+                                                        className="w-full mt-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Tracking URL (Optional)</label>
+                                                    <input
+                                                        type="url"
+                                                        value={externalTracking}
+                                                        onChange={(e) => setExternalTracking(e.target.value)}
+                                                        placeholder="https://..."
+                                                        className="w-full mt-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
+                                                    />
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleAssignExternalLogistics}
+                                                    disabled={isAssigningExternal || !externalProvider}
+                                                    className="w-full py-2.5 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-colors disabled:opacity-50"
+                                                >
+                                                    {isAssigningExternal ? "Saving..." : "Save External Partner"}
+                                                </button>
+                                            </div>
+                                        </details>
+                                    )}
+                                </div>
+                            </Card>
+                        );
+                    })()}
 
                     {/* Shop Details */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl p-6">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                            <Store className="h-4 w-4" />
-                            Shop Node Information
-                        </h4>
-                        <div className="flex items-center gap-4">
-                            <div className="h-16 w-16 bg-orange-50 rounded-2xl flex items-center justify-center ds-h2 font-black text-orange-600 uppercase">
+                    <Card className={PANEL} contentClassName="p-4">
+                        <div className="mb-3">
+                            <h3 className={PANEL_TITLE}>
+                                <Store className="h-4 w-4 text-slate-400" />
+                                Store
+                            </h3>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 shrink-0 bg-orange-50 rounded-md flex items-center justify-center text-base font-bold text-orange-600 uppercase">
                                 {order.seller?.shopName?.[0] || 'S'}
                             </div>
                             <div className="text-left flex-1 min-w-0">
-                                <h3 className="text-lg font-black text-slate-900 leading-tight">{order.seller?.shopName || 'Unknown Shop'}</h3>
-                                <p className="text-xs font-bold text-brand-600 uppercase tracking-tighter">Verified Anchor Partner</p>
-                                <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest">OWNER: {order.seller?.name}</p>
+                                <h3 className="text-sm font-semibold text-slate-900 leading-tight">{order.seller?.shopName || 'Unknown Shop'}</h3>
+                                <p className="mt-0.5 text-xs text-slate-500">Owner: {order.seller?.name || '—'}</p>
                             </div>
                         </div>
 
-                        {Array.isArray(order.pickupProofImages) && order.pickupProofImages.length > 0 && (
-                            <div className="mt-5 pt-5 border-t border-slate-100">
-                                <p className="mb-2 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-purple-700">
-                                    <Camera className="h-4 w-4" /> Product handover proof
-                                </p>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {order.pickupProofImages.map((url, index) => (
-                                        <a key={url} href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-purple-200 bg-purple-50">
-                                            <img src={url} alt={`Product handover proof ${index + 1}`} className="h-32 w-full object-cover" />
-                                        </a>
-                                    ))}
-                                </div>
-                                {order.handedOverToLogisticsAt && (
-                                    <p className="mt-2 text-[10px] font-semibold text-slate-500">
-                                        Confirmed {new Date(order.handedOverToLogisticsAt).toLocaleString('en-IN')}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
                         {canReassignStore && (
-                            <div className="mt-5 pt-5 border-t border-slate-100 space-y-3">
-                                <div className="flex items-start justify-between gap-3">
+                            <div className="mt-3 pt-3 border-t border-slate-100 space-y-3">
+                                <div className="flex flex-col items-start gap-2">
                                     <div>
-                                        <p className="text-xs font-black text-slate-800 uppercase tracking-wide">
+                                        <p className="text-sm font-semibold text-slate-800">
                                             Shift to another store
                                         </p>
                                         <p className="text-[11px] text-slate-500 mt-1">
@@ -1561,7 +2077,7 @@ const OrderDetail = () => {
                                         type="button"
                                         onClick={loadReassignCandidates}
                                         disabled={reassignLoading}
-                                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 disabled:opacity-50"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors disabled:opacity-50"
                                     >
                                         {reassignLoading ? (
                                             <RefreshCw className="h-3.5 w-3.5 animate-spin" />
@@ -1693,650 +2209,66 @@ const OrderDetail = () => {
                         )}
                     </Card>
 
-                    {/* Logistical Nodes */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6">
-                        <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-8 flex items-center gap-3">
-                            <Navigation className="h-4 w-4 text-brand-500" />
-                            Logistical Real-time State
-                        </h3>
-                        <div className="space-y-6 relative ml-4">
-                            <div className="absolute top-0 bottom-0 left-[7.5px] w-0.5 bg-slate-100" />
-                            {storeReassignment && (
-                                <div className="flex gap-6 relative">
-                                    <div className="h-4 w-4 rounded-full ring-4 ring-white z-10 mt-1 bg-violet-500 shadow-lg shadow-violet-200" />
-                                    <div className="flex-1 pb-4">
-                                        <div className="flex items-center justify-between mb-1">
-                                            <h4 className="text-xs font-black uppercase tracking-tight text-slate-900 flex items-center gap-2">
-                                                <ArrowRightLeft className="h-3.5 w-3.5 text-violet-600" />
-                                                Store Reassigned
-                                            </h4>
-                                            <span className="text-[10px] font-bold text-slate-400 uppercase">
-                                                {storeReassignment.reassignedAt
-                                                    ? new Date(storeReassignment.reassignedAt).toLocaleString('en-IN')
-                                                    : ''}
-                                            </span>
-                                        </div>
-                                        <p className="text-[11px] font-bold text-slate-500 leading-relaxed">
-                                            Moved from <span className="text-slate-800">{storeReassignment.fromShopName}</span>
-                                            {' '}→{' '}
-                                            <span className="text-slate-800">{storeReassignment.toShopName}</span>.
-                                            Order reset to seller pending for acceptance.
-                                        </p>
-                                        {storeReassignment.note ? (
-                                            <p className="text-[10px] font-semibold text-slate-400 mt-1 italic">
-                                                {storeReassignment.note}
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                </div>
-                            )}
-                            <div className="flex gap-6 relative">
-                                <div className="h-4 w-4 rounded-full ring-4 ring-white z-10 mt-1 bg-brand-500 shadow-lg shadow-brand-200" />
-                                <div className="flex-1 pb-4">
-                                    <div className="flex items-center justify-between mb-1">
-                                        <h4 className="text-xs font-black uppercase tracking-tight text-slate-900">
-                                            Status: {statusLabel}
-                                        </h4>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(order.updatedAt).toLocaleTimeString()}</span>
-                                    </div>
-                                    <p className="text-[11px] font-bold text-slate-400 leading-relaxed italic">"System verified current logistical state as {statusLabel}."</p>
-                                </div>
-                            </div>
+                    {/* Payment */}
+                    <Card className={PANEL} contentClassName="p-4">
+                        <div className="mb-2 flex items-center justify-between">
+                            <h3 className={PANEL_TITLE}>
+                                <CreditCard className="h-4 w-4 text-slate-400" />
+                                Payment
+                            </h3>
+                            <Badge className={cn("border-none text-[10px] font-semibold uppercase", order.payment?.status === 'completed' ? 'bg-brand-100 text-brand-700' : 'bg-amber-100 text-amber-700')}>
+                                {order.payment?.status || 'PENDING'}
+                            </Badge>
                         </div>
-                    </Card>
-                </div>
-
-                {/* Right Column */}
-                <div className="space-y-6">
-                    {/* Customer Node */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl p-6">
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6 flex items-center gap-2">
-                            <User className="h-4 w-4" />
-                            Customer Node Information
-                        </h4>
-                        <div className="flex items-center gap-4">
-                            <img 
-                                src="https://cdn-icons-png.flaticon.com/512/149/149071.png" 
-                                alt="" 
-                                className="h-16 w-16 rounded-2xl bg-slate-50 ring-2 ring-white shadow-sm object-cover" 
-                            />
-                            <div className="text-left">
-                                <h3 className="text-lg font-black text-slate-900 leading-tight">
-                                    {order.customer?.name}
-                                </h3>
-                                <p className="text-xs font-bold text-slate-400">
-                                    Node ID: {order.customer?._id}
-                                </p>
+                        <dl className="space-y-1.5 text-sm">
+                            <div className="flex items-center justify-between">
+                                <dt className="text-slate-500">Method</dt>
+                                <dd className="font-semibold uppercase text-slate-900">{order.payment?.method || 'CASH'}</dd>
                             </div>
-                        </div>
-                        <div className="space-y-6 text-left mt-6">
-                            {(() => {
-                                const fulfillment = getFulfillmentDisplay(order);
-                                return (
-                                    <div className="p-4 bg-brand-50 rounded-2xl border border-brand-100 space-y-2">
-                                        <span className="text-[10px] font-black text-brand-700 uppercase tracking-widest">
-                                            Delivery Type
-                                        </span>
-                                        <div className="flex flex-wrap gap-1.5">
-                                            <Badge className={cn('text-[9px] font-black uppercase border', fulfillment.typeBadgeClassName)}>
-                                                {fulfillment.typeLabel}
-                                            </Badge>
-                                            <Badge className={cn('text-[9px] font-black uppercase border', fulfillment.methodBadgeClassName)}>
-                                                {fulfillment.methodLabel}
-                                            </Badge>
-                                        </div>
-                                        <p className="text-xs font-bold text-slate-600">
-                                            {fulfillment.detail}
-                                        </p>
-                                    </div>
-                                );
-                            })()}
-                            <div className="flex flex-col gap-2">
-                                <span className="text-[10px] font-bold text-slate-400 flex items-center gap-3">
-                                    <Mail className="h-3.5 w-3.5" /> {order.customer?.email}
-                                </span>
-                                <span className="text-[10px] font-bold text-slate-400 flex items-center gap-3">
-                                    <Phone className="h-3.5 w-3.5" /> {order.customer?.phone}
-                                </span>
-                                {order.address?.address === 'Area hidden' && (
-                                    <button
-                                        type="button"
-                                        onClick={handleRevealAddress}
-                                        disabled={isRevealing}
-                                        className="self-start text-[10px] font-black uppercase tracking-wider text-primary bg-primary/5 hover:bg-primary/10 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
-                                    >
-                                        {isRevealing ? 'Revealing…' : 'Reveal for rider booking'}
-                                    </button>
-                                )}
-                                {revealExpiresAt && (
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg">
-                                            Revealed · masks again in {revealSecondsLeft}s
-                                        </span>
-                                        <button type="button" onClick={handleMaskAddressNow} className="text-[10px] font-bold text-slate-400 hover:text-slate-600 underline">
-                                            Mask now
-                                        </button>
-                                    </div>
-                                )}
+                            <div className="flex items-center justify-between">
+                                <dt className="text-slate-500">Transaction ID</dt>
+                                <dd className="flex items-center gap-1">
+                                    <span className="max-w-[140px] truncate font-medium text-slate-900">{order.payment?.transactionId || 'N/A'}</span>
+                                    <button onClick={() => copyToClipboard(order.payment?.transactionId, 'Transaction ID')} aria-label="Copy transaction ID" className="p-1 hover:bg-slate-100 rounded text-slate-400"><Copy className="h-3 w-3" /></button>
+                                </dd>
                             </div>
-                            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                                <div className="flex items-center justify-between gap-2 mb-1">
-                                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Destination Protocol
-                                    </span>
-                                    {order?.address?.location &&
-                                        typeof order.address.location.lat === "number" &&
-                                        typeof order.address.location.lng === "number" && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const { lat, lng } = order.address.location;
-                                                    window.open(
-                                                        `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-                                                        "_blank",
-                                                    );
-                                                }}
-                                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-primary hover:bg-primary/5 transition-colors"
-                                            >
-                                                <MapPin className="h-3 w-3" />
-                                                Open in Maps
-                                            </button>
-                                        )}
-                                </div>
-                                <p className="text-xs font-bold text-slate-600 leading-relaxed italic">
-                                    "{order.address?.address}, {order.address?.landmark}, {order.address?.city}"
-                                </p>
-                            </div>
-                            {order.address?.type === "Other" &&
-                                (order.address?.name || order.address?.phone) && (
-                                    <div className="p-4 bg-brand-50 rounded-2xl border border-brand-100 space-y-2">
-                                        <div className="flex items-center justify-between gap-2 mb-1">
-                                            <span className="text-[10px] font-black text-brand-700 uppercase tracking-widest">
-                                                Recipient (Order For Someone Else)
-                                            </span>
-                                        </div>
-                                        <p className="text-xs font-black text-slate-800">
-                                            {order.address?.name}
-                                        </p>
-                                        {order.address?.phone && (
-                                            <p className="text-[11px] font-bold text-brand-700 flex items-center gap-2">
-                                                <Phone className="h-3.5 w-3.5" />
-                                                {order.address.phone}
-                                            </p>
-                                        )}
-                                    </div>
-                                )}
-                        </div>
+                        </dl>
                     </Card>
 
-                    {/* Delivery Partner Node Information Card */}
-                    {(() => {
-                        const deliveryBoy = order.deliveryBoy || order.deliveryPartner;
-                        const hasInternalRider = Boolean(deliveryBoy && (deliveryBoy.name || deliveryBoy._id));
-                        const hasExternalLogistics = Boolean(order.externalLogisticsProvider);
-                        const activeGuestStatuses = new Set(['email_pending', 'active', 'email_failed']);
-                        const forwardGuest = order.deliveryAssignee?.type === 'guest'
-                            ? order.deliveryAssignee
-                            : null;
-                        const returnGuest = order.returnDeliveryAssignee?.type === 'guest'
-                            ? order.returnDeliveryAssignee
-                            : null;
-                        // Completed/revoked forward assignments are history, not
-                        // candidates for resend/replace. Prefer an active return
-                        // assignment when the order has entered the return flow.
-                        const activeForwardGuest = forwardGuest && activeGuestStatuses.has(forwardGuest.status)
-                            ? forwardGuest
-                            : null;
-                        const activeReturnGuest = returnGuest && activeGuestStatuses.has(returnGuest.status)
-                            ? returnGuest
-                            : null;
-                        const guestAssignee = activeReturnGuest || activeForwardGuest;
-                        const guestAssignmentId = guestAssignee?.assignmentId;
-                        const guestTaskType = guestAssignee === activeReturnGuest ? 'return_pickup' : 'forward_delivery';
-                        const canAssignForwardGuest = String(order.workflowStatus || '').toUpperCase() === 'DELIVERY_SEARCH' && !hasInternalRider && !order.guestCourierAssignment;
-                        const canAssignReturnGuest = ['return_approved', 'return_pickup_assigned'].includes(order.returnStatus) && !order.returnDeliveryBoy && !order.returnGuestCourierAssignment;
-
-                        return (
-                            <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl p-6 text-left space-y-4">
-                                <div className="flex items-center justify-between gap-2">
-                                    <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                                        <Truck className="h-4 w-4 text-emerald-600 shrink-0" />
-                                        Delivery Partner Information
-                                    </h4>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        {guestAssignee ? (
-                                            <Badge className="bg-orange-100 text-orange-700 border-orange-200 text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
-                                                Temporary Courier
-                                            </Badge>
-                                        ) : hasInternalRider ? (
-                                            <Badge variant="success" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
-                                                {legacyStatus === "handed_over_to_logistics"
-                                                    ? "HANDED OVER TO LOGISTICS"
-                                                    : legacyStatus === "out_for_delivery"
-                                                        ? "OUT FOR DELIVERY"
-                                                        : legacyStatus === "delivered" ? "DELIVERED" : "ASSIGNED"}
-                                            </Badge>
-                                        ) : hasExternalLogistics ? (
-                                            <Badge variant="success" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
-                                                EXTERNAL LOGISTICS
-                                            </Badge>
-                                        ) : (
-                                            <Badge variant="secondary" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-0.5">
-                                                UNASSIGNED
-                                            </Badge>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {guestAssignee && (
-                                    <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4 space-y-3">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div><p className="text-[10px] font-black uppercase tracking-widest text-orange-600">Temporary courier</p><h5 className="mt-1 text-base font-black text-slate-900">{guestAssignee.name}</h5></div>
-                                            <Badge className={cn('text-[8px] uppercase', guestAssignee.emailStatus === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700')}>{guestAssignee.emailStatus || guestAssignee.status}</Badge>
-                                        </div>
-                                        <div className="grid gap-2 sm:grid-cols-2">
-                                            <a href={`tel:${guestAssignee.phone}`} className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-700"><Phone className="mr-2 inline h-3.5 w-3.5 text-orange-600" />{guestAssignee.phone}</a>
-                                            <a href={`mailto:${guestAssignee.email}`} className="truncate rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-700"><Mail className="mr-2 inline h-3.5 w-3.5 text-orange-600" />{guestAssignee.email}</a>
-                                        </div>
-                                        <p className="text-[10px] font-semibold text-slate-500">Assigned {guestAssignee.assignedAt ? new Date(guestAssignee.assignedAt).toLocaleString('en-IN') : ''}{guestAssignee.lastAccessedAt ? ` · Last opened ${new Date(guestAssignee.lastAccessedAt).toLocaleString('en-IN')}` : ' · Link not opened yet'}</p>
-                                        <div className="flex flex-wrap gap-2">
-                                            <button type="button" onClick={() => handleResendGuestLink(guestAssignmentId)} className="rounded-xl bg-orange-600 px-3 py-2 text-[10px] font-black uppercase text-white">Resend link</button>
-                                            <button type="button" onClick={() => { setGuestCourierForm((prev) => ({ ...prev, taskType: guestTaskType })); setShowGuestCourierForm(true); }} className="rounded-xl border border-orange-200 bg-white px-3 py-2 text-[10px] font-black uppercase text-orange-700">Replace</button>
-                                            <button type="button" onClick={() => handleRevokeGuest(guestAssignmentId)} className="rounded-xl border border-rose-200 bg-white px-3 py-2 text-[10px] font-black uppercase text-rose-600">Revoke</button>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Internal Delivery Partner / Rider details */}
-                                {hasInternalRider && (
-                                    <div className="p-4 bg-slate-50/90 rounded-2xl border border-slate-100/90 space-y-3">
-                                        <div className="flex items-center gap-3.5">
-                                            <div className="h-13 w-13 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black text-xl flex items-center justify-center shrink-0 shadow-md ring-2 ring-white overflow-hidden relative">
-                                                {deliveryBoy.profileImage ? (
-                                                    <img
-                                                        src={deliveryBoy.profileImage}
-                                                        alt={deliveryBoy.name}
-                                                        className="h-full w-full object-cover"
-                                                        onError={(e) => {
-                                                            e.currentTarget.style.display = "none";
-                                                        }}
-                                                    />
-                                                ) : null}
-                                                <span className="leading-none">{String(deliveryBoy.name || "D").charAt(0).toUpperCase()}</span>
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <h5 className="text-base font-black text-slate-900 truncate leading-tight">{deliveryBoy.name}</h5>
-                                                    {deliveryBoy.isOnline !== undefined && (
-                                                        <span className={cn("text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0", deliveryBoy.isOnline ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200")}>
-                                                            {deliveryBoy.isOnline ? "Online" : "Offline"}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <p className="text-[11px] font-bold text-slate-400 truncate mt-0.5">
-                                                    Partner ID: <span className="font-mono text-slate-600">{deliveryBoy._id || deliveryBoy.id || "N/A"}</span>
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-2 pt-2 border-t border-slate-200/60">
-                                            {/* Phone Row */}
-                                            {deliveryBoy.phone && (
-                                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                                    <div className="flex items-center gap-2.5 min-w-0">
-                                                        <div className="h-7 w-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                                                            <Phone className="h-3.5 w-3.5" />
-                                                        </div>
-                                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Phone</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-2 shrink-0">
-                                                        <a
-                                                            href={`tel:${deliveryBoy.phone}`}
-                                                            className="text-xs font-black text-slate-800 hover:text-emerald-600 transition-colors"
-                                                        >
-                                                            {deliveryBoy.phone}
-                                                        </a>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => copyToClipboard(deliveryBoy.phone, "Phone number")}
-                                                            className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors"
-                                                            title="Copy Phone"
-                                                        >
-                                                            <Copy className="h-3 w-3" />
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Vehicle Row */}
-                                            {(deliveryBoy.vehicleNumber || deliveryBoy.vehicleType) && (
-                                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                                    <div className="flex items-center gap-2.5 min-w-0">
-                                                        <div className="h-7 w-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                                                            <Truck className="h-3.5 w-3.5" />
-                                                        </div>
-                                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Vehicle</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-1.5 shrink-0">
-                                                        {deliveryBoy.vehicleType && (
-                                                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider border border-indigo-100">
-                                                                {deliveryBoy.vehicleType}
-                                                            </span>
-                                                        )}
-                                                        {deliveryBoy.vehicleNumber && (
-                                                            <span className="text-xs font-black text-slate-800 tracking-tight">
-                                                                {deliveryBoy.vehicleNumber}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {/* Email Row */}
-                                            {deliveryBoy.email && (
-                                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                                    <div className="flex items-center gap-2.5 min-w-0">
-                                                        <div className="h-7 w-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                                                            <Mail className="h-3.5 w-3.5" />
-                                                        </div>
-                                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Email</span>
-                                                    </div>
-                                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[180px] sm:max-w-[220px]">
-                                                        {deliveryBoy.email}
-                                                    </span>
-                                                </div>
-                                            )}
-
-                                            {/* Zone Row */}
-                                            {deliveryBoy.currentArea && (
-                                                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-100 shadow-sm">
-                                                    <div className="flex items-center gap-2.5 min-w-0">
-                                                        <div className="h-7 w-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                                                            <MapPin className="h-3.5 w-3.5" />
-                                                        </div>
-                                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Zone</span>
-                                                    </div>
-                                                    <span className="text-xs font-bold text-slate-700 truncate max-w-[180px] sm:max-w-[220px]">
-                                                        {deliveryBoy.currentArea}
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* External Logistics Details */}
-                                {hasExternalLogistics && (
-                                    <div className="p-4 bg-brand-50/60 rounded-2xl border border-brand-100 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                            <span className="text-[10px] font-black text-brand-700 uppercase tracking-widest flex items-center gap-1.5">
-                                                <Globe className="h-3.5 w-3.5" /> External Provider
-                                            </span>
-                                        </div>
-                                        <p className="text-sm font-black text-slate-900">{order.externalLogisticsProvider}</p>
-                                        {order.externalTrackingLink && (
-                                            <a
-                                                href={order.externalTrackingLink}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="mt-2 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 transition-colors shadow-sm"
-                                            >
-                                                Track Package
-                                            </a>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Delivery Partner Selector / Assignment Action */}
-                                <div className="pt-3 border-t border-slate-100 space-y-3">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                                            {hasInternalRider ? "Partner Operations" : "Partner Assignment"}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowRiderSelector(!showRiderSelector)}
-                                            disabled={Boolean(guestAssignee)}
-                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase tracking-wider hover:bg-slate-800 transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-                                        >
-                                            <RefreshCw className={cn("h-3 w-3", showRiderSelector && "animate-spin")} />
-                                            {guestAssignee ? "Guest assigned" : showRiderSelector ? "Close Selector" : hasInternalRider ? "Reassign Rider" : "Assign Fleet Rider"}
-                                        </button>
-                                    </div>
-
-                                    {showRiderSelector && (
-                                        <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
-                                            <label className="block text-[10px] font-black text-slate-600 uppercase tracking-widest">
-                                                Select Active Delivery Partner
-                                            </label>
-                                            <select
-                                                value={selectedRiderId}
-                                                onChange={(e) => setSelectedRiderId(e.target.value)}
-                                                className="w-full px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
-                                            >
-                                                <option value="">Choose a partner from active fleet...</option>
-                                                {availableRiders.map((r) => (
-                                                    <option key={r._id || r.id} value={r._id || r.id}>
-                                                        {r.name} ({r.phone || "No phone"}) {r.vehicleType ? `· ${r.vehicleType.toUpperCase()}` : ""} {r.isOnline ? "· Online" : ""}
-                                                    </option>
-                                                ))}
-                                            </select>
-
-                                            <div className="flex justify-end gap-2 pt-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowRiderSelector(false)}
-                                                    className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-[10px] font-black uppercase text-slate-600 hover:bg-slate-100 transition-colors"
-                                                >
-                                                    Cancel
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleAssignRider()}
-                                                    disabled={isAssigningRider || !selectedRiderId}
-                                                    className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider hover:bg-emerald-700 transition-colors disabled:opacity-50"
-                                                >
-                                                    {isAssigningRider ? "Assigning..." : "Confirm Assignment"}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {(canAssignForwardGuest || canAssignReturnGuest || guestAssignee) && !showRiderSelector && (
-                                        <div className="space-y-3">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (!showGuestCourierForm) {
-                                                        setGuestCourierForm((prev) => ({ ...prev, taskType: guestAssignee ? guestTaskType : canAssignForwardGuest ? 'forward_delivery' : 'return_pickup' }));
-                                                    }
-                                                    setShowGuestCourierForm(!showGuestCourierForm);
-                                                }}
-                                                className="w-full rounded-xl border border-orange-200 bg-orange-50 py-2.5 text-[10px] font-black uppercase tracking-wider text-orange-700 hover:bg-orange-100"
-                                            >
-                                                {showGuestCourierForm ? 'Close temporary courier form' : guestAssignee ? 'Replace temporary courier' : 'Assign temporary courier'}
-                                            </button>
-                                            {showGuestCourierForm && (
-                                                <div className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 space-y-3">
-                                                    {canAssignForwardGuest && canAssignReturnGuest && !guestAssignee && <select value={guestCourierForm.taskType} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, taskType: e.target.value }))} className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold"><option value="forward_delivery">Forward delivery</option><option value="return_pickup">Return pickup</option></select>}
-                                                    <div className="grid gap-3 sm:grid-cols-2">
-                                                        <input value={guestCourierForm.name} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" className="rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
-                                                        <GuestCourierPhoneLookup
-                                                            value={guestCourierForm.phone}
-                                                            onChange={(phone) => setGuestCourierForm((prev) => ({ ...prev, phone }))}
-                                                            onSelect={(courier) => setGuestCourierForm((prev) => ({ ...prev, name: courier.name || '', phone: courier.phone || '', email: courier.email || '' }))}
-                                                        />
-                                                    </div>
-                                                    <input type="email" value={guestCourierForm.email} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
-                                                    <textarea value={guestCourierForm.reason} onChange={(e) => setGuestCourierForm((prev) => ({ ...prev, reason: e.target.value }))} placeholder="Assignment reason" rows={2} className="w-full resize-none rounded-xl border border-orange-200 bg-white px-3 py-2.5 text-xs font-bold outline-none" />
-                                                    <button type="button" disabled={guestCourierSaving} onClick={() => handleGuestCourierAction(guestAssignee ? 'replace' : 'assign', guestAssignmentId)} className="w-full rounded-xl bg-orange-600 py-3 text-[10px] font-black uppercase tracking-wider text-white disabled:opacity-50">{guestCourierSaving ? 'Assigning…' : guestAssignee ? 'Replace and email new link' : 'Assign and email link'}</button>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {!hasExternalLogistics && !showRiderSelector && (
-                                        <details className="text-xs group">
-                                            <summary className="cursor-pointer text-[10px] font-black text-slate-400 hover:text-slate-600 uppercase tracking-wider list-none flex items-center justify-between py-1.5 px-1 rounded-lg hover:bg-slate-50 transition-colors">
-                                                <span>+ Assign External Logistics (Dunzo / Porter / Delhivery)</span>
-                                                <span className="group-open:rotate-180 transition-transform text-[10px]">▼</span>
-                                            </summary>
-                                            <div className="mt-2 space-y-3 p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
-                                                <div>
-                                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Logistics Provider Name</label>
-                                                    <input
-                                                        type="text"
-                                                        value={externalProvider}
-                                                        onChange={(e) => setExternalProvider(e.target.value)}
-                                                        placeholder="e.g., Porter, Dunzo, Delhivery"
-                                                        className="w-full mt-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Tracking URL (Optional)</label>
-                                                    <input
-                                                        type="url"
-                                                        value={externalTracking}
-                                                        onChange={(e) => setExternalTracking(e.target.value)}
-                                                        placeholder="https://..."
-                                                        className="w-full mt-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-brand-500"
-                                                    />
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={handleAssignExternalLogistics}
-                                                    disabled={isAssigningExternal || !externalProvider}
-                                                    className="w-full py-2.5 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-colors disabled:opacity-50"
-                                                >
-                                                    {isAssigningExternal ? "Saving..." : "Save External Partner"}
-                                                </button>
-                                            </div>
-                                        </details>
-                                    )}
-                                </div>
-                            </Card>
-                        );
-                    })()}
-
-                    {/* Payment Vector */}
-                    <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-2xl overflow-hidden text-left">
-                        <div className="p-6 bg-slate-900 text-white">
-                            <h4 className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2 text-white">
-                                <CreditCard className="h-4 w-4 text-brand-400" />
-                                Payment Vector
-                            </h4>
-                        </div>
-                        <div className="p-4 space-y-6">
-                            <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl">
-                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Protocol Summary</span>
-                                <Badge className={cn("border-none text-[8px] font-black uppercase", order.payment?.status === 'completed' ? 'bg-brand-100 text-brand-700' : 'bg-amber-100 text-amber-700')}>
-                                    {order.payment?.status || 'PENDING'}
-                                </Badge>
-                            </div>
-                            <div className="flex items-center justify-between px-2">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">TXN Hash</span>
-                                <div className="flex items-center gap-2">
-                                    <span className="text-[10px] font-black text-slate-700 truncate max-w-[100px]">{order.payment?.transactionId || 'N/A'}</span>
-                                    <button onClick={() => copyToClipboard(order.payment?.transactionId, 'Transaction ID')} className="p-1.5 hover:bg-slate-50 rounded-md text-slate-300"><Copy className="h-3 w-3" /></button>
-                                </div>
-                            </div>
-                            <div className="flex items-center justify-between px-2">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Gateway Method</span>
-                                <span className="text-[10px] font-black uppercase tracking-widest text-slate-900">{order.payment?.method || 'CASH'}</span>
-                            </div>
-                        </div>
-                    </Card>
-
-                    {/* Intelligence Notes */}
-                    <Card className="border-none shadow-xl ring-1 ring-amber-100 bg-amber-50/30 rounded-xl p-6 text-left">
-                        <h4 className="text-[10px] font-black text-amber-900 uppercase tracking-widest mb-4 flex items-center gap-2">
-                            <Info className="h-4 w-4" />
-                            Intelligence Notes
-                        </h4>
-                        <p className="text-xs font-bold text-amber-800 leading-relaxed italic">
-                            "{order.cancelReason ? `Cancellation Payload: ${order.cancelReason}` : `Delivery window scheduled for ${order.timeSlot}. Instructions: Follow local logistical protocols.`}"
+                    {/* Notes */}
+                    <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                        <Info className="h-4 w-4 shrink-0" />
+                        <p>
+                            {order.cancelReason ? `Cancellation reason: ${order.cancelReason}` : `Delivery window: ${order.timeSlot}`}
                         </p>
-                    </Card>
-
-                    {order.cancellationRequest?.status && order.cancellationRequest.status !== 'none' && (
-                        <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6 text-left">
-                            <div className="flex items-start justify-between gap-4 mb-4">
-                                <div>
-                                    <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                                        <AlertCircle className="h-4 w-4" />
-                                        Cancellation Request
-                                    </h4>
-                                    <p className="text-sm font-black text-slate-900 uppercase">
-                                        {order.cancellationRequest.status === 'pending' ? 'Pending Admin Action' : order.cancellationRequest.status}
-                                    </p>
-                                </div>
-                                <Badge
-                                    className={cn(
-                                        "border-none text-[8px] font-black uppercase tracking-widest",
-                                        order.cancellationRequest.status === 'pending'
-                                            ? 'bg-amber-100 text-amber-700'
-                                            : order.cancellationRequest.status === 'approved'
-                                                ? 'bg-brand-100 text-brand-700'
-                                                : 'bg-rose-100 text-rose-700'
-                                    )}
-                                >
-                                    {order.cancellationRequest.status}
-                                </Badge>
-                            </div>
-                            <div className="space-y-2 text-xs font-bold text-slate-600">
-                                {order.cancellationRequest.requestedBy && (
-                                    <p>Requested by: {order.cancellationRequest.requestedBy}</p>
-                                )}
-                                <p>Reason: {order.cancellationRequest.reason || 'Not provided'}</p>
-                                {order.cancellationRequest.requestedAt && (
-                                    <p>Requested at: {new Date(order.cancellationRequest.requestedAt).toLocaleString()}</p>
-                                )}
-                                {order.cancellationRequest.adminNote && (
-                                    <p>Admin note: {order.cancellationRequest.adminNote}</p>
-                                )}
-                            </div>
-                            {order.cancellationRequest.status === 'pending' && (
-                                <div className="mt-5 flex gap-3">
-                                    <button
-                                        onClick={handleApproveCancellationRequest}
-                                        disabled={isReviewingCancel}
-                                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-brand-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-brand-700 transition-all disabled:opacity-50"
-                                    >
-                                        <CheckCircle2 className="h-4 w-4" />
-                                        {isReviewingCancel ? 'Processing...' : 'Approve'}
-                                    </button>
-                                    <button
-                                        onClick={handleRejectCancellationRequest}
-                                        disabled={isReviewingCancel}
-                                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 bg-rose-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-rose-700 transition-all disabled:opacity-50"
-                                    >
-                                        <XCircle className="h-4 w-4" />
-                                        {isReviewingCancel ? 'Processing...' : 'Reject'}
-                                    </button>
-                                </div>
-                            )}
-                        </Card>
-                    )}
+                    </div>
 
                     {/* Proof Images Section */}
                     {(order.pickupProofImages?.length > 0 || order.deliveryProofImages?.length > 0) && (
-                        <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl p-6 text-left">
-                            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                <Camera className="h-4 w-4" />
-                                Operational Proofs
-                            </h4>
-                            <div className="space-y-4">
+                        <Card className={PANEL} contentClassName="p-4">
+                            <div className="mb-3">
+                                <h3 className={PANEL_TITLE}>
+                                <Camera className="h-4 w-4 text-slate-400" />
+                                Proof Photos
+                            </h3>
+                            </div>
+                            <div className="space-y-3">
                                 {order.pickupProofImages?.length > 0 && (
                                     <div>
                                         <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2">Pickup Proof (Seller to Rider)</p>
                                         <div className="flex gap-2 overflow-x-auto pb-2">
                                             {order.pickupProofImages.map((img, idx) => (
                                                 <a key={idx} href={img} target="_blank" rel="noreferrer" className="block shrink-0">
-                                                    <img src={img} alt={`Pickup Proof ${idx + 1}`} className="h-24 w-24 object-cover rounded-xl border border-slate-200" />
+                                                    <img src={img} alt={`Pickup Proof ${idx + 1}`} className="h-20 w-20 object-cover rounded-md border border-slate-200" />
                                                 </a>
                                             ))}
                                         </div>
                                     </div>
+                                )}
+                                {order.handedOverToLogisticsAt && (
+                                    <p className="text-[11px] text-slate-500">
+                                        Handover confirmed {new Date(order.handedOverToLogisticsAt).toLocaleString('en-IN')}
+                                    </p>
                                 )}
                                 {order.deliveryProofImages?.length > 0 && (
                                     <div>
@@ -2344,7 +2276,7 @@ const OrderDetail = () => {
                                         <div className="flex gap-2 overflow-x-auto pb-2">
                                             {order.deliveryProofImages.map((img, idx) => (
                                                 <a key={idx} href={img} target="_blank" rel="noreferrer" className="block shrink-0">
-                                                    <img src={img} alt={`Delivery Proof ${idx + 1}`} className="h-24 w-24 object-cover rounded-xl border border-slate-200" />
+                                                    <img src={img} alt={`Delivery Proof ${idx + 1}`} className="h-20 w-20 object-cover rounded-md border border-slate-200" />
                                                 </a>
                                             ))}
                                         </div>
@@ -2710,8 +2642,8 @@ const OrderDetail = () => {
             </Modal>
 
             {hasPermission('operations.monitor') && (
-                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 mt-6">
-                    <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-1">Order Activity Log</h3>
+                <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+                    <h3 className="text-sm font-semibold text-slate-900 mb-1">Order Activity Log</h3>
                     <p className="text-xs text-slate-400 mb-3">Every operator action on this order, oldest first. Read-only.</p>
                     {auditLogLoading ? (
                         <p className="text-xs text-slate-400">Loading…</p>
