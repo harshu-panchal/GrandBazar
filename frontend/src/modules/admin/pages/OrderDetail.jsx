@@ -1203,7 +1203,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canShowReschedule && (
                                     <button
                                         onClick={openRescheduleModal}
-                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
                                     >
                                         <CalendarClock className="h-3.5 w-3.5" /> Reschedule
                                     </button>
@@ -1211,7 +1211,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canAdjustPrice && (
                                     <button
                                         onClick={openAdjustEditor}
-                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-brand-600 bg-brand-600 text-white hover:bg-brand-700"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                                     >
                                         Adjust Price
                                     </button>
@@ -1219,7 +1219,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canShowReplacement && (
                                     <button
                                         onClick={openReplacementModal}
-                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
                                     >
                                         <Repeat className="h-3.5 w-3.5" /> Replacement
                                     </button>
@@ -1227,7 +1227,7 @@ const OrderDetail = () => {
                                 {!adjustMode && !cancelItemsMode && canShowSplitDelivery && (
                                     <button
                                         onClick={openSplitModal}
-                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
                                     >
                                         <GitBranch className="h-3.5 w-3.5" /> Split Delivery
                                     </button>
@@ -1249,7 +1249,7 @@ const OrderDetail = () => {
                                     ) : (
                                         <button
                                             onClick={() => setCancelItemsMode(true)}
-                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-rose-200 bg-white text-rose-700 hover:bg-rose-50"
+                                            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                                         >
                                             Item Unavailable
                                         </button>
