@@ -34,11 +34,14 @@ import {
 import { getFulfillmentDisplay, resolveFulfillmentMethod } from '@/shared/utils/orderFulfillment';
 import { onOrderStatusUpdate } from '@core/services/orderSocket';
 import { formatOrderId } from '@/shared/utils/orderId';
+import { useAuth } from '@core/context/AuthContext';
 
 const OrdersList = () => {
     const { status = 'all' } = useParams();
     const navigate = useNavigate();
     const { showToast } = useToast();
+    const { user } = useAuth();
+    const isSuperAdminOrAdmin = ['admin', 'superadmin'].includes(user?.adminRole ?? user?.role);
     const [searchTerm, setSearchTerm] = useState('');
     const [dateRange, setDateRange] = useState('All Time');
     const [orders, setOrders] = useState([]);
@@ -170,6 +173,14 @@ const OrdersList = () => {
         const targetOrder = orders.find((item) => item._id === orderId || item.id === orderId);
         if (!targetOrder || targetOrder.status === newStatus || updatingOrderId) return;
         let cancelReason = "";
+        if (
+            ['delivered', 'cancelled'].includes(targetOrder.status) &&
+            !window.confirm(
+                `Order #${targetOrder.shortId || targetOrder.id} is already ${targetOrder.status}. Changing its status does not undo payouts or refunds, or take stock out again. Continue?`,
+            )
+        ) {
+            return;
+        }
         if (
             newStatus === 'delivered' &&
             !window.confirm(
@@ -555,7 +566,7 @@ const OrdersList = () => {
                                                 <option value="pending">Pending</option>
                                                 <option value="confirmed">Confirmed</option>
                                                 <option value="packed">Packed</option>
-                                                <option value="handed_over_to_logistics" disabled>Handed over to logistics</option>
+                                                <option value="handed_over_to_logistics" disabled={!isSuperAdminOrAdmin}>Handed over to logistics</option>
                                                 <option value="out_for_delivery">Out for Delivery</option>
                                                 <option value="delivered">Delivered</option>
                                                 <option value="cancelled">Cancelled</option>
@@ -607,7 +618,7 @@ const OrdersList = () => {
                                                     DISPATCH
                                                 </button>
                                             )}
-                                            {order.status === 'out_for_delivery' && (
+                                            {(isSuperAdminOrAdmin ? !['delivered', 'cancelled', 'returned'].includes(order.status) : order.status === 'out_for_delivery') && (
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
@@ -617,7 +628,7 @@ const OrdersList = () => {
                                                     className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60 transition-all shadow-lg shadow-emerald-100"
                                                 >
                                                     <CheckCircle2 className="h-3.5 w-3.5" />
-                                                    {updatingOrderId === order._id ? 'UPDATING…' : 'MARK DELIVERED'}
+                                                    {updatingOrderId === order._id ? 'UPDATING…' : isSuperAdminOrAdmin ? 'FORCE MARK DELIVERED' : 'MARK DELIVERED'}
                                                 </button>
                                             )}
                                             {order.cancellationRequestStatus === 'pending' && (

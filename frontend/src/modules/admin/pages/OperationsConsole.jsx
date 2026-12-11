@@ -14,6 +14,7 @@ import {
   HiOutlineExclamationTriangle,
 } from "react-icons/hi2";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@core/context/AuthContext";
 import { adminApi } from "../services/adminApi";
 import { formatOrderId } from "@/shared/utils/orderId";
@@ -72,6 +73,19 @@ const ORDER_TABS = [
 const RIDER_BOOKABLE_STATUSES = ["SELLER_ACCEPTED", "DELIVERY_SEARCH", "EXTERNAL_LOGISTICS_PENDING"];
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
 
+const BUTTON_BASE = "px-3 py-2 @lg:py-1.5 rounded-md border shadow-sm text-xs font-semibold whitespace-nowrap text-center transition-colors";
+const ROW_BUTTONS = {
+  acknowledge: `${BUTTON_BASE} text-white bg-amber-700 border-amber-700 hover:bg-amber-800`,
+  callSeller: `${BUTTON_BASE} text-white bg-emerald-700 border-emerald-700 hover:bg-emerald-800`,
+  callCustomer: `${BUTTON_BASE} text-white bg-blue-600 border-blue-600 hover:bg-blue-700`,
+  completionCall: `${BUTTON_BASE} text-white bg-teal-700 border-teal-700 hover:bg-teal-800`,
+  bookRider: `${BUTTON_BASE} text-white bg-violet-600 border-violet-600 hover:bg-violet-700`,
+  riderDetails: `${BUTTON_BASE} text-white bg-pink-700 border-pink-700 hover:bg-pink-800`,
+  details: `${BUTTON_BASE} text-white bg-slate-700 border-slate-700 hover:bg-slate-800`,
+  nextStatus: `${BUTTON_BASE} text-white bg-primary-600 border-primary-600 hover:bg-primary-700`,
+};
+// Status tags are plain dot + text so they don't read as buttons.
+const STATUS_TAG = "border-0 !bg-transparent px-0 gap-1.5 text-xs before:size-1.5 before:rounded-full before:bg-current";
 // Row actions always render (so operators can see every action that exists),
 // but show as disabled and explain why via toast on click instead of
 // vanishing, when the action doesn't apply yet.
@@ -83,7 +97,7 @@ function ActionButton({ enabled, disabledReason, onClick, className, children })
     <button
       type="button"
       onClick={() => toast.error(disabledReason)}
-      className={`${className} opacity-40 cursor-not-allowed`}
+      className={cn(className, "bg-slate-50 border-slate-200 text-slate-400 shadow-none cursor-not-allowed hover:bg-slate-50 hover:border-slate-200")}
       title={disabledReason}
     >
       {children}
@@ -91,6 +105,14 @@ function ActionButton({ enabled, disabledReason, onClick, className, children })
   );
 }
 const NO_PERMISSION_REASON = "You don't have permission for this action";
+function Field({ label, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+      <dd className="mt-0.5">{children}</dd>
+    </div>
+  );
+}
 // Fixed checklist items (not admin-configurable — nobody asked for that).
 const CHECKLIST_GROUPS = {
   "Start of day": ["WhatsApp login by 8:00 AM", "Read handover notes", "Call sellers for product availability", "Check carry-forward orders"],
@@ -545,7 +567,7 @@ const OperationsConsole = () => {
         badge={<Badge variant="info">Operations</Badge>}
       />
 
-      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 [&_.sc-label]:whitespace-normal">
         <StatCard label="Seller Pending" value={ordersOverview.counts.seller_pending ?? "—"} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("seller_pending")} active={ordersTab === "seller_pending"} />
         <StatCard label="Not Acknowledged" value={ordersOverview.counts.not_acknowledged ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("not_acknowledged")} active={ordersTab === "not_acknowledged"} />
         <StatCard label="In Fulfillment" value={ordersOverview.counts.in_fulfillment ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("in_fulfillment")} active={ordersTab === "in_fulfillment"} />
@@ -561,7 +583,7 @@ const OperationsConsole = () => {
       </div>
 
       <div ref={ordersTableRef}>
-      <Card className="border-none shadow-sm">
+      <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">Today's Operations</h3>
           <p className="text-xs text-slate-400 mt-1">Basic daily actions are one click on each row. Open Details for everything else.</p>
@@ -579,131 +601,118 @@ const OperationsConsole = () => {
             </button>
           ))}
         </div>
-        <div className="overflow-x-auto mt-2">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs font-semibold text-slate-500 border-b border-gray-100">
-                <th className="px-4 py-3">Order</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Seller</th>
-                <th className="px-4 py-3">Value</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Acknowledged</th>
-                <th className="px-4 py-3">Received</th>
-                <th className="px-4 py-3">Alert</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {ordersLoading ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">Loading…</td></tr>
-              ) : ordersOverview.items.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-slate-400">No orders in this view.</td></tr>
-              ) : (
-                ordersOverview.items.map((o) => (
-                  <tr key={o._id} className={o.delayed ? "bg-orange-50/60" : ""}>
-                    <td className="px-4 py-3 font-bold whitespace-nowrap">
-                      <Link to={`/admin/orders/view/${o.orderId}`} className="hover:text-primary-600 underline-offset-2 hover:underline">
+        <div className="@container mt-2">
+          {ordersLoading ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-400">Loading…</p>
+          ) : ordersOverview.items.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-slate-400">No orders in this view.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100 border-t border-gray-100">
+              {ordersOverview.items.map((o) => (
+                <li key={o._id} className={`px-4 py-3 text-sm ${o.delayed ? "bg-orange-50/60" : ""}`}>
+                  <dl className="grid grid-cols-2 @lg:grid-cols-4 @5xl:grid-cols-[1fr_1.8fr_1.2fr_.8fr_1.1fr_1fr_.7fr_1.3fr] gap-x-4 gap-y-2 break-words">
+                    <Field label="Order">
+                      <Link to={`/admin/orders/view/${o.orderId}`} className="font-bold hover:text-primary-600 underline-offset-2 hover:underline">
                         #{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}
                       </Link>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">{o.customerName}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{o.sellerName}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">{formatMoney(o.value)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <Badge variant={STATUS_BADGE_VARIANT[o.workflowStatus] || "gray"}>{STATUS_LABELS[o.workflowStatus] || o.workflowStatus}</Badge>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {o.acknowledgedBy ? <Badge variant="success">Acknowledged</Badge> : <Badge variant="warning">Not yet</Badge>}
-                    </td>
-                    <td className="px-4 py-3 text-slate-400 whitespace-nowrap">{formatAge(o.ageMinutes)}</td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {o.delayed && <Badge variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="flex flex-wrap items-center gap-1.5 justify-end max-w-xs">
-                        <ActionButton
-                          enabled={!o.acknowledgedBy}
-                          disabledReason="Already acknowledged"
-                          onClick={() => handleAcknowledgeOrder(o._id)}
-                          className="px-2.5 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Acknowledge
-                        </ActionButton>
-                        <ActionButton
-                          enabled={can("operations.monitor")}
-                          disabledReason={NO_PERMISSION_REASON}
-                          onClick={() => handleCall(o, "seller")}
-                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Call seller
-                        </ActionButton>
-                        <ActionButton
-                          enabled={can("operations.monitor")}
-                          disabledReason={NO_PERMISSION_REASON}
-                          onClick={() => handleCall(o, "customer")}
-                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Call customer
-                        </ActionButton>
-                        <ActionButton
-                          enabled={can("operations.monitor") && o.workflowStatus === "OUT_FOR_DELIVERY"}
-                          disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "Only available once the order is out for delivery"}
-                          onClick={() => handleCall(o, "customer", "completion")}
-                          className="px-2.5 py-1 bg-teal-50 text-teal-700 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Completion call
-                        </ActionButton>
-                        <ActionButton
-                          enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
-                          disabledReason={
-                            !canIntervene
-                              ? NO_PERMISSION_REASON
-                              : o.hasRider
-                                ? "A rider is already booked for this order"
-                                : "Only available once the seller has accepted this order"
-                          }
-                          onClick={() => openRiderModal(o)}
-                          className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Book rider
-                        </ActionButton>
-                        <ActionButton
-                          enabled={canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus)}
-                          disabledReason={
-                            !canIntervene
-                              ? NO_PERMISSION_REASON
-                              : !o.hasRider
-                                ? "No rider assigned yet"
-                                : "This order is already completed"
-                          }
-                          onClick={() => handleResendRiderDetails(o)}
-                          className="px-2.5 py-1 bg-sky-50 text-sky-700 rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          Send rider details
-                        </ActionButton>
-                        <ActionButton
-                          enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
-                          disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
-                          onClick={() => handleAdvanceStatus(o)}
-                          className="px-2.5 py-1 bg-primary-600 text-white rounded-lg text-xs font-medium whitespace-nowrap"
-                        >
-                          → {NEXT_STATUS_STEP[o.status]?.label || "Next"}
-                        </ActionButton>
-                        <Link to={`/admin/orders/view/${o.orderId}`} className="px-2.5 py-1 bg-primary-50 text-primary-700 rounded-lg text-xs font-medium whitespace-nowrap">Details ▸</Link>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </Field>
+                    <Field label="Customer">{o.customerName}</Field>
+                    <Field label="Seller">{o.sellerName}</Field>
+                    <Field label="Value">{formatMoney(o.value)}</Field>
+                    <Field label="Status">
+                      <Badge className={STATUS_TAG} variant={STATUS_BADGE_VARIANT[o.workflowStatus] || "gray"}>{STATUS_LABELS[o.workflowStatus] || o.workflowStatus}</Badge>
+                    </Field>
+                    <Field label="Acknowledged">
+                      {o.acknowledgedBy ? <Badge className={STATUS_TAG} variant="success">Acknowledged</Badge> : <Badge className={STATUS_TAG} variant="warning">Not yet</Badge>}
+                    </Field>
+                    <Field label="Received">{formatAge(o.ageMinutes)}</Field>
+                    {o.delayed && (
+                      <Field label="Alert">
+                        <Badge className={STATUS_TAG} variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>
+                      </Field>
+                    )}
+                  </dl>
+                  <div className="mt-3 grid grid-cols-2 gap-1.5 @lg:flex @lg:flex-wrap @5xl:justify-end">
+                  <ActionButton
+                    enabled={!o.acknowledgedBy}
+                    disabledReason="Already acknowledged"
+                    onClick={() => handleAcknowledgeOrder(o._id)}
+                    className={ROW_BUTTONS.acknowledge}
+                  >
+                    Acknowledge
+                  </ActionButton>
+                  <ActionButton
+                    enabled={can("operations.monitor")}
+                    disabledReason={NO_PERMISSION_REASON}
+                    onClick={() => handleCall(o, "seller")}
+                    className={ROW_BUTTONS.callSeller}
+                  >
+                    Call seller
+                  </ActionButton>
+                  <ActionButton
+                    enabled={can("operations.monitor")}
+                    disabledReason={NO_PERMISSION_REASON}
+                    onClick={() => handleCall(o, "customer")}
+                    className={ROW_BUTTONS.callCustomer}
+                  >
+                    Call customer
+                  </ActionButton>
+                  <ActionButton
+                    enabled={can("operations.monitor") && o.workflowStatus === "OUT_FOR_DELIVERY"}
+                    disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "Only available once the order is out for delivery"}
+                    onClick={() => handleCall(o, "customer", "completion")}
+                    className={ROW_BUTTONS.completionCall}
+                  >
+                    Completion call
+                  </ActionButton>
+                  <ActionButton
+                    enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
+                    disabledReason={
+                      !canIntervene
+                        ? NO_PERMISSION_REASON
+                        : o.hasRider
+                          ? "A rider is already booked for this order"
+                          : "Only available once the seller has accepted this order"
+                    }
+                    onClick={() => openRiderModal(o)}
+                    className={ROW_BUTTONS.bookRider}
+                  >
+                    Book rider
+                  </ActionButton>
+                  <ActionButton
+                    enabled={canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus)}
+                    disabledReason={
+                      !canIntervene
+                        ? NO_PERMISSION_REASON
+                        : !o.hasRider
+                          ? "No rider assigned yet"
+                          : "This order is already completed"
+                    }
+                    onClick={() => handleResendRiderDetails(o)}
+                    className={ROW_BUTTONS.riderDetails}
+                  >
+                    Send rider details
+                  </ActionButton>
+                  <ActionButton
+                    enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
+                    disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
+                    onClick={() => handleAdvanceStatus(o)}
+                    className={ROW_BUTTONS.nextStatus}
+                  >
+                    → {NEXT_STATUS_STEP[o.status]?.label || "Next"}
+                  </ActionButton>
+                  <Link to={`/admin/orders/view/${o.orderId}`} className={ROW_BUTTONS.details}>Details ▸</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </Card>
       </div>
 
       {exceptions.length > 0 && (
-        <Card className="border-none shadow-sm border-l-4 border-orange-400">
+        <Card className="border-none shadow-sm border-l-4 border-orange-400" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">⚠️ Action Required</h3>
             <p className="text-xs text-slate-400 mt-1">
@@ -712,7 +721,7 @@ const OperationsConsole = () => {
           </div>
           <ul className="divide-y divide-gray-100">
             {exceptions.map((ex) => (
-              <li key={ex._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+              <li key={ex._id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
                 <div>
                   <Link to={`/admin/orders/view/${ex.orderCode || ex.orderId}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">
                     #{formatOrderId({ shortOrderId: ex.shortOrderId, orderId: ex.orderCode || ex.orderId })}
@@ -743,7 +752,7 @@ const OperationsConsole = () => {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">🛒 Unassigned Orders</h3>
           </div>
@@ -752,7 +761,7 @@ const OperationsConsole = () => {
               <li className="px-4 py-6 text-center text-slate-400 text-sm">Nothing waiting for a rider.</li>
             ) : (
               unassigned.items.map((o) => (
-                <li key={o.id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+                <li key={o.id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
                   <div>
                     <Link to={`/admin/orders/view/${o.id}`} className="font-bold text-slate-900 hover:text-primary-600 underline-offset-2 hover:underline">#{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.id })}</Link>
                     <span className="text-slate-400"> · {o.seller?.name} · {o.customer?.name}</span>
@@ -767,7 +776,7 @@ const OperationsConsole = () => {
           </ul>
         </Card>
 
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">🚚 Active Fleet</h3>
           </div>
@@ -776,7 +785,7 @@ const OperationsConsole = () => {
               <li className="px-4 py-6 text-center text-slate-400 text-sm">No riders currently out on delivery.</li>
             ) : (
               fleet.items.map((f) => (
-                <li key={f.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                <li key={f.id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
                   <div>
                     <b>{f.deliveryBoy?.name}</b>
                     <span className="text-slate-400"> · </span>
@@ -792,7 +801,7 @@ const OperationsConsole = () => {
       </div>
 
       {canCampaigns && (
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">📣 Campaigns</h3>
             <p className="text-xs text-slate-400 mt-1">Start or stop pre-approved campaigns. Budget and terms aren't editable here.</p>
@@ -802,7 +811,7 @@ const OperationsConsole = () => {
               <li className="px-4 py-6 text-center text-slate-400 text-sm">No campaigns yet.</li>
             ) : (
               campaigns.map((c) => (
-                <li key={c._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+                <li key={c._id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
                   <div>
                     <b>{c.name}</b>
                     <span className="text-slate-400"> · {c.campaignType}</span>
@@ -823,7 +832,7 @@ const OperationsConsole = () => {
       )}
 
       {can("operations.intervene") && (
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">💳 Issue Credit / Refund</h3>
           </div>
@@ -831,12 +840,12 @@ const OperationsConsole = () => {
             <input
               type="text" placeholder="Order ID" value={creditForm.orderId}
               onChange={(e) => setCreditForm((p) => ({ ...p, orderId: e.target.value }))}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary-500/30 min-w-[160px]"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary-500/30 w-full sm:w-auto sm:min-w-[160px]"
             />
             <select
               value={creditForm.type}
               onChange={(e) => setCreditForm((p) => ({ ...p, type: e.target.value }))}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none w-full sm:w-auto"
             >
               <option value="credit">Credit</option>
               <option value="refund">Refund</option>
@@ -844,14 +853,14 @@ const OperationsConsole = () => {
             <input
               type="number" placeholder="Amount ₹" value={creditForm.amount}
               onChange={(e) => setCreditForm((p) => ({ ...p, amount: e.target.value }))}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none w-32"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none w-full sm:w-32"
             />
             <input
               type="text" placeholder="Reason (required)" value={creditForm.reason}
               onChange={(e) => setCreditForm((p) => ({ ...p, reason: e.target.value }))}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none flex-1 min-w-[200px]"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none w-full sm:w-auto sm:flex-1 sm:min-w-[200px]"
             />
-            <button type="submit" disabled={submittingCredit} className="px-4 py-2 bg-brand-600 text-white rounded-xl text-sm font-medium disabled:opacity-50">
+            <button type="submit" disabled={submittingCredit} className="px-4 py-2 bg-brand-600 text-white rounded-xl text-sm font-medium disabled:opacity-50 w-full sm:w-auto">
               {submittingCredit ? "Submitting…" : "Submit"}
             </button>
           </form>
@@ -860,7 +869,7 @@ const OperationsConsole = () => {
       )}
 
       {isOwner && (
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">✅ Approval Queue</h3>
           </div>
@@ -869,8 +878,8 @@ const OperationsConsole = () => {
               <li className="px-4 py-6 text-center text-slate-400 text-sm">Nothing pending.</li>
             ) : (
               approvals.items.map((a) => (
-                <li key={a._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
-                  <div className="flex-1">
+                <li key={a._id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
+                  <div className="flex-1 min-w-[12rem]">
                     <b>{formatMoney(a.amount)}</b> {a.type} · #{formatOrderId(a.orderId)}
                     <div className="text-slate-400 text-xs">{a.reason} · requested by {a.requestedBy?.name}</div>
                   </div>
@@ -885,7 +894,7 @@ const OperationsConsole = () => {
         </Card>
       )}
 
-      <Card className="border-none shadow-sm">
+      <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">✅ Daily Checklist</h3>
         </div>
@@ -908,7 +917,7 @@ const OperationsConsole = () => {
         </div>
       </Card>
 
-      <Card className="border-none shadow-sm">
+      <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">📝 {isOwner ? "Audit Log" : "Your Audit Log"}</h3>
         </div>
@@ -917,7 +926,7 @@ const OperationsConsole = () => {
             <li className="px-4 py-6 text-center text-slate-400 text-sm">No actions logged yet.</li>
           ) : (
             auditLog.items.map((log) => (
-              <li key={log._id} className="flex items-center justify-between px-4 py-3 text-sm gap-3">
+              <li key={log._id} className="flex flex-wrap items-center justify-between px-4 py-3 text-sm gap-3 break-words">
                 <div>
                   <b>{log.actorId?.name || "Unknown"}</b>
                   <span className="text-slate-400"> · {log.action.replace(/_/g, " ")} {log.orderId ? `· #${formatOrderId(log.orderId)}` : ""}</span>
@@ -931,7 +940,7 @@ const OperationsConsole = () => {
       </Card>
 
       {isOwner && roles.length > 0 && (
-        <Card className="border-none shadow-sm">
+        <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
           <div className="p-4 border-b border-gray-100">
             <h3 className="font-semibold text-slate-800">🔐 Operator Permission Matrix</h3>
             <p className="text-xs text-slate-400 mt-1">Read-only — edit under Staff &amp; Roles.</p>

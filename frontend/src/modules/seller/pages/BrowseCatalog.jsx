@@ -19,6 +19,8 @@ import {
   HiOutlineTrash,
   HiOutlinePhoto,
   HiOutlineSparkles,
+  HiOutlineListBullet,
+  HiOutlineSquares2X2,
 } from "react-icons/hi2";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -57,6 +59,7 @@ const BrowseCatalog = () => {
   const [isBulkReviewOpen, setIsBulkReviewOpen] = useState(false);
   const [bulkReviewItems, setBulkReviewItems] = useState([]);
   const [commissionInfo, setCommissionInfo] = useState(null);
+  const [isListView, setIsListView] = useState(false);
 
   // Claim Form Inputs
   const [claimData, setClaimData] = useState({
@@ -645,10 +648,18 @@ const BrowseCatalog = () => {
                 {selectedItems.length === catalogItems.filter(i => !i.isClaimed).length && catalogItems.filter(i => !i.isClaimed).length > 0 ? "Deselect All" : "Select All"}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setIsListView((v) => !v)}
+              className="flex items-center gap-1.5 whitespace-nowrap px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              {isListView ? <HiOutlineSquares2X2 className="h-4 w-4" /> : <HiOutlineListBullet className="h-4 w-4" />}
+              {isListView ? "Grid view" : "List view"}
+            </button>
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
-              className="flex-1 lg:flex-none px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-black/5 outline-none appearance-none cursor-pointer"
+              className="flex-1 min-w-0 lg:flex-none px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-black/5 outline-none appearance-none cursor-pointer"
             >
               <option value="all">All Categories</option>
               {categories.map((h) => (
@@ -687,15 +698,15 @@ const BrowseCatalog = () => {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
+        <div className={isListView ? "flex flex-col gap-2" : "grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6"}>
           {catalogItems.map((item) => (
             <div
               key={item._id || item.id}
-              className="border border-slate-100 rounded-2xl shadow-sm hover:shadow-xl p-2.5 sm:p-4 flex flex-col justify-between group bg-white transition-all duration-300 relative"
+              className={`border border-slate-100 rounded-2xl shadow-sm hover:shadow-xl p-2.5 sm:p-4 flex justify-between group bg-white transition-all duration-300 relative ${isListView ? "flex-row items-center gap-3" : "flex-col"}`}
             >
-              <div className="space-y-3">
+              <div className={isListView ? "flex flex-1 min-w-0 items-center gap-3" : "space-y-3"}>
                 {/* Image */}
-                <div className="aspect-square sm:aspect-auto sm:h-44 rounded-lg overflow-hidden bg-slate-50 border border-slate-200 relative shrink-0">
+                <div className={`rounded-lg overflow-hidden bg-slate-50 border border-slate-200 relative shrink-0 ${isListView ? "h-16 w-16 sm:h-20 sm:w-20" : "aspect-square sm:aspect-auto sm:h-44"}`}>
                   {!item.isClaimed && (
                     <input
                       type="checkbox"
@@ -715,7 +726,7 @@ const BrowseCatalog = () => {
                     alt={item.name}
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
-                  {item.brand && (
+                  {item.brand && !isListView && (
                     <span className="absolute top-2 left-2 text-[9px] font-bold text-slate-900 bg-white px-2 py-0.5 rounded shadow-sm uppercase tracking-wider">
                       {item.brand}
                     </span>
@@ -723,9 +734,10 @@ const BrowseCatalog = () => {
                 </div>
 
                 {/* Info */}
-                <div>
+                <div className="min-w-0">
                   <div className="text-[9px] sm:text-[10px] font-bold text-indigo-600 uppercase tracking-widest line-clamp-1">
                     {item.categoryId?.name || "Category"}
+                    {isListView && item.brand ? ` · ${item.brand}` : ""}
                   </div>
                   <h3 className="text-xs sm:text-sm font-semibold text-slate-900 line-clamp-2 mt-0.5 group-hover:text-black transition-colors" title={item.name}>
                     {item.name}
@@ -737,11 +749,11 @@ const BrowseCatalog = () => {
               </div>
 
               {/* Action */}
-              <div className="pt-3 sm:pt-4 mt-auto">
+              <div className={isListView ? "shrink-0" : "pt-3 sm:pt-4 mt-auto"}>
                 <button
                   onClick={() => !item.isClaimed && openClaimModal(item)}
                   disabled={item.isClaimed}
-                  className={`w-full flex items-center justify-center gap-1 transition-colors py-2 rounded-lg text-xs font-semibold ${
+                  className={`w-full flex items-center justify-center gap-1 transition-colors py-2 rounded-lg text-xs font-semibold ${isListView ? "px-3 sm:px-6 whitespace-nowrap " : ""}${
                     item.isClaimed 
                       ? "bg-slate-100 text-slate-400 cursor-not-allowed" 
                       : "bg-black text-white hover:bg-slate-800"

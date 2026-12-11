@@ -321,3 +321,59 @@ describe("updateOrderStatus delivered finance ordering", () => {
     expect(orderDoc.workflowStatus).toBe("DELIVERED");
   });
 });
+
+describe("updateOrderStatus root admin override", () => {
+  const makeOrder = (overrides = {}) => ({
+    _id: "mongo-3",
+    orderId: "ORD3",
+    status: "packed",
+    orderStatus: "packed",
+    workflowVersion: 2,
+    workflowStatus: "PICKUP_READY",
+    fulfillmentMethod: "platform_logistics",
+    sellerPackedAt: new Date(),
+    seller: "seller-3",
+    customer: "customer-3",
+    save: jest.fn().mockResolvedValue(undefined),
+    ...overrides,
+  });
+  const change = async (orderDoc, status, role = "admin") => {
+    jest.clearAllMocks();
+    mockOrderMatchQueryFromRouteParam.mockReturnValue({ orderId: "ORD3" });
+    mockOrderFindOne.mockResolvedValue(orderDoc);
+    mockHandleResponse.mockImplementation((_res, code, message) => ({ status: code, message }));
+    return updateOrderStatus(
+      { params: { orderId: "ORD3" }, body: { status }, user: { id: "a1", role, scope: "admin" } },
+      {},
+    );
+  };
+
+  it("moves the workflow status along with the status, in any direction", async () => {
+    for (const [status, workflowStatus] of [
+      ["out_for_delivery", "OUT_FOR_DELIVERY"],
+      ["handed_over_to_logistics", "HANDED_OVER_TO_LOGISTICS"],
+      ["pending", "SELLER_PENDING"],
+    ]) {
+      const orderDoc = makeOrder();
+      expect((await change(orderDoc, status)).status).toBe(200);
+      expect(orderDoc.workflowStatus).toBe(workflowStatus);
+      // No rider assigned: the schema minimum is 1, so it must be unset rather than 0.
+      expect(orderDoc.deliveryRiderStep).not.toBe(0);
+    }
+  });
+
+  it("still blocks operator staff", async () => {
+    expect((await change(makeOrder(), "out_for_delivery", "operator_l1")).status).toBe(409);
+  });
+
+  it("will not reopen a refunded cancellation", async () => {
+    const orderDoc = makeOrder({
+      status: "cancelled",
+      workflowStatus: "CANCELLED",
+      paymentStatus: "REFUNDED",
+      financeFlags: { cancellationReversed: true },
+    });
+    expect((await change(orderDoc, "confirmed")).status).toBe(409);
+    expect(orderDoc.save).not.toHaveBeenCalled();
+  });
+});

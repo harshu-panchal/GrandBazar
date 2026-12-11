@@ -1,4 +1,6 @@
+import mongoose from "mongoose";
 import OperatorAuditLog from "../models/operatorAuditLog.js";
+import Order from "../models/order.js";
 
 export async function createOperatorAuditLog(
   {
@@ -27,7 +29,12 @@ export async function createOperatorAuditLog(
 export async function listOperatorAuditLogs({ actorId, orderId, page = 1, limit = 25 } = {}) {
   const match = {};
   if (actorId) match.actorId = actorId;
-  if (orderId) match.orderId = orderId;
+  // The order page sends the public ORD-... id; the log stores the Mongo _id.
+  if (orderId) {
+    match.orderId = mongoose.isValidObjectId(orderId)
+      ? orderId
+      : { $in: await Order.distinct("_id", { orderId }) };
+  }
 
   const pageSize = Math.max(Number(limit) || 25, 1);
   const skip = (Math.max(Number(page) || 1, 1) - 1) * pageSize;

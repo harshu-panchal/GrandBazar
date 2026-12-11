@@ -452,6 +452,15 @@ const OrderDetail = () => {
     const handleStatusUpdate = async (newStatus) => {
         if (!order || newStatus === getLegacyStatusFromOrder(order) || isUpdatingStatus) return;
         let cancelReason = "";
+        const currentStatus = getLegacyStatusFromOrder(order);
+        if (
+            ['delivered', 'cancelled'].includes(currentStatus) &&
+            !window.confirm(
+                `Order #${formatOrderId(order)} is already ${currentStatus}. Changing its status does not undo payouts or refunds, or take stock out again. Continue?`,
+            )
+        ) {
+            return;
+        }
         if (
             newStatus === 'delivered' &&
             !window.confirm(
@@ -1070,13 +1079,23 @@ const OrderDetail = () => {
                                     <option value="pending">Pending</option>
                                     <option value="confirmed">Confirmed</option>
                                     <option value="packed">Packed</option>
-                                    <option value="handed_over_to_logistics" disabled>Handed over to logistics</option>
+                                    <option value="handed_over_to_logistics" disabled={!isSuperAdminOrAdmin}>Handed over to logistics</option>
                                     <option value="out_for_delivery">Out for Delivery</option>
                                     <option value="delivered">Delivered</option>
                                     <option value="cancelled">Cancelled</option>
                                 </select>
                                 <Info className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 pointer-events-none opacity-60" />
                             </div>
+                            {isSuperAdminOrAdmin && !['delivered', 'cancelled', 'returned'].includes(legacyStatus) && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleStatusUpdate('delivered')}
+                                    disabled={isUpdatingStatus}
+                                    className="px-3 py-1.5 bg-emerald-700 text-white rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60"
+                                >
+                                    {isUpdatingStatus ? 'Updating…' : 'Force mark delivered'}
+                                </button>
+                            )}
                             {storeReassignment && (
                                 <Badge className="bg-violet-100 text-violet-800 border border-violet-200 text-[9px] font-black uppercase tracking-widest flex items-center gap-1">
                                     <ArrowRightLeft className="h-3 w-3" />
@@ -1520,7 +1539,6 @@ const OrderDetail = () => {
                                         <h4 className="text-xs font-semibold text-slate-900">
                                             Status: {statusLabel}
                                         </h4>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(order.updatedAt).toLocaleTimeString()}</span>
                                     </div>
                                 </div>
                             </div>

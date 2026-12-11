@@ -158,6 +158,11 @@ export const verifyToken = async (req, res, next) => {
 
     next();
   } catch (error) {
+    // A failed session lookup (database timeout) says nothing about the token.
+    if (!(error instanceof jwt.JsonWebTokenError)) {
+      console.error("verifyToken could not check the session:", error);
+      return handleResponse(res, 503, "Could not verify your session, please try again");
+    }
     return handleResponse(res, 401, "Invalid or expired token");
   }
 };

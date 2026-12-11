@@ -20,7 +20,12 @@ import {
 import { redactDeliveredCustomerDetails } from "../services/deliveryOrderPrivacyService.js";
 import { hasLoggedCompletionCall } from "../services/operatorCallService.js";
 import getPagination from "../utils/pagination.js";
-import { WORKFLOW_STATUS, DEFAULT_SELLER_TIMEOUT_MS } from "../constants/orderWorkflow.js";
+import {
+  WORKFLOW_STATUS,
+  DEFAULT_SELLER_TIMEOUT_MS,
+  SELLER_ACCEPT_DEADLINE_MS,
+  workflowFromLegacyStatus,
+} from "../constants/orderWorkflow.js";
 import { ORDER_PAYMENT_STATUS } from "../constants/finance.js";
 import {
   afterPlaceOrderV2,
@@ -490,6 +495,33 @@ const ADMIN_STATUS_SEQUENCE = [
   "out_for_delivery",
   "delivered",
 ];
+
+// Root admin override: move every field the apps derive status from, not just `status`.
+// Delivered and cancelled have their own settlement/compensation paths below.
+function applyAdminStatusOverride(order, status) {
+  if (order.workflowVersion >= 2 || order.workflowStatus) {
+    order.workflowStatus =
+      status === "confirmed" && order.fulfillmentMethod !== "platform_logistics"
+        ? WORKFLOW_STATUS.SELLER_ACCEPTED
+        : workflowFromLegacyStatus(status);
+  }
+  order.deliveredAt = undefined;
+  order.cancelledBy = undefined;
+  order.cancelReason = undefined;
+  order.deliveryRiderStep =
+    status === "out_for_delivery" ? 3 : status === "handed_over_to_logistics" ? 2 : order.deliveryBoy ? 1 : undefined; // schema allows 1-4
+  if (["pending", "confirmed", "packed"].includes(status)) {
+    order.outForDeliveryAt = undefined;
+    order.pickupConfirmedAt = undefined;
+  }
+  if (["pending", "confirmed"].includes(status)) order.sellerPackedAt = undefined;
+  if (status === "pending") {
+    // Give the seller a fresh window, or the auto-cancel job would cancel it at once.
+    order.sellerPendingExpiresAt = undefined;
+    order.expiresAt = undefined;
+    order.sellerAcceptDeadline = new Date(Date.now() + SELLER_ACCEPT_DEADLINE_MS());
+  }
+}
 
 // Sellers should only ever see an admin-commission figure for a line when that
 // commission was actually configured at their own shop level — never the raw
@@ -1277,6 +1309,8 @@ export const updateOrderStatus = async (req, res) => {
     const { status, deliveryBoyId, cancelReason } = req.body;
     const { id: userId, role } = req.user;
     const isAdmin = isAdminScopedUser(req.user);
+    // Root admins may set any status; operator staff keep the workflow checks below.
+    const isRootAdmin = role === "admin" || role === "superadmin";
 
     const orderKey = orderMatchQueryFromRouteParam(orderId);
     if (!orderKey) {
@@ -1314,6 +1348,7 @@ export const updateOrderStatus = async (req, res) => {
       order.workflowVersion >= 2 &&
       isPlatformLogisticsOrder &&
       role !== "seller" &&
+      !isRootAdmin &&
       String(status || "").toLowerCase() === "handed_over_to_logistics"
     ) {
       return handleResponse(res, 403, "Only the seller can confirm product handover with a photo");
@@ -1323,6 +1358,7 @@ export const updateOrderStatus = async (req, res) => {
       order.workflowVersion >= 2 &&
       isPlatformLogisticsOrder &&
       role !== "seller" &&
+      !isRootAdmin &&
       String(status || "").toLowerCase() === "out_for_delivery"
     ) {
       return handleResponse(
@@ -1374,7 +1410,7 @@ export const updateOrderStatus = async (req, res) => {
     // only — the seller (workflowVersion>=2) and delivery-boy paths above
     // already return earlier with their own (photo/OTP) gating, so this
     // never touches those flows.
-    if (isAdmin && status && String(status).toLowerCase() !== String(oldStatus).toLowerCase()) {
+    if (isAdmin && !isRootAdmin && status && String(status).toLowerCase() !== String(oldStatus).toLowerCase()) {
       const newStatusLower = String(status).toLowerCase();
       const oldIndex = ADMIN_STATUS_SEQUENCE.indexOf(String(oldStatus).toLowerCase());
       const newIndex = ADMIN_STATUS_SEQUENCE.indexOf(newStatusLower);
@@ -1397,9 +1433,28 @@ export const updateOrderStatus = async (req, res) => {
       }
     }
 
+    const targetStatus = String(status || "").toLowerCase();
+    if (
+      targetStatus &&
+      targetStatus !== "cancelled" &&
+      (oldStatus === "cancelled" || order.workflowStatus === WORKFLOW_STATUS.CANCELLED) &&
+      order.financeFlags?.cancellationReversed &&
+      (order.paymentStatus === "REFUNDED" ||
+        Number(order.pricing?.walletAmount || order.paymentBreakdown?.walletAmount) > 0)
+    ) {
+      return handleResponse(
+        res,
+        409,
+        "The customer has already been refunded for this order. Place a new order instead of reopening it.",
+      );
+    }
+
     if (status) {
       order.status = status;
       order.orderStatus = status;
+    }
+    if (isRootAdmin && targetStatus !== "delivered" && ADMIN_STATUS_SEQUENCE.includes(targetStatus)) {
+      applyAdminStatusOverride(order, targetStatus);
     }
     if (deliveryBoyId) order.deliveryBoy = deliveryBoyId;
     if (req.body.externalLogisticsProvider) order.externalLogisticsProvider = req.body.externalLogisticsProvider;
@@ -1562,6 +1617,16 @@ export const updateOrderStatus = async (req, res) => {
       await invalidate(buildKey("orders", "customer", `${order.customer.toString()}:*`));
     } catch (cacheErr) {
       console.warn("[updateOrderStatus] cache invalidation failed:", cacheErr.message);
+    }
+
+    if (isRootAdmin && status) {
+      emitOrderStatusUpdate(
+        canonicalOrderId,
+        { workflowStatus: order.workflowStatus, status, orderStatus: status },
+        order.customer,
+        order.seller,
+        [order.deliveryBoy].filter(Boolean),
+      );
     }
 
     if (status === "confirmed" && role === "seller") {
