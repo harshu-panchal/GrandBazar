@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Contact2 } from "lucide-react";
+import { Check, Contact2, MapPin } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,9 @@ const CheckoutAddressSection = React.memo(function CheckoutAddressSection({
   displayName,
   displayPhone,
   displayAddress,
+  onPinAddress,
+  hasAddressPin,
+  onPinRecipient,
 }) {
   return (
     <motion.div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
@@ -159,6 +162,14 @@ const CheckoutAddressSection = React.memo(function CheckoutAddressSection({
                 </div>
               </div>
 
+              <button
+                type="button"
+                onClick={onPinRecipient}
+                className="w-full h-12 flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50">
+                <MapPin size={16} />
+                {recipientData.location ? "Location pinned. Change pin" : "Pin receiver's location on map*"}
+              </button>
+
               <Button
                 onClick={onSaveRecipient}
                 className="w-full h-12 bg-[var(--brand-700)] hover:bg-[var(--brand-600)] text-white font-bold rounded-xl">
@@ -204,6 +215,17 @@ const CheckoutAddressSection = React.memo(function CheckoutAddressSection({
           </div>
         </div>
       </div>
+
+      {/* Map pin for the delivery address; a recipient has their own pin above */}
+      {!savedRecipient && (
+        <button
+          type="button"
+          onClick={onPinAddress}
+          className="w-full py-2.5 flex items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors">
+          <MapPin size={14} />
+          {hasAddressPin ? "Adjust map pin" : "Pin delivery location on map"}
+        </button>
+      )}
 
       {/* Use current location */}
       <button

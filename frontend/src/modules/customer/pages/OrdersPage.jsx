@@ -8,6 +8,7 @@ import { getOrderStatusLabel, getLegacyStatusFromOrder } from '@/shared/utils/or
 import { applyCloudinaryTransform } from '@/core/utils/imageUtils';
 import { onOrderStatusUpdate } from '@/core/services/orderSocket';
 import { formatOrderId } from '@/shared/utils/orderId';
+import { nameWithVariant } from "@shared/utils/variantLabel";
 
 const OrdersPage = () => {
     const navigate = useNavigate();
@@ -217,7 +218,7 @@ const OrdersPage = () => {
 
                             <div className="border-t border-slate-100 pt-3 flex justify-between items-center gap-3">
                                 <div className="text-[11px] text-slate-500 font-medium truncate max-w-[230px]">
-                                    {order.items.map((i) => i.name).join(', ')}
+                                    {order.items.map((i) => `${nameWithVariant(i)} × ${i.quantity}`).join(', ')}
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                     <span className="text-[11px] font-medium text-slate-400">Total</span>

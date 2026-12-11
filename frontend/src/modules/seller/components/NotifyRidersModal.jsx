@@ -17,6 +17,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { X, RotateCcw, MapPin, ArrowDown, Package, IndianRupee, AlertCircle, Users } from "lucide-react";
 import Button from "@shared/components/ui/Button";
 import { Loader2 } from "lucide-react";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,7 +42,7 @@ function ReturnItemRow({ item }) {
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-bold text-slate-900 truncate leading-snug">{item.name || "Product"}</p>
         <div className="flex items-center justify-between mt-0.5">
-          <span className="text-[10px] font-extrabold text-amber-600">×{item.quantity || 1}</span>
+          <span className="text-[10px] font-extrabold text-amber-600">{qtyLabel(item, "×")}</span>
           {item.price > 0 && (
             <span className="text-[10px] font-semibold text-slate-500">₹{Number(item.price).toFixed(0)}</span>
           )}

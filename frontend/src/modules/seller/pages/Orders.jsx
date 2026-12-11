@@ -47,6 +47,7 @@ import { formatOrderId } from "@/shared/utils/orderId";
 import { useSearchParams } from "react-router-dom";
 import OrderReviewsPanel from '@shared/components/reviews/OrderReviewsPanel';
 import GuestCourierAssignmentPanel from '../components/GuestCourierAssignmentPanel';
+import { qtyLabel, nameWithVariant } from "@shared/utils/variantLabel";
 
 const ORDER_EDITABLE_STATUSES = new Set([
     'pending',
@@ -78,6 +79,7 @@ function formatSellerOrder(order) {
             name: item.name,
             price: item.price,
             qty: item.quantity,
+            variantName: item.variantName,
             image: item.image,
             packagingType: item.product?.categoryId?.packagingType || 'standard',
         })),
@@ -87,6 +89,7 @@ function formatSellerOrder(order) {
             price: item.price,
             quantity: item.quantity,
             variantSlot: item.variantSlot,
+            variantName: item.variantName,
             image: item.image
         })),
         total: getSellerOrderPayout(order),
@@ -2712,7 +2715,7 @@ const Orders = () => {
                                             >
                                                 {(selectedOrder.rawItems || []).map((item, idx) => (
                                                     <option key={idx} value={idx}>
-                                                        {item.name || `Item ${idx + 1}`} (Qty {item.quantity})
+                                                        {item.name || `Item ${idx + 1}`} (Qty {qtyLabel(item)})
                                                     </option>
                                                 ))}
                                             </select>
@@ -2838,7 +2841,7 @@ const Orders = () => {
                                                         />
                                                         <div className="min-w-0">
                                                             <p className="text-xs font-bold text-slate-900 truncate">{item.name || `Item ${idx + 1}`}</p>
-                                                            <p className="text-xs font-semibold text-slate-600 mt-0.5">Qty {item.quantity} · ₹{Number(item.price || 0).toFixed(2)} each</p>
+                                                            <p className="text-xs font-semibold text-slate-600 mt-0.5">Qty {qtyLabel(item)} · ₹{Number(item.price || 0).toFixed(2)} each</p>
                                                         </div>
                                                     </label>
                                                 );
@@ -3532,7 +3535,7 @@ const Orders = () => {
                                                                     </div>
                                                                     <div className="min-w-0">
                                                                         <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
-                                                                        <p className="text-xs font-semibold text-slate-600 mt-0.5">Qty {item.quantity} · ₹{Number(item.price).toFixed(2)} each</p>
+                                                                        <p className="text-xs font-semibold text-slate-600 mt-0.5">Qty {qtyLabel(item)} · ₹{Number(item.price).toFixed(2)} each</p>
                                                                     </div>
                                                                 </div>
                                                             </label>
@@ -3569,7 +3572,7 @@ const Orders = () => {
                                                                     <div className="h-10 w-10 rounded-lg overflow-hidden bg-slate-50 ring-1 ring-slate-200 shrink-0">
                                                                         <img src={item.image} alt={item.name} className="h-full w-full object-cover" />
                                                                     </div>
-                                                                    <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
+                                                                    <p className="text-xs font-bold text-slate-900 truncate">{nameWithVariant(item)}</p>
                                                                 </div>
                                                                 <div className="flex items-center gap-2 shrink-0">
                                                                     <button onClick={() => updateAdjustQty(idx, Number(item.quantity) - 1)} className="h-7 w-7 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
@@ -3647,7 +3650,7 @@ const Orders = () => {
                                                         </div>
                                                         <div>
                                                             <p className="text-xs font-bold text-slate-900">{item.name}</p>
-                                                            <p className="text-xs font-semibold text-slate-600 mt-0.5">₹{item.price.toFixed(2)} × {item.qty}</p>
+                                                            <p className="text-xs font-semibold text-slate-600 mt-0.5">₹{item.price.toFixed(2)} × {qtyLabel({ ...item, quantity: item.qty })}</p>
                                                             {item.packagingType && item.packagingType !== 'standard' && (
                                                                 <span className={cn(
                                                                     "inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider",

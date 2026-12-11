@@ -78,6 +78,7 @@ import CheckoutRecommendedProducts from "./checkout/components/CheckoutRecommend
 import CheckoutWishlistSection from "./checkout/components/CheckoutWishlistSection";
 import CheckoutOrderSuccess from "./checkout/components/CheckoutOrderSuccess";
 import FulfillmentMethodPicker from "../components/checkout/FulfillmentMethodPicker";
+import MapPicker from "@shared/components/MapPicker";
 import DeliverySlotPicker from "../components/checkout/DeliverySlotPicker";
 import {
   formatIndiaPhoneForDisplay,
@@ -298,6 +299,7 @@ const CheckoutPage = () => {
     phone: "",
   });
   const [savedRecipient, setSavedRecipient] = useState(null);
+  const [mapPinTarget, setMapPinTarget] = useState(null); // "address" | "recipient"
   const [recommendedProducts, setRecommendedProducts] = useState([]);
   const [coupons, setCoupons] = useState([]);
   const availableCoupons = useMemo(
@@ -434,10 +436,8 @@ const CheckoutPage = () => {
         landmark: savedRecipient.landmark || "",
         city: savedRecipient.pincode ? `${savedRecipient.pincode}` : "",
         phone: savedRecipient.phone,
-        location:
-          currentLocation?.latitude && currentLocation?.longitude
-            ? { lat: currentLocation.latitude, lng: currentLocation.longitude }
-            : undefined,
+        // The receiver's own pin, never the orderer's GPS.
+        location: savedRecipient.location,
       };
     }
 
@@ -464,6 +464,10 @@ const CheckoutPage = () => {
       showToast("Please fill all required fields", "error");
       return;
     }
+    if (!recipientData.location) {
+      showToast("Please pin the receiver's location on the map", "error");
+      return;
+    }
     setSavedRecipient(recipientData);
     setShowRecipientForm(false);
     try {
@@ -483,6 +487,24 @@ const CheckoutPage = () => {
     addToWishlist(item);
     removeFromCart(item.id, item.variantSku);
     showToast(`${item.name} moved to wishlist`, "success");
+  };
+
+  const handleMapPinConfirm = ({ lat, lng, address, city, state, pincode }) => {
+    const location = { lat, lng };
+    if (mapPinTarget === "recipient") {
+      setRecipientData((prev) => ({
+        ...prev,
+        location,
+        completeAddress: prev.completeAddress || address,
+      }));
+      return;
+    }
+    // MapPicker sends no city when reverse geocoding fails; keep the old text then.
+    const pinnedText =
+      city === undefined
+        ? {}
+        : { address, city, state, pincode, landmark: "", placeId: undefined, formattedAddress: undefined };
+    setCurrentAddress((prev) => ({ ...prev, ...pinnedText, location }));
   };
 
   const handleOpenEditAddress = () => {
@@ -833,7 +855,8 @@ const CheckoutPage = () => {
           const parsed = JSON.parse(raw);
           if (parsed && parsed.completeAddress && parsed.name && parsed.phone) {
             setRecipientData(parsed);
-            setSavedRecipient(parsed);
+            // Saved before pins existed: prefill the form, but make them pin it first.
+            if (parsed.location) setSavedRecipient(parsed);
           }
         }
       }
@@ -919,6 +942,7 @@ const CheckoutPage = () => {
       return;
     }
 
+    let stale = false;
     const buildPreviewPayload = () => ({
       items: cart.map((item) => ({
         product: item.id || item._id,
@@ -947,11 +971,13 @@ const CheckoutPage = () => {
       try {
         setIsPreviewLoading(true);
         const res = await customerApi.checkoutPreview(buildPreviewPayload());
+        if (stale) return;
         if (res.data?.success) {
           setPricingPreview(res.data.result?.breakdown ?? null);
           setPreviewError(null);
         }
       } catch (error) {
+        if (stale) return;
         console.error("Checkout preview failed", error);
         setPricingPreview(null);
         setPreviewError(
@@ -959,7 +985,7 @@ const CheckoutPage = () => {
             "This store does not deliver to your selected address.",
         );
       } finally {
-        setIsPreviewLoading(false);
+        if (!stale) setIsPreviewLoading(false);
       }
     };
 
@@ -986,7 +1012,10 @@ const CheckoutPage = () => {
       previewDebounceRef.current = setTimeout(fetchPreview, 400);
     }
 
-    return () => clearTimeout(previewDebounceRef.current);
+    return () => {
+      stale = true;
+      clearTimeout(previewDebounceRef.current);
+    };
   }, [
     isAuthenticated,
     cart,
@@ -1478,6 +1507,9 @@ const CheckoutPage = () => {
               displayName={displayName}
               displayPhone={displayPhone}
               displayAddress={displayAddress}
+              onPinAddress={() => setMapPinTarget("address")}
+              hasAddressPin={Boolean(isValidLatLng(currentAddress.location))}
+              onPinRecipient={() => setMapPinTarget("recipient")}
             />
 
             {/* Cart Summary */}
@@ -1525,6 +1557,7 @@ const CheckoutPage = () => {
             <CheckoutPricingBreakdown
               pricingPreview={pricingPreview}
               isPreviewLoading={isPreviewLoading}
+              fulfillmentMethod={fulfillmentMethod}
               selectedTip={selectedTip}
               onSelectTip={setSelectedTip}
               tipAmounts={tipAmounts}
@@ -1539,7 +1572,7 @@ const CheckoutPage = () => {
               sellerId={primarySellerId}
               productIds={cart.map((item) => item.productId?._id || item.productId || item.id || item._id).filter(Boolean).map(String)}
               fulfillmentType={fulfillmentType}
-              customerLocation={currentLocation}
+              customerLocation={buildAddressForOrder().location}
               value={fulfillmentMethod}
               onChange={setFulfillmentMethod}
             />
@@ -1778,6 +1811,21 @@ const CheckoutPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {mapPinTarget && (
+        <MapPicker
+          isOpen
+          onClose={() => setMapPinTarget(null)}
+          onConfirm={handleMapPinConfirm}
+          initialLocation={
+            (mapPinTarget === "recipient" ? recipientData.location : currentAddress.location) || null
+          }
+          preferCurrentLocationOnOpen={mapPinTarget === "address" && !currentAddress.location}
+          showRadius={false}
+          title="Pin delivery location"
+          searchPlaceholder="Search for the delivery area..."
+        />
+      )}
 
       {/* Edit Current Address Modal */}
       <Dialog open={isEditAddressOpen} onOpenChange={setIsEditAddressOpen}>

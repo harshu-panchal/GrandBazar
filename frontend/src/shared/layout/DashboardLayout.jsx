@@ -16,6 +16,7 @@ import SellerEarningsContext, { defaultEarnings } from '@/modules/seller/context
 import { getOrderSocket, onSellerOrderNew, onSellerOrderReminder, onReturnDropOtp, onOrderStatusUpdate, onSellerReturnRequested, onSellerWalletCredited } from '@/core/services/orderSocket';
 import { getProductImageUrl, handleProductImageError } from "@/core/utils/imageUtils";
 import orderAlertSound from '@/assets/sounds/order_alert.mp3';
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 const POLL_INTERVAL_MS = 15000;
 
@@ -354,6 +355,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                             price: item.price,
                             image: item.image || '',
                             variantSlot: item.variantSlot || '',
+                            variantName: item.variantName || '',
                         })),
                     };
                     setNewReturnAlert(alertPayload);
@@ -765,7 +767,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                             {newOrderAlert.items.map((item, idx) => {
                                                 const itemName = item.name || item.product?.name || 'Item';
                                                 const itemImg = item.image || item.product?.mainImage || item.product?.image || (Array.isArray(item.product?.images) ? item.product.images[0] : '');
-                                                const variantLabel = item.variantSlot || item.variantName || item.variantLabel || item.variantSku || '';
+                                                const variantLabel = item.variantName || item.variantLabel || item.variantSlot || item.variantSku || '';
                                                 const qty = item.quantity || 1;
                                                 return (
                                                     <div key={idx} className="flex items-center gap-3 pt-2.5 first:pt-0">
@@ -783,7 +785,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                                         </div>
                                                         <div className="shrink-0 text-right">
                                                             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800 text-xs font-bold shadow-xs">
-                                                                Qty {qty}
+                                                                Qty {qtyLabel(item)}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -964,13 +966,13 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                                     )}
                                                     <div className="min-w-0 flex-1">
                                                         <p className="text-xs font-bold text-slate-900 truncate leading-snug">{item.name || 'Product'}</p>
-                                                        {item.variantSlot && (
-                                                            <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.variantSlot}</p>
+                                                        {(item.variantName || item.variantSlot) && (
+                                                            <p className="text-[10px] text-slate-500 truncate mt-0.5">{item.variantName || item.variantSlot}</p>
                                                         )}
                                                     </div>
                                                     <div className="shrink-0 text-right space-y-1">
                                                         <div className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                                                            Qty {item.quantity}
+                                                            Qty {qtyLabel(item)}
                                                         </div>
                                                         {item.price != null && (
                                                             <div className="text-[10px] font-bold text-slate-800">

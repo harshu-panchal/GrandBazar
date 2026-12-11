@@ -25,6 +25,7 @@ import {
 import { normalizePayoutIdempotencyKey } from "./payoutIdempotency.js";
 import { emitNotificationEvent } from "../../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../../modules/notifications/notification.constants.js";
+import { labelWithVariant } from "../../utils/orderVariantNames.js";
 
 // ---------------------------------------------------------------------------
 // Seller Settlement engine (BRD section 5). Ready-to-settle, the 4 checks/dots,
@@ -290,7 +291,7 @@ export async function getSettlementDetail(orderId, { includeMoney = true } = {})
     maskedPhone: maskPhone(order.address?.phone || order.customer?.phone || ""),
     sellerName: order.seller?.shopName || "",
     deliveredAt: order.deliveredAt,
-    items: (order.items || []).map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, lineTotal: roundCurrency((i.quantity || 1) * (i.price || 0)) })),
+    items: (order.items || []).map((i) => ({ name: labelWithVariant(i.name, i.variantName), quantity: i.quantity, price: i.price, lineTotal: roundCurrency((i.quantity || 1) * (i.price || 0)) })),
     quotedAmount: getQuoted(order),
     deductions: order.sellerSettlement?.deductions || {},
     settledAmount: computeSettled(order),
@@ -760,7 +761,7 @@ export async function getSellerSettlementInvoice(orderId, sellerStoreId) {
   const paymentBreakdown = order.paymentBreakdown || {};
   const lineItems = Array.isArray(paymentBreakdown.lineItems) && paymentBreakdown.lineItems.length
     ? paymentBreakdown.lineItems.map((item) => ({
-        name: item.productName || item.name || "Item",
+        name: labelWithVariant(item.productName || item.name || "Item", item.variantName),
         quantity: Number(item.quantity || 0),
         unitPrice: roundCurrency(item.unitPrice ?? item.price ?? 0),
         subtotal: roundCurrency(item.itemSubtotal ?? Number(item.unitPrice ?? item.price ?? 0) * Number(item.quantity || 0)),
@@ -779,7 +780,7 @@ export async function getSellerSettlementInvoice(orderId, sellerStoreId) {
         const cgst = isInterState ? 0 : roundCurrency(tax / 2);
         const sgst = isInterState ? 0 : roundCurrency(tax - cgst);
         return {
-          name: item.name || "Item",
+          name: labelWithVariant(item.name || "Item", item.variantName),
           quantity,
           unitPrice,
           subtotal,

@@ -15,6 +15,7 @@ import {
   markReviewed,
   paySettlement,
 } from "./sellerSettlementService.js";
+import { labelWithVariant } from "../../utils/orderVariantNames.js";
 
 // Bulk Settlement (BRD section 6): ONE seller, ready orders only, ONE shared
 // reference number (BS-YYMM-NNN) stamped on every order, invoice and seller
@@ -337,7 +338,7 @@ export async function listSellerUnsettledOrders(sellerId) {
       },
       seller: { upiId: "" },
       items: (o.items || []).map((item) => ({
-        name: item.name || "Item",
+        name: labelWithVariant(item.name || "Item", item.variantName),
         quantity: Number(item.quantity || 0),
         lineTotal: roundCurrency(Number(item.price || 0) * Number(item.quantity || 0)),
       })),

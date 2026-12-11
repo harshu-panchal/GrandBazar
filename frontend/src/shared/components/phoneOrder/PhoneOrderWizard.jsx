@@ -1,4 +1,5 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import axiosInstance from '@core/api/axios';
 import { useNavigate } from 'react-router-dom';
 import Card from '@shared/components/ui/Card';
 import Button from '@shared/components/ui/Button';
@@ -236,6 +237,38 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
     const isAddressVerified = useManualAddress
         ? isManualAddressValid
         : hasUsableLocation(selectedAddress);
+
+    // Phone orders send no fulfillment method, so the server takes the first available one.
+    // Warn staff before they submit if that will be store pickup.
+    const [pickupNotice, setPickupNotice] = useState(null);
+    const productIdKey = cart.map((i) => i.product).join(',');
+    const addressLat = effectiveAddress?.location?.lat;
+    const addressLng = effectiveAddress?.location?.lng;
+    useEffect(() => {
+        setPickupNotice(null);
+        if (!lockedStore?.id || !addressLat || !addressLng) return undefined;
+        let stale = false;
+        axiosInstance
+            .get('/orders/delivery-options', {
+                params: {
+                    sellerId: lockedStore.id,
+                    productIds: productIdKey,
+                    lat: addressLat,
+                    lng: addressLng,
+                    fulfillmentType,
+                },
+            })
+            .then((res) => {
+                const data = res.data?.result;
+                if (!stale && data?.availableMethods?.[0] === 'customer_pickup') {
+                    setPickupNotice(true);
+                }
+            })
+            .catch(() => {}); // advisory only; the server still validates on submit
+        return () => {
+            stale = true;
+        };
+    }, [lockedStore?.id, productIdKey, addressLat, addressLng, fulfillmentType]);
 
     const toggleNotifyVia = (channel) => {
         setNotifyVia((prev) =>
@@ -700,6 +733,12 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
                             </button>
                         </div>
                     </div>
+
+                    {pickupNotice && (
+                        <div role="status" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">
+                            This order will be placed as Store Pickup. Tell the customer to collect it from the shop.
+                        </div>
+                    )}
 
                     <div className="flex justify-end mt-6">
                         <Button

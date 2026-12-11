@@ -138,9 +138,9 @@ axiosInstance.interceptors.response.use(
                             : 'customer';
                 // Only force a logout when the suspended account matches the role whose
                 // request failed — never clear unrelated role sessions.
-                const failedToken = resolveTokenForRequest(pagePath, originalRequest?.url || '');
+                // Compare the token actually sent: a late reply for an old token must not wipe a newer login.
                 const roleToken = localStorage.getItem(`auth_${role}`);
-                if (failedToken && failedToken === roleToken) {
+                if (roleToken && originalRequest.headers?.Authorization === `Bearer ${roleToken}`) {
                     clearRoleToken(role);
                     sessionStorage.removeItem(`push:registered:${role}`);
                     sessionStorage.removeItem('auth_customer_profile_snapshot');

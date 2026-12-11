@@ -247,8 +247,26 @@ const storeSchema = new mongoose.Schema(
       default: 5,
     },
 
+    /** Customers within this straight-line distance (km) can only collect from the shop. 0 = off. */
+    pickupOnlyRadius: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     /** Flat packaging fee charged to customer and paid to this store */
     packagingCharge: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Flat fee the seller sets for their own Seller Delivery service — charged
+    // to the customer and paid to this store in place of the platform's
+    // distance-based delivery fee calculation (see pricingService.js's
+    // generateOrderPaymentBreakdown). 0 = free self-delivery. Only meaningful
+    // while deliveryPolicy.sellerDelivery is enabled; see deliveryOptionResolver.js.
+    sellerDeliveryCharge: {
       type: Number,
       default: 0,
       min: 0,

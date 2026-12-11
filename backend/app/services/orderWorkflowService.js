@@ -189,6 +189,7 @@ export function deliveryBroadcastPayloadFromOrder(order, extra = {}) {
         name: i.name || i.productName || "Product",
         image: i.image || i.productImage || (Array.isArray(i.images) ? i.images[0] : "") || "",
         quantity: Number(i.quantity) || 1,
+        variantName: i.variantName || "",
         price: Number(i.price ?? i.unitPrice ?? 0),
       }))
     : [];

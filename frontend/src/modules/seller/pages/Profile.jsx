@@ -52,7 +52,6 @@ const SellerProfile = () => {
     email: "",
     lat: null,
     lng: null,
-    radius: 5,
     address: "",
     bannerImage: "",
     logoUrl: "",
@@ -150,7 +149,6 @@ const SellerProfile = () => {
         email: data.email || data.account?.email || "",
         lat: data.location?.coordinates[1] || null,
         lng: data.location?.coordinates[0] || null,
-        radius: data.serviceRadius || 5,
         address: data.address || "",
         locality: data.locality || "",
         city: data.city || "",
@@ -172,7 +170,6 @@ const SellerProfile = () => {
       ...prev,
       lat: location.lat,
       lng: location.lng,
-      radius: location.radius,
       address: location.address,
       // The shop's city drives city-level commission, so it must be saved
       // together with the pin, not left behind as the (free-text) address.
@@ -219,7 +216,6 @@ const SellerProfile = () => {
         ...formData,
         lat: formData.lat,
         lng: formData.lng,
-        radius: formData.radius,
         banners: formData.bannerImage ? [formData.bannerImage] : [],
         logoUrl: formData.logoUrl || "",
       };
@@ -567,19 +563,6 @@ const SellerProfile = () => {
                   <div className="pt-6 border-t border-slate-200/60 flex flex-wrap gap-8">
                     <div className="space-y-2">
                       <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
-                        Service Radius
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg font-black text-slate-900">
-                          {formData.radius}
-                        </span>
-                        <span className="text-xs font-bold text-slate-500 bg-slate-200/50 px-2 py-0.5 rounded-md">
-                          KM
-                        </span>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
                         Latitude
                       </span>
                       <span className="text-sm font-bold text-slate-700 tabular-nums">
@@ -601,10 +584,10 @@ const SellerProfile = () => {
               <div className="flex items-start gap-3 p-4 bg-amber-50 rounded-xl border border-amber-100">
                 <Shield size={16} className="text-amber-600 mt-0.5" />
                 <p className="text-xs text-amber-700 font-medium leading-relaxed">
-                  Your shop location and service radius determine which
-                  customers can view your products. Ensure the marker is placed
-                  exactly at your physical storefront for accurate delivery
-                  assignments.
+                  Your shop location determines which customers can view your
+                  products. Ensure the marker is placed exactly at your
+                  physical storefront for accurate delivery assignments. Set
+                  your service radius on the Delivery Policy page.
                 </p>
               </div>
             </div>
@@ -928,7 +911,7 @@ const SellerProfile = () => {
           initialLocation={
             formData.lat ? { lat: formData.lat, lng: formData.lng } : null
           }
-          initialRadius={formData.radius}
+          showRadius={false}
         />
       )}
     </div>

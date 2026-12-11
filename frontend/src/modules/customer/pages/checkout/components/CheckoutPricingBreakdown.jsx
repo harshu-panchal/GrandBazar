@@ -181,6 +181,7 @@ export function TaxesAndChargesDropdown({
 const CheckoutPricingBreakdown = React.memo(function CheckoutPricingBreakdown({
   pricingPreview,
   isPreviewLoading,
+  fulfillmentMethod,
   selectedTip,
   onSelectTip,
   tipAmounts,
@@ -245,6 +246,7 @@ const CheckoutPricingBreakdown = React.memo(function CheckoutPricingBreakdown({
             <span className="font-black text-slate-800">₹{fmt(deliveryFee)}</span>
           </div>
           {pricingPreview &&
+            fulfillmentMethod !== "customer_pickup" &&
             typeof pricingPreview.distanceKmActual === "number" &&
             typeof pricingPreview.distanceKmRounded === "number" && (
               <div className="px-2 -mt-3 flex items-center justify-between text-[11px] font-semibold text-slate-400">

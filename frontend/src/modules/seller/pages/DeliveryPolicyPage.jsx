@@ -34,15 +34,21 @@ export default function DeliveryPolicyPage() {
     deliveryWindows: DEFAULT_WINDOWS,
   });
   const [serviceRadius, setServiceRadius] = useState(5);
+  const [pickupOnlyRadius, setPickupOnlyRadius] = useState(0);
+  const [sellerDeliveryCharge, setSellerDeliveryCharge] = useState(0);
   const [packagingChargeEnabled, setPackagingChargeEnabled] = useState(false);
   const [packagingCharge, setPackagingCharge] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  // The form must not render before the saved policy arrives: saving the initial values would overwrite it.
+  const [loadState, setLoadState] = useState("loading"); // "loading" | "ready" | "error"
+  const [loadError, setLoadError] = useState("");
 
-  useEffect(() => {
+  const load = () => {
+    setLoadState("loading");
     sellerApi.getDeliveryPolicy().then((res) => {
       const data = res.data?.result || res.data?.results;
-      if (!data) return;
+      if (!data) throw new Error("Empty delivery policy response");
       if (data.deliveryPolicy) setDeliveryPolicy((s) => ({ ...s, ...data.deliveryPolicy }));
       if (data.availability) setAvailability((s) => ({ ...s, ...data.availability }));
       if (data.schedulingSettings) {
@@ -55,10 +61,18 @@ export default function DeliveryPolicyPage() {
         }));
       }
       if (data.serviceRadius != null) setServiceRadius(data.serviceRadius);
+      setPickupOnlyRadius(Number(data.pickupOnlyRadius || 0));
+      setSellerDeliveryCharge(Number(data.sellerDeliveryCharge || 0));
       setPackagingChargeEnabled(Boolean(data.packagingChargeEnabled));
       setPackagingCharge(Number(data.packagingCharge || 0));
-    }).catch(() => {});
-  }, []);
+      setLoadState("ready");
+    }).catch((e) => {
+      setLoadError(e?.response?.data?.message || "Could not load your delivery policy.");
+      setLoadState("error");
+    });
+  };
+
+  useEffect(load, []);
 
   const save = async () => {
     setSaving(true);
@@ -91,6 +105,8 @@ export default function DeliveryPolicyPage() {
           selfLogistics: deliveryPolicy.sellerDelivery,
         },
         serviceRadius,
+        pickupOnlyRadius,
+        sellerDeliveryCharge: Number(sellerDeliveryCharge) || 0,
         packagingChargeEnabled,
         packagingCharge: Number(packagingCharge) || 0,
       });
@@ -110,6 +126,27 @@ export default function DeliveryPolicyPage() {
       return { ...prev, [listKey]: Array.from(list).sort() };
     });
   };
+
+  if (loadState !== "ready") {
+    return (
+      <div className="max-w-3xl mx-auto py-16 text-center">
+        {loadState === "loading" ? (
+          <p role="status" className="text-sm font-semibold text-slate-500">Loading your delivery policy...</p>
+        ) : (
+          <>
+            <p role="alert" className="text-sm font-semibold text-rose-600">{loadError}</p>
+            <button
+              type="button"
+              onClick={load}
+              className="mt-4 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-black text-white uppercase tracking-wider"
+            >
+              Retry
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-24">
@@ -156,6 +193,38 @@ export default function DeliveryPolicyPage() {
             value={serviceRadius}
             onChange={(e) => setServiceRadius(Number(e.target.value))}
           />
+        </label>
+        <label className={`block text-sm ${!deliveryPolicy.sellerDelivery ? "opacity-50" : ""}`}>
+          Seller delivery radius (km)
+          <input
+            type="number"
+            min="0"
+            step="0.5"
+            disabled={!deliveryPolicy.sellerDelivery}
+            className="mt-1 w-full rounded-xl border px-3 py-2 disabled:bg-slate-50"
+            value={pickupOnlyRadius}
+            onChange={(e) => setPickupOnlyRadius(Number(e.target.value))}
+          />
+          <span className="mt-1 block text-xs text-slate-500">
+            Customers this close to your shop (straight-line distance) get Seller Delivery; beyond it,
+            Platform Delivery takes over instead. 0 means no limit — Seller Delivery is always offered.
+          </span>
+        </label>
+        <label className={`block text-sm ${!deliveryPolicy.sellerDelivery ? "opacity-50" : ""}`}>
+          Seller delivery charge (₹)
+          <input
+            type="number"
+            min="0"
+            step="1"
+            disabled={!deliveryPolicy.sellerDelivery}
+            className="mt-1 w-full rounded-xl border px-3 py-2 disabled:bg-slate-50"
+            value={sellerDeliveryCharge}
+            onChange={(e) => setSellerDeliveryCharge(Number(e.target.value) || 0)}
+          />
+          <span className="mt-1 block text-xs text-slate-500">
+            Flat delivery fee charged to the customer for your own Seller Delivery service, paid to you.
+            Within your seller delivery radius only; 0 means free.
+          </span>
         </label>
       </section>
 

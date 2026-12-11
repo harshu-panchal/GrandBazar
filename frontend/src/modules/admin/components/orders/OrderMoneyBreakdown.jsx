@@ -15,6 +15,7 @@ import {
     Undo2,
     Info,
 } from 'lucide-react';
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 const inr = (v) => `₹${Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -460,7 +461,7 @@ const OrderMoneyBreakdown = ({ order, refundBreakdown }) => {
                                                 <tr key={li.productId || idx} className="hover:bg-slate-50/30">
                                                     <td className="px-4 py-3">
                                                         <p className="text-xs font-bold text-slate-800">{li.productName || 'Item'}</p>
-                                                        <p className="text-[10px] text-slate-400">x{li.quantity} @ {inr(li.unitPrice)}</p>
+                                                        <p className="text-[10px] text-slate-400">{qtyLabel(li, "x")} @ {inr(li.unitPrice)}</p>
                                                     </td>
                                                     <td className="px-4 py-3">
                                                         <p className="text-[10px] font-bold text-slate-600">{li.appliedCommissionCategoryName || li.headerCategoryName || '—'}</p>

@@ -18,6 +18,7 @@ import { useToast } from '@shared/components/ui/Toast';
 import { applyCloudinaryTransform } from '@/core/utils/imageUtils';
 import DeliverySlotPicker from '../components/checkout/DeliverySlotPicker';
 import { PackageCheck, AlertTriangle } from 'lucide-react';
+import { nameWithVariant } from "@shared/utils/variantLabel";
 
 const formatDisplayDate = (value) => {
     if (!value) return '';
@@ -121,7 +122,7 @@ const CartPage = () => {
                                                             ) : null}
                                                         </div>
                                                         <h3 className="mt-2 truncate text-lg md:text-xl font-black tracking-tight text-slate-900">
-                                                            {item.name}
+                                                            {nameWithVariant(item)}
                                                         </h3>
                                                         <p className="mt-1 text-sm font-medium text-slate-500">
                                                             {item.weight || "1 unit"}

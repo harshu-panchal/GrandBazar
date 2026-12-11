@@ -6,6 +6,7 @@ import ComplaintWindowModal from "./ComplaintWindowModal";
 import { canCustomerAddItems, getLegacyStatusFromOrder } from "@/shared/utils/orderStatus";
 import { toast } from "sonner";
 import { openRazorpayCheckout } from "@shared/hooks/useRazorpayCheckout";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 // Complaints share the exact same post-delivery window as returns/refunds
 // (see backend/app/utils/returnWindow.js) — same admin setting, same
@@ -297,7 +298,7 @@ export default function OrderLifecycleActions({ order, onRefresh, onComplaintSub
                 return (
                   <div key={idx} className="flex justify-between text-rose-900">
                     <span className="font-medium">{item.name}</span>
-                    <span className="font-bold">Qty: {item.quantity}</span>
+                    <span className="font-bold">Qty: {qtyLabel(item)}</span>
                   </div>
                 );
               })}
@@ -317,7 +318,7 @@ export default function OrderLifecycleActions({ order, onRefresh, onComplaintSub
                         <p className="text-[10px] text-amber-700">Quantity: {orig.quantity} → {pi.quantity}</p>
                       )}
                     </div>
-                    <span className="font-bold text-slate-700">Qty: {pi.quantity} · ₹{(pi.price * pi.quantity).toFixed(0)}</span>
+                    <span className="font-bold text-slate-700">Qty: {qtyLabel(pi)} · ₹{(pi.price * pi.quantity).toFixed(0)}</span>
                   </div>
                 );
               })}

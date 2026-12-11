@@ -8,6 +8,7 @@ import {
   ALL_PAYOUT_MODES,
   CURRENCY,
 } from "../constants/finance.js";
+import { attachVariantNames } from "../utils/orderVariantNames.js";
 
 const orderSchema = new mongoose.Schema(
   {
@@ -51,6 +52,7 @@ const orderSchema = new mongoose.Schema(
           required: true,
         },
         variantSlot: String,
+        variantName: String,
         image: String,
       },
     ],
@@ -593,6 +595,7 @@ const orderSchema = new mongoose.Schema(
             quantity: Number,
             price: Number,
             variantSlot: String,
+            variantName: String,
             image: String,
           },
         ],
@@ -637,6 +640,7 @@ const orderSchema = new mongoose.Schema(
           quantity: Number,
           price: Number,
           variantSlot: String,
+          variantName: String,
           image: String,
         },
       ],
@@ -971,6 +975,7 @@ const orderSchema = new mongoose.Schema(
           required: true,
         },
         variantSlot: String,
+        variantName: String,
         itemIndex: {
           type: Number,
         },
@@ -1242,6 +1247,14 @@ orderSchema.pre('findOneAndUpdate', function() {
     error.name = 'ValidationError';
     throw error;
   }
+});
+
+orderSchema.pre("save", function () {
+  return attachVariantNames(this);
+});
+// Also covers orders saved before variantName existed.
+orderSchema.post(/^find/, function (result) {
+  return attachVariantNames(result);
 });
 
 export default mongoose.model("Order", orderSchema);

@@ -39,6 +39,7 @@ import {
 } from "@/core/services/orderSocket";
 import { getLegacyStatusFromOrder, getOrderStatusLabel } from "@/shared/utils/orderStatus";
 import VerticalOrderStatusTimeline from "@/shared/components/order/VerticalOrderStatusTimeline";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 const RETURN_PUBLIC_STATUS_STEPS = [
   { id: 1, label: "Confirmed", icon: CheckCircle },
@@ -925,7 +926,7 @@ const OrderDetails = () => {
                           )}
                           <div className="min-w-0">
                             <p className="text-gray-800 font-medium text-xs truncate">{item.name}</p>
-                            <span className="text-[10px] text-gray-500 font-bold">Qty: {item.quantity}</span>
+                            <span className="text-[10px] text-gray-500 font-bold">Qty: {qtyLabel(item)}</span>
                           </div>
                         </div>
                         <span className="font-bold text-gray-700 text-xs shrink-0">Rs.{item.price * item.quantity}</span>

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useSettings } from '@core/context/SettingsContext';
 import { customerApi } from '../../services/customerApi';
 import { toast } from 'sonner';
+import { nameWithVariant } from "@shared/utils/variantLabel";
 
 const InvoiceModal = ({ isOpen, onClose, order }) => {
     const { settings } = useSettings();
@@ -38,6 +39,7 @@ const InvoiceModal = ({ isOpen, onClose, order }) => {
               const igst = isInterState ? totalTax : 0;
               return {
                   productName: item.name || 'Product',
+                  variantName: item.variantName,
                   quantity: qty,
                   unitPrice: price,
                   itemSubtotal: sub,
@@ -255,7 +257,7 @@ const InvoiceModal = ({ isOpen, onClose, order }) => {
                                                 {lineItems.map((item, idx) => (
                                                     <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
                                                         <td className="px-4 py-3 text-slate-400 font-mono">{idx + 1}</td>
-                                                        <td className="px-4 py-3 font-semibold text-slate-800">{item.productName || item.name}</td>
+                                                        <td className="px-4 py-3 font-semibold text-slate-800">{nameWithVariant(item, item.productName || item.name)}</td>
                                                         <td className="px-4 py-3 text-center font-medium">{item.quantity}</td>
                                                         <td className="px-4 py-3 text-right font-mono">₹{Number(item.unitPrice || 0).toFixed(2)}</td>
                                                         <td className="px-4 py-3 text-right text-slate-500">{item.gstSlab || 0}%</td>

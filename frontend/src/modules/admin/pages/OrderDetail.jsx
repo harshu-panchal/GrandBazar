@@ -57,6 +57,7 @@ import OrderMoneyBreakdown from '../components/orders/OrderMoneyBreakdown';
 import { formatOrderId } from '@/shared/utils/orderId';
 import OrderReviewsPanel from '@shared/components/reviews/OrderReviewsPanel';
 import GuestCourierPhoneLookup from '../components/GuestCourierPhoneLookup';
+import { qtyLabel, nameWithVariant } from "@shared/utils/variantLabel";
 
 const OrderDetail = () => {
     const { orderId } = useParams();
@@ -1443,7 +1444,7 @@ const OrderDetail = () => {
                                                         )}
                                                     </div>
                                                     <div>
-                                                        <h4 className="text-sm font-black text-slate-900">{item.name}</h4>
+                                                        <h4 className="text-sm font-black text-slate-900">{nameWithVariant(item)}</h4>
                                                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">ID: {item.product?._id || item.product}</p>
                                                     </div>
                                                 </div>
@@ -1474,7 +1475,7 @@ const OrderDetail = () => {
                                                 <>
                                                     <td className="px-6 py-5 text-center text-sm font-bold text-slate-600">₹{item.price}</td>
                                                     <td className="px-6 py-5 text-center">
-                                                        <span className="bg-slate-100 px-3 py-1 rounded-lg text-xs font-black text-slate-700">x{item.quantity}</span>
+                                                        <span className="bg-slate-100 px-3 py-1 rounded-lg text-xs font-black text-slate-700">{qtyLabel(item, "x")}</span>
                                                     </td>
                                                 </>
                                             )}
@@ -2450,7 +2451,7 @@ const OrderDetail = () => {
                                                 <div style={{ fontSize: "10px", color: "#94a3b8", marginTop: "4px" }}>Item Ref: {item.product?._id?.slice(-8).toUpperCase() || item._id?.slice(-8).toUpperCase()}</div>
                                             </td>
                                             <td align="center" style={{ padding: "18px 20px", fontSize: "13px", color: "#475569", fontWeight: "700" }}>₹{item.price}</td>
-                                            <td align="center" style={{ padding: "18px 20px", fontSize: "13px", color: "#475569", fontWeight: "800" }}>{item.quantity}</td>
+                                            <td align="center" style={{ padding: "18px 20px", fontSize: "13px", color: "#475569", fontWeight: "800" }}>{qtyLabel(item)}</td>
                                             <td align="right" style={{ padding: "18px 20px", fontSize: "14px", fontWeight: "900", color: "#0f172a" }}>₹{item.price * item.quantity}</td>
                                         </tr>
                                     ))}
@@ -2605,7 +2606,7 @@ const OrderDetail = () => {
                             className="w-full mt-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-amber-500"
                         >
                             {order.items.map((it, idx) => (
-                                <option key={it._id || idx} value={idx}>{it.name} (x{it.quantity})</option>
+                                <option key={it._id || idx} value={idx}>{it.name} ({qtyLabel(it, "x")})</option>
                             ))}
                         </select>
                     </div>
@@ -2682,7 +2683,7 @@ const OrderDetail = () => {
                                         onChange={() => toggleSplitFirstLegIndex(idx)}
                                         className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-400"
                                     />
-                                    {it.name} (x{it.quantity})
+                                    {it.name} ({qtyLabel(it, "x")})
                                 </label>
                             ))}
                         </div>

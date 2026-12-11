@@ -19,6 +19,7 @@ import { Loader2, X } from "lucide-react";
 import { onOrderStatusUpdate } from "@core/services/orderSocket";
 import { formatOrderId } from "@/shared/utils/orderId";
 import GuestCourierPhoneLookup from "../components/GuestCourierPhoneLookup";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 const Returns = () => {
   const { showToast } = useToast();
@@ -871,7 +872,7 @@ const Returns = () => {
                       >
                         <div>
                           <p className="text-xs font-bold text-slate-900">{item.name}</p>
-                          <p className="text-xs text-slate-500">Qty: {item.quantity}</p>
+                          <p className="text-xs text-slate-500">Qty: {qtyLabel(item)}</p>
                         </div>
                         <p className="text-xs font-black text-slate-900">
                           {"\u20B9"}{item.price * item.quantity}

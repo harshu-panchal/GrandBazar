@@ -60,6 +60,7 @@ import {
   getCustomerCancellationState,
   getLegacyStatusFromOrder,
 } from "@/shared/utils/orderStatus";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 const coordsToLatLng = (coords) => {
   if (!Array.isArray(coords) || coords.length < 2) return null;
@@ -1401,7 +1402,7 @@ const OrderDetailPage = () => {
                     {item.name}
                   </h4>
                   <p className="text-slate-500 text-xs font-medium">
-                    Qty: {item.quantity}
+                    Qty: {qtyLabel(item)}
                   </p>
                 </div>
                 <div className="text-right flex-shrink-0">
@@ -1924,7 +1925,7 @@ const OrderDetailPage = () => {
                         {item.name}
                       </p>
                       <p className="text-xs text-slate-500">
-                        Qty: {item.quantity} • ₹{getItemLineTotal(order, item, idx)}
+                        Qty: {qtyLabel(item)} • ₹{getItemLineTotal(order, item, idx)}
                       </p>
                     </div>
                   </label>

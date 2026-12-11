@@ -50,8 +50,10 @@ export const getSellerDeliveryPolicy = async (req, res) => {
       availability: resolveStoreAvailability(store),
       schedulingSettings: resolveStoreSchedulingSettings(store),
       serviceRadius: store.serviceRadius,
+      pickupOnlyRadius: store.pickupOnlyRadius || 0,
       packagingChargeEnabled: Boolean(store.packagingChargeEnabled),
       packagingCharge: Number(store.packagingCharge || 0),
+      sellerDeliveryCharge: Number(store.sellerDeliveryCharge || 0),
     });
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
@@ -66,8 +68,10 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
       availability,
       schedulingSettings,
       serviceRadius,
+      pickupOnlyRadius,
       packagingChargeEnabled,
       packagingCharge,
+      sellerDeliveryCharge,
     } = req.body || {};
 
     const update = {};
@@ -170,6 +174,14 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
       update.serviceRadius = Math.max(0.5, Number(serviceRadius) || 5);
     }
 
+    if (pickupOnlyRadius !== undefined) {
+      const radius = Number(pickupOnlyRadius || 0);
+      if (!Number.isFinite(radius) || radius < 0) {
+        return handleResponse(res, 400, "Seller delivery radius must be 0 or more");
+      }
+      update.pickupOnlyRadius = radius;
+    }
+
     if (packagingChargeEnabled !== undefined) {
       update.packagingChargeEnabled = Boolean(packagingChargeEnabled);
     }
@@ -179,6 +191,14 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
       if (amount <= 0 && packagingChargeEnabled === undefined) {
         update.packagingChargeEnabled = false;
       }
+    }
+
+    if (sellerDeliveryCharge !== undefined) {
+      const amount = Number(sellerDeliveryCharge);
+      if (!Number.isFinite(amount) || amount < 0) {
+        return handleResponse(res, 400, "Seller delivery charge must be 0 or more");
+      }
+      update.sellerDeliveryCharge = amount;
     }
 
     const updated = await Store.findByIdAndUpdate(
@@ -192,8 +212,10 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
       availability: resolveStoreAvailability(updated),
       schedulingSettings: resolveStoreSchedulingSettings(updated),
       serviceRadius: updated.serviceRadius,
+      pickupOnlyRadius: updated.pickupOnlyRadius || 0,
       packagingChargeEnabled: Boolean(updated.packagingChargeEnabled),
       packagingCharge: Number(updated.packagingCharge || 0),
+      sellerDeliveryCharge: Number(updated.sellerDeliveryCharge || 0),
     });
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);

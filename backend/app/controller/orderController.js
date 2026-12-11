@@ -1086,6 +1086,7 @@ export const requestReturn = async (req, res) => {
         price: original.price,
         image: original.image || original.thumbnail || "",
         variantSlot: original.variantSlot,
+        variantName: original.variantName,
         itemIndex,
         status: "requested",
       });
@@ -1803,6 +1804,7 @@ export const approveReturnRequest = async (req, res) => {
     const mappedItems = returnItemList.map((i) => ({
       name: i.name || i.productName || "",
       quantity: i.quantity || 1,
+      variantName: i.variantName || "",
       price: i.price || 0,
       image: i.image || i.thumbnail || "",
     }));
@@ -2082,6 +2084,7 @@ export const assignReturnDelivery = async (req, res) => {
     const assignMappedItems = assignReturnItemList.map((i) => ({
       name: i.name || i.productName || "",
       quantity: i.quantity || 1,
+      variantName: i.variantName || "",
       price: i.price || 0,
       image: i.image || i.thumbnail || "",
     }));

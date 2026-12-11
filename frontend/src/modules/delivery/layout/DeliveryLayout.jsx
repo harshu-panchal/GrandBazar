@@ -19,6 +19,7 @@ import {
 } from "../utils/deliveryHandledOrders";
 import { saveDeliveryPartnerLocation } from "../utils/deliveryLastLocation";
 import orderAlertSound from "@/assets/sounds/order_alert.mp3";
+import { qtyLabel } from "@shared/utils/variantLabel";
 
 /** Match server `deliverySearchExpiresAt` — progress bar + countdown stay aligned when modal opens late. */
 function secondsLeftUntilDeliveryExpiry(expiresAt) {
@@ -293,6 +294,7 @@ const DeliveryLayout = () => {
           name: i.name || i.productName || "Product",
           image: i.image || i.productImage || (Array.isArray(i.images) ? i.images[0] : "") || "",
           quantity: Number(i.quantity) || 1,
+          variantName: i.variantName || "",
           price: Number(i.price ?? i.unitPrice ?? 0),
         }))
       : [];
@@ -868,7 +870,7 @@ const DeliveryLayout = () => {
                                   </p>
                                   <div className="flex items-center justify-between mt-0.5">
                                     <span className="text-[10px] font-extrabold text-primary">
-                                      {item.quantity || 1} Unit{Number(item.quantity) > 1 ? "s" : ""}
+                                      {item.variantName ? qtyLabel(item) : `${item.quantity || 1} Unit${Number(item.quantity) > 1 ? "s" : ""}`}
                                     </span>
                                     {item.price > 0 && (
                                       <span className="text-[10px] font-semibold text-slate-500">

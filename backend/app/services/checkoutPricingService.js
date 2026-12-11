@@ -714,6 +714,7 @@ export async function buildCheckoutPricingSnapshot({
       customerState: address?.state || "",
       orderPlacedAt,
       session,
+      fulfillmentMethod: sellerFulfillmentMethod,
       deliverySettings: effectiveSettings,
       skipDeliveryFee:
         isCustomerPickup ||

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { customerApi } from "../../services/customerApi";
 import { COMPLAINT_REASONS } from "@shared/constants/complaint";
+import { nameWithVariant } from "@shared/utils/variantLabel";
 
 const MAX_PHOTOS = 4;
 
@@ -95,7 +96,7 @@ export default function ComplaintWindowModal({ order, onClose, onSubmitted }) {
               <div key={id} className="rounded-xl border p-3">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={!!sel} onChange={() => toggle(id)} />
-                  <b className="flex-1">{it.name}</b>
+                  <b className="flex-1">{nameWithVariant(it)} × {it.quantity}</b>
                   <span className="text-sm text-slate-500">₹{it.price}</span>
                 </label>
                 {sel && (

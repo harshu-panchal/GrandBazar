@@ -29,6 +29,7 @@ import {
   OWNER_TYPE,
 } from "../constants/finance.js";
 import { createLedgerEntry } from "./finance/ledgerService.js";
+import { labelWithVariant } from "../utils/orderVariantNames.js";
 
 // ---------------------------------------------------------------------------
 // Complaint Window service (BRD section 4 + "Complaint ticket – status machine").
@@ -300,7 +301,7 @@ function validateItems(order, items, config) {
     return {
       orderItemId: orderItem._id,
       product: orderItem.product || null,
-      productName: orderItem.name || "",
+      productName: labelWithVariant(orderItem.name || "", orderItem.variantName),
       quantity: orderItem.quantity || 1,
       unitPrice: orderItem.price || 0,
       reason,

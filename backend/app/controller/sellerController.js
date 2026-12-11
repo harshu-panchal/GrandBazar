@@ -387,7 +387,6 @@ export const updateSellerProfile = async (req, res) => {
       state,
       lat,
       lng,
-      radius,
       banners,
       bannerImage,
       storeVideo,
@@ -471,12 +470,9 @@ export const updateSellerProfile = async (req, res) => {
       };
     }
 
-    if (radius !== undefined) {
-      if (radius < 1 || radius > 100) {
-        return handleResponse(res, 400, "Radius must be between 1 and 100 km");
-      }
-      store.serviceRadius = Number(radius);
-    }
+    // serviceRadius is edited only on the Delivery Policy page
+    // (deliveryPolicyController.js) — this endpoint never touches it, so the
+    // two screens can't silently overwrite each other's value.
 
     const updatedStore = await store.save();
 

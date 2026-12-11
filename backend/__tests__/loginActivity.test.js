@@ -55,6 +55,13 @@ describe("LoginActivity Service and Controller tests", () => {
       }));
     });
 
+    test("recordLogin should keep an admin's other sessions active", async () => {
+      await recordLogin({ _id: "adminId123", role: "admin" }, "Admin", "127.0.0.1", "Mozilla/5.0");
+
+      expect(mockUpdateMany).not.toHaveBeenCalled();
+      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ userModel: "Admin", status: "active" }));
+    });
+
     test("updateLastActive should update lastActiveAt for the active session", async () => {
       await updateLastActive("userId123");
 

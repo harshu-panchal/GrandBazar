@@ -8,11 +8,13 @@ export const recordLogin = async (user, userModel, ipAddress, userAgent) => {
   try {
     const userId = user._id || user.id;
 
-    // Set previous active sessions for this user to logged_out
-    await LoginActivity.updateMany(
-      { userId, status: "active" },
-      { $set: { status: "logged_out" } }
-    );
+    // Admin accounts are used from several devices at once, so a new login must not end the others.
+    if (userModel !== "Admin") {
+      await LoginActivity.updateMany(
+        { userId, status: "active" },
+        { $set: { status: "logged_out" } }
+      );
+    }
 
     let role = "customer";
     if (userModel === "Seller") {

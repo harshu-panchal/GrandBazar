@@ -8,6 +8,7 @@ import Setting from "../../models/setting.js";
 import { INVOICE_TYPE } from "../../constants/finance.js";
 import { uploadRawToCloudinary, getSignedRawUrl } from "../../utils/cloudinary.js";
 import { roundCurrency } from "../../utils/money.js";
+import { labelWithVariant } from "../../utils/orderVariantNames.js";
 
 function currentFinancialYearLabel(date = new Date()) {
   // Indian financial year: April 1 - March 31.
@@ -359,7 +360,7 @@ async function buildInvoiceRecord(order, type) {
   // Line items fallback if paymentBreakdown.lineItems is empty
   let lineItems = (breakdown.lineItems || []).map((item) => ({
     productId: item.productId,
-    name: item.productName || item.name,
+    name: labelWithVariant(item.productName || item.name, item.variantName),
     quantity: item.quantity || 1,
     unitPrice: item.unitPrice || 0,
     itemSubtotal: item.itemSubtotal || 0,
@@ -383,7 +384,7 @@ async function buildInvoiceRecord(order, type) {
       const igst = isInterState ? totalTax : 0;
       return {
         productId: item.productId || item.product,
-        name: item.name || item.title || "Product",
+        name: labelWithVariant(item.name || item.title || "Product", item.variantName),
         quantity: qty,
         unitPrice: price,
         itemSubtotal: sub,

@@ -2,6 +2,7 @@ import Store from "../models/store.js";
 import Product from "../models/product.js";
 import { getPlatformDeliveryProvider } from "./finance/financeSettingsService.js";
 import { distanceMeters } from "../utils/geoUtils.js";
+import { roundCurrency } from "../utils/money.js";
 import {
   DEFAULT_AVAILABILITY,
   DEFAULT_DELIVERY_POLICY,
@@ -153,7 +154,14 @@ export function isSameDayCutoffPassed(store, now = new Date()) {
   return zoned.minutes >= cutoffMin;
 }
 
-function isWithinServiceRadius(store, customerLocation) {
+// Stored as `pickupOnlyRadius` in the DB (unchanged to avoid a migration),
+// but it now means the seller's own delivery reach: within it, Seller
+// Delivery is offered instead of Platform Delivery; beyond it, Platform
+// Delivery takes over. 0/unset = no limit, Seller Delivery is always
+// offered when the seller has it enabled.
+function isWithinSellerDeliveryRadius(store, customerLocation) {
+  const radius = Number(store.pickupOnlyRadius) || 0;
+  if (radius <= 0) return true;
   if (!customerLocation?.lat || !customerLocation?.lng) return true;
   const coords = store?.location?.coordinates;
   if (!Array.isArray(coords) || coords.length < 2) return true;
@@ -166,7 +174,6 @@ function isWithinServiceRadius(store, customerLocation) {
       Number(sellerLat),
       Number(sellerLng),
     ) / 1000;
-  const radius = Number(store.serviceRadius || 5);
   return distanceKm <= radius;
 }
 
@@ -207,10 +214,10 @@ export async function resolveDeliveryOptions({
   };
 
   const operational = isStoreOperationallyOpen(store, now);
-  const withinRadius =
-    fulfillmentType === "instant"
-      ? isWithinServiceRadius(store, customerLocation)
-      : true;
+  // Confirmed rule: the seller's own delivery radius decides which delivery
+  // METHOD is offered, not whether one is — applies to every fulfillment
+  // type (instant and scheduled/pre-order alike), not only instant.
+  const withinRadius = isWithinSellerDeliveryRadius(store, customerLocation);
 
   const options = [];
   const blockers = [];
@@ -234,35 +241,42 @@ export async function resolveDeliveryOptions({
     });
   }
 
-  if (policy.sellerDelivery) {
+  // Confirmed rule: within the seller's radius, offer Seller Delivery (never
+  // Platform Delivery alongside it) — UNLESS the seller hasn't turned Seller
+  // Delivery on at all, in which case Platform Delivery is the fallback so
+  // the customer is never left with pickup as the only delivery-adjacent
+  // option. Outside the radius, only Platform Delivery is offered; Seller
+  // Delivery never appears there regardless of the toggle, since the seller
+  // physically can't self-deliver that far.
+  const offerSellerDelivery = policy.sellerDelivery && withinRadius;
+  const offerPlatformLogistics =
+    policy.platformLogistics && (!withinRadius || !policy.sellerDelivery);
+
+  if (offerSellerDelivery) {
     const sameDayBlocked =
       fulfillmentType === "instant" && isSameDayCutoffPassed(store, now);
-    const available =
-      operational.open && withinRadius && !sameDayBlocked;
+    const available = operational.open && !sameDayBlocked;
     options.push({
       method: FULFILLMENT_METHOD.SELLER_DELIVERY,
       label: "Seller Delivery",
       available,
-      deliveryFee: null,
+      deliveryFee: roundCurrency(store.sellerDeliveryCharge || 0),
       estimatedMinutes: 45,
       reason: !operational.open
         ? operational.message
-        : !withinRadius
-          ? "Outside delivery radius"
-          : sameDayBlocked
-            ? "Same-day cutoff passed"
-            : null,
+        : sameDayBlocked
+          ? "Same-day cutoff passed"
+          : null,
     });
   }
 
-  if (policy.platformLogistics) {
+  if (offerPlatformLogistics) {
     const sameDayBlocked =
       fulfillmentType === "instant" && isSameDayCutoffPassed(store, now);
-    const available =
-      operational.open && withinRadius && !sameDayBlocked;
+    const available = operational.open && !sameDayBlocked;
     options.push({
       method: FULFILLMENT_METHOD.PLATFORM_LOGISTICS,
-      label: platformProvider === "external" ? "Platform Delivery" : "Platform Delivery",
+      label: "Platform Delivery",
       description:
         platformProvider === "external"
           ? "Delivered via platform courier partners"
@@ -272,11 +286,9 @@ export async function resolveDeliveryOptions({
       estimatedMinutes: platformProvider === "external" ? 60 : 30,
       reason: !operational.open
         ? operational.message
-        : !withinRadius
-          ? "Outside delivery radius"
-          : sameDayBlocked
-            ? "Same-day cutoff passed"
-            : null,
+        : sameDayBlocked
+          ? "Same-day cutoff passed"
+          : null,
     });
   }
 

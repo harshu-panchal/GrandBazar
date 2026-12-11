@@ -1080,7 +1080,7 @@ export async function generateOrderPaymentBreakdown({
   const storeId = sellerIds[0];
   const { owner } = await loadStoreOwnerBusinessModel(storeId, { session });
   const storePackagingQuery = Store.findById(storeId)
-    .select("packagingCharge packagingChargeEnabled shopName city state gstNumber gstExempt applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule")
+    .select("packagingCharge packagingChargeEnabled sellerDeliveryCharge shopName city state gstNumber gstExempt applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule")
     .lean();
   if (session) storePackagingQuery.session(session);
   const storeDoc = await storePackagingQuery;
@@ -1378,7 +1378,21 @@ export async function generateOrderPaymentBreakdown({
   const isSelfFulfillment =
     fulfillmentMethod === "seller_delivery" ||
     fulfillmentMethod === "customer_pickup";
-  const rawDelivery = calculateCustomerDeliveryFee(distanceKm, effectiveSettings);
+  // Seller Delivery charges the seller's own flat fee (set in their delivery
+  // policy), not the platform's distance-based formula — the seller already
+  // receives the full amount via sellerPayoutTotal below, same as before.
+  const rawDelivery =
+    fulfillmentMethod === "seller_delivery"
+      ? {
+          deliveryFeeCharged: roundCurrency(storeDoc?.sellerDeliveryCharge || 0),
+          distanceKmActual: Number(distanceKm || 0),
+          distanceKmRounded: roundCurrency(Number(distanceKm || 0)),
+          roundedExtraKm: 0,
+          mode: "seller_flat",
+          baseFee: roundCurrency(storeDoc?.sellerDeliveryCharge || 0),
+          extraFee: 0,
+        }
+      : calculateCustomerDeliveryFee(distanceKm, effectiveSettings);
   const delivery = skipDeliveryFee
     ? { ...rawDelivery, deliveryFeeCharged: 0 }
     : rawDelivery;

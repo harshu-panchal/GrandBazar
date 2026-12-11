@@ -71,6 +71,9 @@ const MapPicker = ({
   initialRadius = 5,
   maxRadius = 50,
   preferCurrentLocationOnOpen = false,
+  showRadius = true,
+  title = "Select Shop Location",
+  searchPlaceholder = "Search for your shop area...",
 }) => {
   const [center, setCenter] = useState(initialLocation || defaultCenter);
   const [marker, setMarker] = useState(initialLocation);
@@ -211,7 +214,7 @@ const MapPicker = ({
 
     clearCircleOverlay();
 
-    if (!marker) {
+    if (!marker || !showRadius) {
       return;
     }
 
@@ -232,7 +235,7 @@ const MapPicker = ({
     return () => {
       clearCircleOverlay();
     };
-  }, [isLoaded, marker, radius, clearCircleOverlay]);
+  }, [isLoaded, marker, radius, showRadius, clearCircleOverlay]);
 
   const handleConfirm = async () => {
     if (!marker) {
@@ -286,7 +289,7 @@ const MapPicker = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Select Shop Location"
+      title={title}
       size="md"
       footer={
         <div className="flex flex-wrap justify-between gap-2 w-full items-center">
@@ -322,7 +325,7 @@ const MapPicker = ({
                 }}>
                 <input
                   type="text"
-                  placeholder="Search for your shop area..."
+                  placeholder={searchPlaceholder}
                   className="flex h-8 w-full rounded-md border border-input bg-transparent pl-10 pr-2.5 py-1 text-xs shadow-sm transition-all duration-300 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </Autocomplete>
@@ -369,6 +372,7 @@ const MapPicker = ({
           )}
         </div>
 
+        {showRadius && (
         <div className="bg-gray-50 p-4 rounded-lg space-y-3">
           <div className="flex justify-between items-center">
             <label className="text-sm font-medium text-gray-700">
@@ -395,6 +399,7 @@ const MapPicker = ({
             order from you.
           </p>
         </div>
+        )}
       </div>
     </Modal>
   );

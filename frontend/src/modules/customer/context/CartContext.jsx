@@ -98,13 +98,17 @@ export const CartProvider = ({ children }) => {
   // the customer actually pays), not the seller's raw entered price — falls
   // back to raw price/salePrice only when customerPrice hasn't been
   // computed yet (e.g. a product created before the backfill ran).
+  // A single unnamed option keeps its size in `weight`, as on the order screens.
+  const sizeWithoutName = (product) =>
+    (product?.variants?.length || 0) <= 1 ? String(product?.weight || "").trim() : "";
+
   const resolveVariantPricing = (product, variantSku = "") => {
     const normalizedKey = String(variantSku || "").trim();
     if (!normalizedKey) {
       return {
         price: Number(product?.customerPrice ?? product?.price ?? 0),
         salePrice: Number(product?.customerSalePrice ?? product?.salePrice ?? 0),
-        variantName: "",
+        variantName: sizeWithoutName(product),
       };
     }
 
@@ -117,7 +121,7 @@ export const CartProvider = ({ children }) => {
     return {
       price: Number(hit?.customerPrice ?? hit?.price ?? product?.customerPrice ?? product?.price ?? 0),
       salePrice: Number(hit?.customerSalePrice ?? hit?.salePrice ?? 0),
-      variantName: String(hit?.name || "").trim(),
+      variantName: String(hit?.name || "").trim() || sizeWithoutName(product),
     };
   };
 
