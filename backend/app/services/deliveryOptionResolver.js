@@ -399,5 +399,5 @@ export async function resolveFulfillmentAtSellerAccept(order, store) {
 }
 
 export async function loadStoreForDeliveryPolicy(storeId) {
-  return Store.findById(storeId).lean();
+  return Store.findById(storeId).select("-logoUrl -banners").lean();
 }

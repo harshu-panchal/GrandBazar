@@ -267,7 +267,8 @@ const DashboardLayout = ({ children, navItems, title }) => {
             if (isOrdersFetchInFlightRef.current) return;
             isOrdersFetchInFlightRef.current = true;
             try {
-                const res = await sellerApi.getOrders();
+                // Alerts only concern pending orders; unfiltered this pulled the 25 latest orders (+summary) every 15s on every page.
+                const res = await sellerApi.getOrders({ status: 'pending', limit: 20 });
                 if (!res?.data?.success) return;
 
                 const payload = res.data.result || {};

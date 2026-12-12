@@ -55,7 +55,8 @@ export const listOwnerStores = async (req, res) => {
       return handleResponse(res, 403, "Only store owners can list stores");
     }
 
-    const stores = await loadOwnerStores(accountId);
+    // Listing needs no images (re-fetched on every tab focus); the Profile page loads them itself.
+    const stores = await loadOwnerStores(accountId, { omitImages: true });
     return handleResponse(res, 200, "Stores fetched successfully", stores);
   } catch (error) {
     return handleResponse(res, 500, error.message);

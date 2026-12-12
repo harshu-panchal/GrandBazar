@@ -42,7 +42,7 @@ export const getDeliveryOptionsForStore = async (req, res) => {
 export const getSellerDeliveryPolicy = async (req, res) => {
   try {
     const storeId = req.user?.id || req.params.storeId;
-    const store = await Store.findById(storeId).lean();
+    const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
     if (!store) return handleResponse(res, 404, "Store not found");
 
     return handleResponse(res, 200, "Delivery policy", {
@@ -225,7 +225,7 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
 export const adminGetStoreDeliveryPolicy = async (req, res) => {
   try {
     const { storeId } = req.params;
-    const store = await Store.findById(storeId).lean();
+    const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
     if (!store) return handleResponse(res, 404, "Store not found");
 
     return handleResponse(res, 200, "Store delivery policy", {

@@ -216,6 +216,7 @@ export const adminApi = {
     toggleChecklistItem: (data) => axiosInstance.put('/admin/operations/checklist', data),
     // Returns
     getReturns: (params) => axiosInstance.get('/orders/seller-returns', { params }),
+    getBadgeCounts: (params) => axiosInstance.get('/admin/badge-counts', { params }),
     getReturnDetails: (orderId) => axiosInstance.get(`/orders/${orderId}/returns`),
     approveReturn: (orderId, data) => axiosInstance.put(`/orders/returns/${orderId}/approve`, data),
     rejectReturn: (orderId, data) => axiosInstance.put(`/orders/returns/${orderId}/reject`, data),

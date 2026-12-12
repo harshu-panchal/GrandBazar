@@ -41,7 +41,7 @@ const Storefront = () => {
   const fetchProfile = async () => {
     try {
       const [profileRes, productsRes, layoutRes] = await Promise.all([
-        sellerApi.getProfile(),
+        sellerApi.getProfile({ images: 1 }),
         sellerApi.getProducts({ page: 1, limit: 100, sort: "display-asc", customerVisible: true }),
         sellerApi.getStorefrontLayout(),
       ]);

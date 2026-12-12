@@ -888,6 +888,14 @@ export async function getComplaintByOrder(orderId) {
   return getComplaintById(complaint.complaintId);
 }
 
+// Count of open complaints (optionally only those created after `createdAfter`), same filter as listComplaints({ open: true }).
+export async function countOpenComplaints({ createdAfter } = {}) {
+  const query = { status: { $in: OPEN_COMPLAINT_STATUSES }, submitType: COMPLAINT_SUBMIT_TYPE.COMPLAINT };
+  const seenAt = createdAfter ? new Date(createdAfter) : null;
+  if (seenAt && !Number.isNaN(seenAt.getTime())) query.createdAt = { $gt: seenAt };
+  return Complaint.countDocuments(query);
+}
+
 export async function listComplaints({ status, submitType, sellerId, overdue, open, createdAfter, page = 1, limit = 20 } = {}) {
   const query = {};
   if (String(open) === "true") {

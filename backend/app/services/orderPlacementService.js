@@ -111,7 +111,7 @@ async function resolveFulfillmentMethodsForCheckout({
   const grouped = groupHydratedItemsBySeller(hydratedItems);
   const map = {};
   for (const sellerId of grouped.keys()) {
-    const store = await Store.findById(sellerId).session(session || null).lean();
+    const store = await Store.findById(sellerId).select("-logoUrl -banners").session(session || null).lean();
     if (!store) continue;
     const resolved = await resolveChosenFulfillmentMethod({
       store,

@@ -87,6 +87,15 @@ function applySearchFilter(conditions, search, fields) {
   });
 }
 
+// Count-only twin of getPendingSellerApplications for sidebar badges: that one loads every pending store/owner document.
+export async function countPendingSellerApplications() {
+  const [sellerAdmin, store] = await Promise.all([
+    Seller.countDocuments(buildPendingOwnerQuery("pending")),
+    Store.countDocuments(buildPendingStoreQuery("pending")),
+  ]);
+  return { sellerAdmin, store };
+}
+
 export async function getPendingSellerApplications({
   q = "",
   status = "pending",
@@ -119,6 +128,7 @@ export async function getPendingSellerApplications({
   const [stores, owners, allPendingStores, allPendingOwners] = await Promise.all([
     wantsStores
       ? Store.find(storeQuery)
+          .select("-logoUrl -banners")
           .sort({ createdAt: -1 })
           .populate("ownerId", "name email phone businessModel")
           .lean()

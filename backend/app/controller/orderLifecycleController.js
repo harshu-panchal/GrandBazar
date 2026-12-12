@@ -72,7 +72,7 @@ import {
 export const getSellerSchedulingSettings = async (req, res) => {
   try {
     const storeId = req.user?.id || req.params.storeId;
-    const store = await Store.findById(storeId).lean();
+    const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
     if (!store) return handleResponse(res, 404, "Store not found");
     return handleResponse(res, 200, "Scheduling settings", resolveStoreSchedulingSettings(store));
   } catch (error) {
@@ -114,7 +114,7 @@ export const getAvailableDeliverySlots = async (req, res) => {
 
     // Fetch store, day order counts by window, and campaign (if applicable) in parallel
     const [store, bookedMap, campaign] = await Promise.all([
-      Store.findById(sellerId).lean(),
+      Store.findById(sellerId).select("-logoUrl -banners").lean(),
       countOrdersForDayByWindow({ sellerId, deliveryDate }),
       campaignId
         ? PreOrderCampaign.findOne({

@@ -11,7 +11,7 @@ import { handleResponse } from "../utils/helper.js";
 import getPagination from "../utils/pagination.js";
 import mongoose from "mongoose";
 import { invalidateSellerName } from "../services/entityNameCache.js";
-import { loadOwnerStores, getStoreCategoryList } from "../services/storeService.js";
+import { loadOwnerStores, getStoreCategoryList, hostImageIfDataUrl } from "../services/storeService.js";
 import {
   getOwnerAccountApplicationStatus,
   isOwnerAccountApproved,
@@ -280,14 +280,19 @@ export const requestWithdrawal = async (req, res) => {
 export const getSellerProfile = async (req, res) => {
   try {
     const storeId = req.user.id;
-    let store = await Store.findById(storeId).lean();
+    // Logo/banners are base64 (MBs) and this endpoint is polled app-wide, so only Profile/Storefront ask for them (?images=1).
+    const withImages = req.query.images === "1";
+    const accountId = req.user.accountId;
+    // Independent lookups run together; each used to be its own sequential network round trip.
+    const subscriptionP = accountId ? getSellerSubscriptionSummary(accountId) : null;
+    subscriptionP?.catch(() => {}); // may go unawaited on an early return
+    let [store, account, stores] = await Promise.all([
+      Store.findById(storeId).select(withImages ? "" : "-logoUrl -banners").lean(),
+      accountId ? Seller.findById(accountId).lean() : null,
+      accountId ? loadOwnerStores(accountId, { omitImages: true }) : [],
+    ]);
 
-    let account = null;
-    let stores = [];
-
-    if (req.user.accountId) {
-      account = await Seller.findById(req.user.accountId).lean();
-      stores = await loadOwnerStores(req.user.accountId);
+    if (accountId) {
       if (!store && stores.length > 0) {
         store = stores.find((s) => String(s._id) === String(req.user.activeStoreId))
           || stores[0];
@@ -295,7 +300,7 @@ export const getSellerProfile = async (req, res) => {
     }
 
     if (!store && req.user.accountId && account) {
-      const subscriptionSummary = await getSellerSubscriptionSummary(req.user.accountId);
+      const subscriptionSummary = await subscriptionP;
       return handleResponse(res, 200, "Seller profile fetched successfully", {
         ...account,
         account,
@@ -317,9 +322,7 @@ export const getSellerProfile = async (req, res) => {
       return handleResponse(res, 404, "Store not found");
     }
 
-    const subscriptionSummary = account
-      ? await getSellerSubscriptionSummary(account._id)
-      : null;
+    const subscriptionSummary = account ? await subscriptionP : null;
 
     const result = {
       ...store,
@@ -330,8 +333,10 @@ export const getSellerProfile = async (req, res) => {
       name: account?.name || store.shopName,
       phone: account?.phone || "",
       email: account?.email || "",
-      bannerImage: (Array.isArray(store.banners) && store.banners[0]) || store.bannerImage || "",
-      logoUrl: store.logoUrl || "",
+      ...(withImages && {
+        bannerImage: (Array.isArray(store.banners) && store.banners[0]) || store.bannerImage || "",
+        logoUrl: store.logoUrl || "",
+      }),
       isAccountApproved: isOwnerAccountApproved(account),
       accountApplicationStatus: getOwnerAccountApplicationStatus(account),
       ...(account ? formatBusinessModelPayload(account) : {}),
@@ -445,10 +450,11 @@ export const updateSellerProfile = async (req, res) => {
 
     if (shopName) store.shopName = shopName;
     if (banners !== undefined || bannerImage !== undefined) {
-      store.banners = Array.isArray(banners) ? banners : (banners ? [banners] : (bannerImage ? [bannerImage] : []));
+      const nextBanners = Array.isArray(banners) ? banners : (banners ? [banners] : (bannerImage ? [bannerImage] : []));
+      store.banners = await Promise.all(nextBanners.map((b) => hostImageIfDataUrl(b, "store-banners")));
     }
     if (storeVideo !== undefined) store.storeVideo = storeVideo;
-    if (logoUrl !== undefined) store.logoUrl = logoUrl;
+    if (logoUrl !== undefined) store.logoUrl = await hostImageIfDataUrl(logoUrl, "store-logos");
     if (description !== undefined) store.description = description;
     if (address !== undefined) store.address = address;
     if (locality !== undefined) store.locality = locality;
@@ -568,7 +574,7 @@ export const getPublicSellerProfile = async (req, res) => {
 export const getSellerDeliverySettings = async (req, res) => {
   try {
     const storeId = req.user?.id;
-    const store = await Store.findById(storeId).lean();
+    const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
     if (!store) return handleResponse(res, 404, "Store not found");
 
     const { resolveStoreDeliveryPolicy, resolveStoreAvailability } = await import(

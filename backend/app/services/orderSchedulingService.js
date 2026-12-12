@@ -124,7 +124,7 @@ export async function validateScheduleSelection({
   store: preloadedStore = null,
   bookedCount = null,
 }) {
-  const store = preloadedStore || (await Store.findById(sellerId).lean());
+  const store = preloadedStore || (await Store.findById(sellerId).select("-logoUrl -banners").lean());
   if (!store) {
     const err = new Error("Store not found");
     err.statusCode = 404;

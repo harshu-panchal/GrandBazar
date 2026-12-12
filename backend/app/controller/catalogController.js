@@ -423,13 +423,20 @@ export const getCatalogProducts = async (req, res) => {
       maxLimit: 100,
     });
 
-    const [items, total] = await Promise.all([
+    const isSeller = req.user?.role === "seller";
+    // Claimed ids are fetched alongside the page (by seller, ids only) rather than after it, saving a round trip.
+    const [items, total, claimedProducts] = await Promise.all([
       CatalogProduct.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .lean(),
       CatalogProduct.countDocuments(query),
+      isSeller
+        ? Product.find({ sellerId: req.user.id, catalogProductId: { $exists: true, $ne: null } })
+            .select("catalogProductId")
+            .lean()
+        : [],
     ]);
 
     // Enrich items category names
@@ -450,15 +457,7 @@ export const getCatalogProducts = async (req, res) => {
     );
 
     // If user is seller, mark which ones are already claimed
-    if (req.user && req.user.role === "seller" && enrichedItems.length > 0) {
-      const catalogIds = enrichedItems.map((item) => item._id);
-      const claimedProducts = await Product.find({
-        sellerId: req.user.id,
-        catalogProductId: { $in: catalogIds },
-      })
-        .select("catalogProductId")
-        .lean();
-      
+    if (isSeller && enrichedItems.length > 0) {
       const claimedSet = new Set(
         claimedProducts.map((p) => p.catalogProductId.toString())
       );

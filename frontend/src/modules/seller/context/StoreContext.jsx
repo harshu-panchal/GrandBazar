@@ -64,8 +64,7 @@ export const StoreProvider = ({ children }) => {
 
   useEffect(() => {
     if (role !== 'seller' || !isOwner) return;
-    refreshStores();
-
+    // No fetch on mount: login/profile already supply user.stores. Refresh only when the tab regains focus.
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') refreshStores();
     };

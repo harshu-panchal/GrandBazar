@@ -204,7 +204,7 @@ export const loginSeller = async (req, res) => {
         }
 
         if (seller.accountType === "staff" || seller.parentId) {
-            const store = await Store.findById(seller.parentId);
+            const store = await Store.findById(seller.parentId).select("-logoUrl -banners");
             if (!store) {
                 return handleResponse(res, 404, "Parent store not found");
             }
@@ -238,7 +238,7 @@ export const loginSeller = async (req, res) => {
         }
 
         // Owner account login
-        const stores = await loadOwnerStores(seller._id);
+        const stores = await loadOwnerStores(seller._id, { light: true });
         const activeStoreId = await pickDefaultActiveStoreId(seller, stores);
         const activeStore = stores.find((s) => String(s._id) === String(activeStoreId)) || null;
         const isAccountApproved = isOwnerAccountApproved(seller);
@@ -257,10 +257,14 @@ export const loginSeller = async (req, res) => {
             sid,
         });
 
+        // Never send the password hash (selected above for comparePassword).
+        const sellerOut = seller.toObject();
+        delete sellerOut.password;
+
         return handleResponse(res, 200, "Login successful", {
             token,
-            seller,
-            account: seller,
+            seller: sellerOut,
+            account: sellerOut,
             stores,
             activeStoreId: activeStoreId ? String(activeStoreId) : null,
             activeStore,

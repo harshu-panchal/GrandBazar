@@ -237,6 +237,8 @@ export async function fetchSellerOrdersPage({
 
   const [ordersRaw, total, summaryRows] = await Promise.all([
     Order.find(query)
+      // Seller list never shows these internal pricing/settlement blobs (~40% of the document bytes); admin still gets them.
+      .select(role === "admin" ? "" : "-pricingSnapshot -paymentBreakdown.snapshots -sellerSettlement")
       .sort({ createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit)

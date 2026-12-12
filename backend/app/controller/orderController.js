@@ -332,7 +332,9 @@ export const getSellerReturns = async (req, res) => {
     query.returnStatus = { $ne: "none" };
 
     if (status && status !== "all") {
-      query.returnStatus = status;
+      // Comma-separated list lets badge counters ask for several statuses in one cheap call.
+      const statuses = String(status).split(",").map((v) => v.trim()).filter(Boolean);
+      query.returnStatus = statuses.length > 1 ? { $in: statuses } : statuses[0] || status;
     }
 
     if (startDate || endDate) {

@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { uploadToCloudinary } from "./mediaService.js";
 import Store from "../models/store.js";
 
 export const SELLER_DOCUMENT_FIELDS = {
@@ -163,8 +164,15 @@ export async function pickDefaultActiveStoreId(account, stores = []) {
   return String(stores[0]._id);
 }
 
-export async function loadOwnerStores(ownerId) {
-  return Store.find({ ownerId }).sort({ createdAt: 1 }).lean();
+// Fields the login response needs: identity, approval status, store-switcher labels.
+// Full store docs can hold MBs of base64 logo/banners; the app refetches them via getStores.
+const LOGIN_STORE_FIELDS = "name shopName slug city locality address ownerId isActive isVerified applicationStatus rejectionReason";
+
+export async function loadOwnerStores(ownerId, { light = false, omitImages = true } = {}) {
+  const q = Store.find({ ownerId }).sort({ createdAt: 1 });
+  if (light) q.select(LOGIN_STORE_FIELDS);
+  else if (omitImages) q.select("-logoUrl -banners");
+  return q.lean();
 }
 
 // For a session scoped to one store's id (the usual shape of req.user.id —
@@ -180,7 +188,8 @@ export async function resolveSiblingStoreIds(storeId) {
   if (!storeId) return ids;
   const store = await Store.findById(storeId).select("ownerId").lean();
   if (!store?.ownerId) return ids;
-  const siblings = await loadOwnerStores(store.ownerId);
+  // ids only: full store docs carry MBs of base64 images and this runs on most seller requests.
+  const siblings = await Store.find({ ownerId: store.ownerId }).select("_id").sort({ createdAt: 1 }).lean();
   for (const s of siblings) {
     const id = String(s._id);
     if (!ids.includes(id)) ids.push(id);
@@ -351,4 +360,17 @@ export function buildStorePayloadFromBody(body = {}, uploadedDocs = {}) {
   applyCategoriesToStorePayload(payload, parseStoreCategoriesInput(body));
 
   return payload;
+}
+
+// Store logo/banners used to be saved as inline base64 (MBs per store), which made every store read slow.
+// A data URL is uploaded and replaced by its hosted URL; on upload failure the original is kept so saving still works.
+export async function hostImageIfDataUrl(value, folder = "stores") {
+  const m = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(typeof value === "string" ? value : "");
+  if (!m) return value;
+  try {
+    return await uploadToCloudinary(Buffer.from(m[2], "base64"), folder, { mimeType: m[1] });
+  } catch (err) {
+    console.warn("[hostImageIfDataUrl] upload failed, keeping inline image:", err.message);
+    return value;
+  }
 }

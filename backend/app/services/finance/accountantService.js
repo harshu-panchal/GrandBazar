@@ -209,6 +209,8 @@ export async function getOrdersGmv({ from, to, page = 1, limit = 25, sellerId, s
 
   const [rows, total] = await Promise.all([
     Order.find(match)
+      // Only the fields the rows below read; whole order docs are ~14 KB each (pricing snapshots etc.).
+      .select("shortOrderId createdAt seller customer items.name status paymentMode returnRefundAmount paymentBreakdown.productSubtotal paymentBreakdown.cgstTotal paymentBreakdown.sgstTotal paymentBreakdown.igstTotal paymentBreakdown.deliveryFeeCharged paymentBreakdown.weatherSurchargeAmount paymentBreakdown.packingFeeCharged paymentBreakdown.productPackagingChargeAmount paymentBreakdown.grandTotal")
       .populate("customer", "name phone")
       .populate("seller", "shopName")
       .sort({ createdAt: -1 })

@@ -42,7 +42,10 @@ export const listCampaigns = async (req, res) => {
         { description: { $regex: search, $options: "i" } },
       ];
     }
-    const campaigns = await RewardCampaign.find(query).sort({ priority: 1, createdAt: -1 }).lean();
+    const q = RewardCampaign.find(query).sort({ priority: 1, createdAt: -1 });
+    // brief=1: list views (operations console) only need the row label, not rules/budget blobs.
+    if (req.query.brief) q.select("name campaignType status");
+    const campaigns = await q.lean();
     return handleResponse(res, 200, "Campaigns fetched", campaigns);
   } catch (error) {
     return handleResponse(res, 500, error.message);

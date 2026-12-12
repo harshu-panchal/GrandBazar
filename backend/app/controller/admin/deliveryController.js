@@ -152,10 +152,12 @@ export const getActiveFleet = async (req, res) => {
 
     const [activeOrders, total] = await Promise.all([
       Order.find(query)
+        // The fleet rows never show money/items; those blobs are most of each order document.
+        .select("-pricingSnapshot -paymentBreakdown -sellerSettlement -items")
         .sort({ updatedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .populate("deliveryBoy", "name phone documents vehicleType")
+        .populate("deliveryBoy", "name phone documents.profileImage vehicleType")
         .populate("seller", "shopName address name")
         .populate("customer", "name phone")
         .lean(),

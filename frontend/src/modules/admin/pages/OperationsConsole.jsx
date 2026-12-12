@@ -364,7 +364,7 @@ const OperationsConsole = () => {
         adminApi.getOperationsAuditLog({ limit: 10 }),
         wantsApprovals ? adminApi.getOperationsApprovals({ status: "pending", limit: 10 }) : Promise.resolve(null),
         adminApi.getExceptionQueue(),
-        canCampaigns ? adminApi.getRewardCampaigns() : Promise.resolve(null),
+        canCampaigns ? adminApi.getRewardCampaigns({ brief: 1 }) : Promise.resolve(null),
       ]);
 
       if (unassignedRes.status === "fulfilled" && unassignedRes.value?.data?.success) {

@@ -171,6 +171,7 @@ import {
     getOperatorAuditLogController,
 } from "../controller/admin/operationsController.js";
 import { getAdminCallLogsController } from "../controller/operatorCallController.js";
+import { getBadgeCounts } from "../controller/admin/badgeCountsController.js";
 import { getChecklist, toggleChecklistItem } from "../controller/admin/operatorChecklistController.js";
 import {
     listCityBillingConfigsController,
@@ -447,6 +448,7 @@ router.get("/sellers", verifyToken, allowRoles("admin"), checkAdminPermission("s
 router.get("/sellers/locations", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellerLocations);
 router.get("/sellers/active", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getActiveSellers);
 router.get("/sellers/active/:id", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getActiveSellerById);
+router.get("/badge-counts", verifyToken, allowRoles("admin"), getBadgeCounts);
 router.get("/sellers/pending", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getPendingSellers);
 router.post("/sellers/create", verifyToken, allowRoles("admin"), checkAdminPermission("sellers.write"), createVendorAccount);
 router.put("/sellers/:id/store-setup", verifyToken, allowRoles("admin"), checkAdminPermission("sellers.write"), updateSellerStoreSetup);

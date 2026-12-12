@@ -202,10 +202,36 @@ export function wildcardToRegex(q) {
 }
 
 // ---- list -----------------------------------------------------------------
+const LIST_FIELDS = "orderId shortOrderId deliveredAt customer seller address.phone items.name complaintRef settlementStatus financeFlags paymentStatus payment status workflowStatus sellerSettlement paymentBreakdown.sellerPayoutTotal";
+
 export async function listSettlements({ q = "", sort = "date", dir = "desc", page = 1, limit = 20 } = {}) {
   const { windowHours } = await loadConfig();
-  const orders = await Order.find({ deliveredAt: { $ne: null } })
-    .select("orderId shortOrderId deliveredAt customer seller address items complaintRef settlementStatus financeFlags paymentStatus payment status workflowStatus sellerSettlement paymentBreakdown")
+  const base = { deliveredAt: { $ne: null } };
+
+  // Default view (no search, sorted by date): the database sorts and pages, so only one page of orders is read.
+  // shortcut: other sorts (amount, name, reviewed...) and search are derived per row, so they still load every
+  // delivered order and sort in memory; upgrade by storing those values on the order when that gets slow.
+  if (!(q && q.trim()) && sort === "date") {
+    const size = Math.max(1, Number(limit));
+    const pageNo = Math.max(1, Number(page));
+    const factor = dir === "asc" ? 1 : -1;
+    const [pageOrders, total] = await Promise.all([
+      Order.find(base)
+        .select(LIST_FIELDS)
+        .sort({ deliveredAt: factor, _id: factor })
+        .skip((pageNo - 1) * size)
+        .limit(size)
+        .populate("customer", "name phone")
+        .populate("seller", "shopName")
+        .lean(),
+      Order.countDocuments(base),
+    ]);
+    const map = await loadComplaintMap(pageOrders);
+    return { items: pageOrders.map((o) => stripInternal(buildRow(o, map, windowHours))), total, page: pageNo, limit: Number(limit) };
+  }
+
+  const orders = await Order.find(base)
+    .select(LIST_FIELDS)
     .populate("customer", "name phone")
     .populate("seller", "shopName")
     .lean();

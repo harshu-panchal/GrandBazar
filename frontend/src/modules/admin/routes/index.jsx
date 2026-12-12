@@ -423,110 +423,35 @@ const AdminRoutes = () => {
     };
   }, [location.pathname, complaintSeenKey]);
 
+  // One request feeds every sidebar badge (it used to be five list requests); the server nulls counts the caller may not see.
+  // Depends on primitives, not hasPermission/pathname, which change identity on navigation and refired the fetch.
+  const onComplaintsPage = location.pathname === "/admin/complaints";
   React.useEffect(() => {
-    if (!hasPermission("orders")) return undefined;
     let cancelled = false;
-    const fetchOpenComplaintCount = async () => {
-      if (location.pathname === "/admin/complaints") {
-        if (!cancelled) setOpenComplaintCount(0);
-        return;
-      }
+    const fetchBadgeCounts = async () => {
       try {
-        const createdAfter = localStorage.getItem(complaintSeenKey) || undefined;
-        const res = await adminApi.listComplaints({ open: true, createdAfter, page: 1, limit: 1 });
-        const total = Number(res?.data?.result?.total ?? 0);
-        if (!cancelled) setOpenComplaintCount(Number.isFinite(total) ? total : 0);
+        const complaintsAfter = localStorage.getItem(complaintSeenKey) || undefined;
+        const res = await adminApi.getBadgeCounts({ complaintsAfter });
+        const c = res?.data?.result || {};
+        if (cancelled) return;
+        const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        if (c.pendingDelivery != null) setPendingDeliveryCount(n(c.pendingDelivery));
+        if (c.pendingSellerAdmin != null) setPendingSellerAdminCount(n(c.pendingSellerAdmin));
+        if (c.pendingSellerShop != null) setPendingSellerShopCount(n(c.pendingSellerShop));
+        if (c.pendingReturns != null) setPendingReturnCount(n(c.pendingReturns));
+        if (c.openComplaints != null) setOpenComplaintCount(onComplaintsPage ? 0 : n(c.openComplaints));
       } catch {
-        // Non-fatal — the sidebar remains usable if the counter request fails.
+        // Non-fatal — badges stay at their last known values.
       }
     };
-    fetchOpenComplaintCount();
-    const poll = setInterval(fetchOpenComplaintCount, 20000);
-    return () => {
-      cancelled = true;
-      clearInterval(poll);
-    };
-  }, [hasPermission, location.pathname, complaintSeenKey]);
-
-  React.useEffect(() => {
-    if (!hasPermission("delivery")) return undefined;
-    let cancelled = false;
-    const fetchPendingCount = async () => {
-      try {
-        const res = await adminApi.getDeliveryPartners({ verified: "false", limit: 1 });
-        const total = Number(res?.data?.result?.total ?? 0);
-        if (!cancelled) setPendingDeliveryCount(Number.isFinite(total) ? total : 0);
-      } catch {
-        // Non-fatal — badge just stays at its last known value.
-      }
-    };
-    fetchPendingCount();
-    const poll = setInterval(fetchPendingCount, 60000);
-    return () => {
-      cancelled = true;
-      clearInterval(poll);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSuperAdminOrAdmin]);
-
-  React.useEffect(() => {
-    if (!hasPermission("sellers")) return undefined;
-    let cancelled = false;
-    // Counted per type, because the two now live on separate screens: a
-    // single combined total would badge one list with the other's backlog.
-    const fetchPendingSellerCount = async () => {
-      try {
-        const [adminRes, shopRes] = await Promise.all([
-          adminApi.getPendingSellers({ limit: 1, applicationType: "seller_admin" }),
-          adminApi.getPendingSellers({ limit: 1, applicationType: "store" }),
-        ]);
-        const toCount = (res) => {
-          const total = Number(res?.data?.result?.total ?? 0);
-          return Number.isFinite(total) ? total : 0;
-        };
-        if (!cancelled) {
-          setPendingSellerAdminCount(toCount(adminRes));
-          setPendingSellerShopCount(toCount(shopRes));
-        }
-      } catch {
-        // Non-fatal — badge just stays at its last known value.
-      }
-    };
-    fetchPendingSellerCount();
-    const poll = setInterval(fetchPendingSellerCount, 60000);
-    return () => {
-      cancelled = true;
-      clearInterval(poll);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSuperAdminOrAdmin]);
-
-  React.useEffect(() => {
-    if (!hasPermission("orders")) return undefined;
-    let cancelled = false;
-    const fetchPendingReturnCount = async () => {
-      try {
-        const res = await adminApi.getReturns();
-        const payload = res?.data?.result || {};
-        const items = Array.isArray(payload.items)
-          ? payload.items
-          : res?.data?.results || [];
-        const count = items.filter(
-          (r) => r.returnStatus === "return_requested" || r.returnStatus === "returned"
-        ).length;
-        if (!cancelled) setPendingReturnCount(count);
-      } catch {
-        // Non-fatal — badge just stays at its last known value.
-      }
-    };
-    fetchPendingReturnCount();
-    const poll = setInterval(fetchPendingReturnCount, 60000);
+    fetchBadgeCounts();
+    const poll = setInterval(fetchBadgeCounts, 30000);
     const getToken = () => localStorage.getItem("auth_admin");
     let refreshTimer = null;
     const unsubscribe = onOrderStatusUpdate(getToken, (payload) => {
       if (!payload?.returnStatus) return;
       clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(fetchPendingReturnCount, 250);
+      refreshTimer = setTimeout(fetchBadgeCounts, 250);
     });
     return () => {
       cancelled = true;
@@ -534,8 +459,7 @@ const AdminRoutes = () => {
       clearTimeout(refreshTimer);
       unsubscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSuperAdminOrAdmin]);
+  }, [onComplaintsPage, complaintSeenKey]);
 
   const navItemsWithBadges = React.useMemo(() => {
     const allowed = user?.allowedPermissions || [];

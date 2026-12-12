@@ -187,11 +187,14 @@ const SellerRoutes = () => {
     };
   }, [location.pathname, complaintSeenKey]);
 
+  // Primitives, not hasPermission/pathname: those change identity on every profile refresh/navigation and refired the fetch.
+  const canSeeComplaints = hasPermission("orders");
+  const onComplaintsPage = location.pathname === "/seller/complaints";
   React.useEffect(() => {
-    if (!hasPermission("orders")) return undefined;
+    if (!canSeeComplaints) return undefined;
     let cancelled = false;
     const fetchOpenComplaintCount = async () => {
-      if (location.pathname === "/seller/complaints") {
+      if (onComplaintsPage) {
         if (!cancelled) setOpenComplaintCount(0);
         return;
       }
@@ -210,7 +213,7 @@ const SellerRoutes = () => {
       cancelled = true;
       clearInterval(poll);
     };
-  }, [hasPermission, location.pathname, complaintSeenKey]);
+  }, [canSeeComplaints, onComplaintsPage, complaintSeenKey]);
 
   const filteredNavItems = React.useMemo(() => {
     return navItems.filter((item) => {

@@ -437,19 +437,10 @@ export const getSellerEarnings = async (req, res) => {
             .filter(id => mongoose.Types.ObjectId.isValid(id))
             .map(id => new mongoose.Types.ObjectId(id));
 
-        const platformSettings = await Setting.findOne({}).select("sellerSettlementModuleEnabled").lean();
-        const moduleEnabled = platformSettings?.sellerSettlementModuleEnabled !== false;
-        if (!moduleEnabled) {
-            return handleResponse(res, 200, "Settlement module disabled by admin", {
-                moduleEnabled: false,
-                balances: null,
-                monthlyChart: [],
-                ledger: [],
-            });
-        }
-
-        // Query transactions matching all candidate IDs (Store and Seller)
-        const transactions = await Transaction.find({
+        // Independent reads are started together instead of one network round trip after another.
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+        const transactionsP = Transaction.find({
             user: { $in: candidateOids },
             userModel: { $in: ['Seller', 'Store'] }
         })
@@ -457,37 +448,18 @@ export const getSellerEarnings = async (req, res) => {
             .populate({
                 path: "order",
                 select:
-                    "orderId shortOrderId status workflowStatus workflowVersion returnStatus disputeRef cancellationRequest pricing payment address paymentBreakdown items createdAt customer settlementStatus financeFlags",
+                    // Only the sub-fields the ledger rows below read; whole paymentBreakdown/items are ~10x larger.
+                    "orderId shortOrderId status workflowStatus workflowVersion returnStatus disputeRef cancellationRequest pricing payment address.name address.phone isBulkOrder createdAt customer settlementStatus financeFlags paymentBreakdown.sellerPayoutTotal paymentBreakdown.productSubtotal paymentBreakdown.adminProductCommissionTotal paymentBreakdown.packagingChargeAmount paymentBreakdown.productPackagingChargeAmount paymentBreakdown.taxTotal paymentBreakdown.isBulkOrder items.name items.quantity",
                 populate: {
                     path: "customer",
                     select: "name phone email",
                 },
-            });
-
-        const settledBalance = transactions
-            .filter(t => t.status === 'Settled')
-            .reduce((acc, t) => acc + t.amount, 0);
-
-        const pendingPayouts = transactions
-            .filter(t => t.type === 'Withdrawal' && (t.status === 'Pending' || t.status === 'Processing'))
-            .reduce((acc, t) => acc + Math.abs(t.amount), 0);
-
-        // Fetch wallets for live balance (checking all candidate store/seller owner IDs)
-        const wallets = await Wallet.find({
+            }).lean().exec();
+        const walletsP = Wallet.find({
             ownerType: 'SELLER',
             ownerId: { $in: candidateOids }
-        });
-        const totalWalletAvailable = wallets.reduce((acc, w) => acc + Number(w.availableBalance || 0), 0);
-        const onHoldBalance = wallets.reduce((acc, w) => acc + Number(w.pendingBalance || 0), 0);
-        const codCommissionDue = wallets.reduce((acc, w) => acc + Number(w.codCommissionDue || 0), 0);
-        // Net of pending/processing withdrawal requests, matching what requestWithdrawal allows
-        const liveAvailableBalance = Math.max(
-            0,
-            (wallets.length > 0 ? totalWalletAvailable : settledBalance) - pendingPayouts,
-        );
-
-        // "Total Revenue": Seller's true earnings (sellerPayoutTotal), net of cancelled and refunded items
-        const [orderRevenueAgg] = await Order.aggregate([
+        }).lean().exec();
+        const orderRevenueP = Order.aggregate([
             {
                 $match: {
                     seller: { $in: candidateOids },
@@ -542,18 +514,8 @@ export const getSellerEarnings = async (req, res) => {
                     },
                 },
             },
-        ]);
-        const totalRevenue = Math.max(0, Number(orderRevenueAgg?.totalRevenue || 0));
-
-        const totalWithdrawn = transactions
-            .filter(t => t.type === 'Withdrawal' && t.status === 'Settled')
-            .reduce((acc, t) => acc + Math.abs(t.amount), 0);
-
-        // Monthly Revenue Aggregation (Last 6 Months)
-        const sixMonthsAgo = new Date();
-        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-        const monthlyAggregation = await Transaction.aggregate([
+        ]).exec();
+        const monthlyP = Transaction.aggregate([
             {
                 $match: {
                     user: { $in: candidateOids },
@@ -569,7 +531,53 @@ export const getSellerEarnings = async (req, res) => {
                 }
             },
             { $sort: { _id: 1 } }
-        ]);
+        ]).exec();
+        // Early return below may skip awaiting these; swallow here so a rejection cannot become an unhandled one.
+        [transactionsP, walletsP, orderRevenueP, monthlyP].forEach((q) => q.catch(() => {}));
+        const platformSettings = await Setting.findOne({}).select("sellerSettlementModuleEnabled").lean();
+        const moduleEnabled = platformSettings?.sellerSettlementModuleEnabled !== false;
+        if (!moduleEnabled) {
+            return handleResponse(res, 200, "Settlement module disabled by admin", {
+                moduleEnabled: false,
+                balances: null,
+                monthlyChart: [],
+                ledger: [],
+            });
+        }
+
+        // Query transactions matching all candidate IDs (Store and Seller)
+        const transactions = await transactionsP;
+
+        const settledBalance = transactions
+            .filter(t => t.status === 'Settled')
+            .reduce((acc, t) => acc + t.amount, 0);
+
+        const pendingPayouts = transactions
+            .filter(t => t.type === 'Withdrawal' && (t.status === 'Pending' || t.status === 'Processing'))
+            .reduce((acc, t) => acc + Math.abs(t.amount), 0);
+
+        // Fetch wallets for live balance (checking all candidate store/seller owner IDs)
+        const wallets = await walletsP;
+        const totalWalletAvailable = wallets.reduce((acc, w) => acc + Number(w.availableBalance || 0), 0);
+        const onHoldBalance = wallets.reduce((acc, w) => acc + Number(w.pendingBalance || 0), 0);
+        const codCommissionDue = wallets.reduce((acc, w) => acc + Number(w.codCommissionDue || 0), 0);
+        // Net of pending/processing withdrawal requests, matching what requestWithdrawal allows
+        const liveAvailableBalance = Math.max(
+            0,
+            (wallets.length > 0 ? totalWalletAvailable : settledBalance) - pendingPayouts,
+        );
+
+        // "Total Revenue": Seller's true earnings (sellerPayoutTotal), net of cancelled and refunded items
+        const [orderRevenueAgg] = await orderRevenueP;
+        const totalRevenue = Math.max(0, Number(orderRevenueAgg?.totalRevenue || 0));
+
+        const totalWithdrawn = transactions
+            .filter(t => t.type === 'Withdrawal' && t.status === 'Settled')
+            .reduce((acc, t) => acc + Math.abs(t.amount), 0);
+
+        // Monthly Revenue Aggregation (Last 6 Months)
+
+        const monthlyAggregation = await monthlyP;
 
         const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
         const chartData = [];

@@ -68,7 +68,7 @@ async function resolveTargetStoreId(req, res, storeIdFromBody) {
   }
 
   const targetStoreId = storeIdFromBody || req.user.id;
-  const store = await Store.findOne({ _id: targetStoreId, ownerId: accountId }).lean();
+  const store = await Store.findOne({ _id: targetStoreId, ownerId: accountId }).select("-logoUrl -banners").lean();
   if (!store) {
     return { error: handleResponse(res, 404, "Store not found or access denied") };
   }

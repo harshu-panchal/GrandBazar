@@ -193,7 +193,7 @@ export async function deleteCatalogBundle(bundleId) {
 }
 
 export async function getAvailableBundlesForStore(storeId) {
-  const store = await Store.findById(storeId).lean();
+  const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
   if (!store) {
     throw new Error("Store not found");
   }
@@ -242,7 +242,7 @@ export async function importBundlesForStore({
   bundleIds,
   accountId,
 }) {
-  const store = await Store.findById(storeId).lean();
+  const store = await Store.findById(storeId).select("-logoUrl -banners").lean();
   if (!store) {
     throw new Error("Store not found");
   }

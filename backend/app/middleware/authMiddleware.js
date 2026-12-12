@@ -43,7 +43,7 @@ async function resolveSellerStoreRecord(req) {
     return null;
   }
 
-  const stores = await loadOwnerStores(ownerId);
+  const stores = await loadOwnerStores(ownerId, { omitImages: true });
   if (!stores.length) {
     return null;
   }
@@ -243,7 +243,9 @@ export const resolveActiveStore = async (req, res, next) => {
     const store = await Store.findOne({
       _id: headerStoreId,
       ownerId: req.user.accountId,
-    }).lean();
+    })
+      .select("-logoUrl -banners")
+      .lean();
 
     if (!store) {
       return next();
@@ -274,11 +276,19 @@ export const requireApprovedSeller = async (req, res, next) => {
     // already had an approved store must still be blocked here — without
     // this, resolving an already-approved store below would let every
     // request through even though the account itself is no longer valid.
+    // Owner and store lookups are independent: run them together (each is a network round trip).
+    // businessModel fields ride along so requireBusinessModelChosen/requireSellerOperational need no query of their own.
+    const [owner, resolved] = await Promise.all([
+      req.user.accountId
+        ? Seller.findById(req.user.accountId)
+            .select("applicationStatus isVerified isActive rejectionReason businessModel businessModelChosenAt")
+            .lean()
+        : null,
+      resolveSellerStoreRecord(req),
+    ]);
     if (req.user.accountId) {
-      const owner = await Seller.findById(req.user.accountId)
-        .select("applicationStatus isVerified isActive rejectionReason")
-        .lean();
       if (owner) {
+        req._sellerBusinessModelDoc = { ...owner, _ownerId: req.user.accountId };
         const ownerStatus =
           owner.applicationStatus || (owner.isVerified ? "approved" : "pending");
         if (ownerStatus === "rejected" || owner.isActive === false) {
@@ -295,7 +305,6 @@ export const requireApprovedSeller = async (req, res, next) => {
       }
     }
 
-    const resolved = await resolveSellerStoreRecord(req);
     if (!resolved?.store) {
       return handleResponse(res, 403, "No store found for this seller account.", {
         applicationStatus: "pending",

@@ -81,6 +81,8 @@ function verifyPendingToken(token) {
 // provisions everything else risks locking the whole platform out if email
 // isn't configured yet.
 export async function adminRequiresTwoFactor(admin) {
+  // Local-dev escape hatch; never honoured in production, so the mandatory-2FA rule below stays intact there.
+  if (process.env.NODE_ENV !== "production" && process.env.DISABLE_ADMIN_2FA === "true") return false;
   // Confirmed requirement: 2FA is mandatory for root Admin and superadmin,
   // and for any custom role (L3/L4 operators) the platform owner flags with
   // AdminRole.requiresTwoFactor — root "admin" was previously exempt unless

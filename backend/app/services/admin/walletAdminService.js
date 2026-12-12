@@ -111,6 +111,7 @@ export async function getSellerTransactionsData({ page, limit, skip, sellerId, s
     query.user = { $in: Array.from(ids) };
   }
 
+  const totalP = Transaction.countDocuments(query).exec();
   const transactions = await Transaction.find(query)
     // NOTE: these Transaction docs are labeled userModel:"Seller" but "user" actually
     // holds a Store _id (see orderPlacementService.js) — refPath("Seller") would look
@@ -126,7 +127,8 @@ export async function getSellerTransactionsData({ page, limit, skip, sellerId, s
       // Was "orderId pricing" only — paymentBreakdown/isBulkOrder were never
       // sent, so the admin UI's commission/tax/packaging/bulk-order fields
       // (which read from paymentBreakdown) were silently always zero/false.
-      select: "orderId pricing paymentBreakdown isBulkOrder items",
+      // paymentBreakdown narrowed to what SellerTransactions.jsx reads (the full blob incl. pricing snapshots is large).
+      select: "orderId pricing isBulkOrder items paymentBreakdown.lineItems paymentBreakdown.adminProductCommissionTotal paymentBreakdown.taxTotal paymentBreakdown.packagingChargeAmount paymentBreakdown.isBulkOrder",
       populate: {
         path: "items.product",
         select: "name",
@@ -137,7 +139,7 @@ export async function getSellerTransactionsData({ page, limit, skip, sellerId, s
     .limit(limit)
     .lean();
 
-  const total = await Transaction.countDocuments(query);
+  const total = await totalP;
 
   return {
     items: transactions,

@@ -139,7 +139,7 @@ const SellerProfile = () => {
 
   const fetchProfile = async () => {
     try {
-      const response = await sellerApi.getProfile();
+      const response = await sellerApi.getProfile({ images: 1 });
       const data = response.data.result;
       setProfile(data);
       setFormData({

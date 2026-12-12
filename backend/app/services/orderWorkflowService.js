@@ -520,7 +520,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
     .select("logisticsMode workflowStatus fulfillmentType schedule fulfillmentMethod fulfillmentMeta")
     .lean();
 
-  const store = await Store.findById(sellerId).lean();
+  const store = await Store.findById(sellerId).select("-logoUrl -banners").lean();
   const acceptResolution = await resolveFulfillmentAtSellerAccept(existingOrder, store);
   const fulfillmentMethod =
     acceptResolution.fulfillmentMethod ||
@@ -1905,7 +1905,7 @@ export async function processDeliveryTimeoutJob({ orderId, attempt }) {
   }).lean();
 
   if (orderForFallback) {
-    const store = await Store.findById(orderForFallback.seller).lean();
+    const store = await Store.findById(orderForFallback.seller).select("-logoUrl -banners").lean();
     const policy = resolveStoreDeliveryPolicy(store || {});
 
     if (
