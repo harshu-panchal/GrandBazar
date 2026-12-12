@@ -10,6 +10,7 @@ import {
   fulfillmentMethodToLogisticsMode,
 } from "../constants/deliveryPolicy.js";
 import { DEFAULT_STORE_TIMEZONE } from "../constants/orderWorkflow.js";
+import { combineDateAndWindowStart } from "../utils/scheduleDateUtils.js";
 
 function parseTimeToMinutes(timeStr) {
   const [h, m] = String(timeStr || "00:00").split(":").map(Number);
@@ -368,7 +369,11 @@ export async function resolveChosenFulfillmentMethod({
  */
 export async function resolveFulfillmentAtSellerAccept(order, store) {
   const policy = resolveStoreDeliveryPolicy(store);
-  const operational = isStoreOperationallyOpen(store);
+  // A scheduled order accepted tonight is judged at its slot, not "now".
+  const slotStart = order.schedule?.deliveryDate && order.schedule?.windowStart
+    ? combineDateAndWindowStart(order.schedule.deliveryDate, order.schedule.windowStart, order.schedule.timezone || store.timezone)
+    : undefined;
+  const operational = isStoreOperationallyOpen(store, slotStart);
   const platformProvider = await getPlatformDeliveryProvider();
   let fulfillmentMethod = order.fulfillmentMethod;
   let logisticsMode = order.logisticsMode;

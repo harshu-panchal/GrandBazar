@@ -1910,7 +1910,6 @@ export const updateProduct = async (req, res) => {
    rewrites every commission field (and re-approves the product), so a
    partial body would silently wipe commissions.
 ================================ */
-const BULK_GST_SLABS = [0, 5, 12, 18, 28];
 
 export const bulkUpdateProductsAdmin = async (req, res) => {
   try {
@@ -1976,8 +1975,8 @@ export const bulkUpdateProductsAdmin = async (req, res) => {
         set.gstSlabOverride = null;
       } else {
         const slab = Number(body.gstSlabOverride);
-        if (!BULK_GST_SLABS.includes(slab)) {
-          return handleResponse(res, 400, `GST slab must be one of: ${BULK_GST_SLABS.join(", ")}`);
+        if (!Number.isFinite(slab) || slab < 0 || slab > 100) {
+          return handleResponse(res, 400, "GST must be a number between 0 and 100");
         }
         set.gstSlabOverride = slab;
       }

@@ -55,6 +55,8 @@ export const createPhoneOrderForCustomer = async (req, res) => {
 
     const result = await placePhoneOrderForCustomer({
       customerPhone: validated.customerPhone,
+      customerName: validated.customerName,
+      customerEmail: validated.customerEmail,
       items: validated.items,
       address: validated.address,
       notifyVia: validated.notifyVia,

@@ -318,6 +318,7 @@ export async function verifyCustomerOtpCode({
   }
 
   customer.isVerified = true;
+  customer.isGuest = false; // claims a phone-order guest account, keeping its orders
   customer.otpHash = undefined;
   customer.otpExpiresAt = undefined;
   customer.otpFailedAttempts = 0;

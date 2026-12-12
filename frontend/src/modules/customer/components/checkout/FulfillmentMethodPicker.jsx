@@ -27,6 +27,11 @@ export default function FulfillmentMethodPicker({
   customerLocation,
   value,
   onChange,
+  deliveryDate,
+  windowLabel,
+  // Fired when "Deliver now" can't work (shop closed / same-day cutoff) but
+  // a later scheduled slot might; the parent switches to Schedule.
+  onInstantUnavailable,
 }) {
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -44,6 +49,10 @@ export default function FulfillmentMethodPicker({
           fulfillmentType,
           productIds: productIds.join(","),
         };
+        if (fulfillmentType === "scheduled" && deliveryDate && windowLabel) {
+          params.deliveryDate = deliveryDate;
+          params.windowLabel = windowLabel;
+        }
         if (customerLocation?.lat && customerLocation?.lng) {
           params.lat = customerLocation.lat;
           params.lng = customerLocation.lng;
@@ -54,6 +63,15 @@ export default function FulfillmentMethodPicker({
         const list = data?.options || [];
         setOptions(list);
         setBlockers(data?.operational?.open === false ? [data.operational] : []);
+
+        // Inactive / manually closed shops can't take scheduled orders either.
+        if (
+          fulfillmentType === "instant" &&
+          data?.hasAnyOption === false &&
+          !["store_inactive", "store_closed"].includes(data?.operational?.reason)
+        ) {
+          onInstantUnavailable?.(data?.operational?.message || "Same-day delivery is closed");
+        }
 
         const available = list.filter((o) => o.available);
         if (available.length && !available.some((o) => o.method === value)) {
@@ -70,7 +88,7 @@ export default function FulfillmentMethodPicker({
     return () => {
       cancelled = true;
     };
-  }, [sellerId, fulfillmentType, productIds.join(","), customerLocation?.lat, customerLocation?.lng]);
+  }, [sellerId, fulfillmentType, productIds.join(","), customerLocation?.lat, customerLocation?.lng, deliveryDate, windowLabel]);
 
   if (!sellerId) return null;
 

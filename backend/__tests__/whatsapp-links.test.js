@@ -1,6 +1,9 @@
+import { jest } from "@jest/globals";
 import jwt from "jsonwebtoken";
-import { sendWhatsappTemplate, mapWhatsappFailure } from "../app/services/bhashWhatsappService.js";
+import { sendWhatsappTemplate, mapWhatsappFailure, displayOrderId } from "../app/services/bhashWhatsappService.js";
 import { getPublicTracking, signOrderTrackingToken } from "../app/services/orderTrackingLinkService.js";
+import { signPhoneOrderPayLinkToken, verifyPhoneOrderPayLinkToken } from "../app/services/paymentService.js";
+import { verifyShort } from "../app/utils/shortToken.js";
 
 describe("bhashWhatsappService", () => {
   beforeEach(() => {
@@ -24,10 +27,44 @@ describe("bhashWhatsappService", () => {
     expect(mapWhatsappFailure("template not found")).toMatch(/template/);
   });
 
+  test("displayOrderId uses the short id shown in the panels, else the last 8 chars", () => {
+    expect(displayOrderId({ shortOrderId: "w9g40thp", orderId: "ORD-01M9MKAMJERT325R9KY9RFR84R" })).toBe("W9G40THP");
+    expect(displayOrderId({ orderId: "ORD-01M9MKAMJERT325R9KY9RFR84R" })).toBe("Y9RFR84R");
+    expect(displayOrderId(null)).toBe("");
+  });
+
   test("tracking endpoint rejects tokens with another purpose", async () => {
     const payToken = jwt.sign({ orderId: "X", purpose: "phone_order_pay_link" }, "test-secret");
     await expect(getPublicTracking(payToken)).rejects.toMatchObject({ statusCode: 400 });
     await expect(getPublicTracking("garbage")).rejects.toMatchObject({ statusCode: 400 });
-    expect(jwt.verify(signOrderTrackingToken("ORD1"), "test-secret").purpose).toBe("order_track");
+    expect(verifyShort("order_track", signOrderTrackingToken("ORD1")).toString()).toBe("ORD1");
+  });
+});
+
+describe("compact link tokens", () => {
+  const customerId = "69b1c3f005dee67375879af1";
+  beforeEach(() => {
+    process.env.JWT_SECRET = "test-secret";
+  });
+
+  test("pay link round-trips and is much shorter than a JWT", () => {
+    const token = signPhoneOrderPayLinkToken({ orderRef: "ORD-01M9MM86YP3ZPTBHQ9THXDVEG8", customerId });
+    expect(verifyPhoneOrderPayLinkToken(token)).toEqual({ orderRef: "ORD-01M9MM86YP3ZPTBHQ9THXDVEG8", customerId });
+    expect(token.length).toBeLessThan(90);
+  });
+
+  test("pay link rejects tampering, other purposes and expiry", () => {
+    const token = signPhoneOrderPayLinkToken({ orderRef: "ORD1", customerId });
+    const flipped = token.slice(0, -2) + (token.endsWith("AA") ? "BB" : "AA");
+    expect(() => verifyPhoneOrderPayLinkToken(flipped)).toThrow(/invalid/);
+    expect(() => verifyPhoneOrderPayLinkToken(signOrderTrackingToken("ORD1"))).toThrow(/invalid/);
+    jest.useFakeTimers().setSystemTime(Date.now() + 31 * 60 * 1000);
+    expect(() => verifyPhoneOrderPayLinkToken(token)).toThrow(/expired/);
+    jest.useRealTimers();
+  });
+
+  test("links sent before the compact format (JWTs) still verify", () => {
+    const legacy = jwt.sign({ orderRef: "ORD1", customerId, purpose: "phone_order_pay_link" }, "test-secret", { expiresIn: "30m" });
+    expect(verifyPhoneOrderPayLinkToken(legacy)).toEqual({ orderRef: "ORD1", customerId });
   });
 });

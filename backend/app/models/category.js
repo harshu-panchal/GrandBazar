@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import {
   ALL_COMMISSION_FIXED_RULES,
   ALL_COMMISSION_TYPES,
-  ALL_GST_SLABS,
   ALL_HANDLING_FEE_TYPES,
 } from "../constants/finance.js";
 
@@ -121,7 +120,8 @@ const categorySchema = new mongoose.Schema(
     },
     gstSlab: {
       type: Number,
-      enum: ALL_GST_SLABS,
+      min: 0,
+      max: 100,
       default: 0, // Percent GST rate applied to products in this category unless overridden
     },
     packagingType: {

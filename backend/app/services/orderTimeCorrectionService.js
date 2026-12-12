@@ -6,6 +6,13 @@ import { createOperatorAuditLog } from "./operatorAuditLogService.js";
 // might need to fix (wrong rider-side clock, a late status update, etc.).
 // Everything else (assignedAt, deliveredAt-driven settlement, …) is still
 // system-managed; only these two are exposed for manual correction.
+// Statuses at/after which each timestamp can exist; correcting it earlier would
+// plant a time on an order that has not reached that step.
+const ELIGIBLE_STATUSES = {
+  pickup: ["out_for_delivery", "delivered"],
+  delivery: ["delivered"],
+};
+
 const CORRECTABLE_FIELDS = {
   pickup: "handedOverToLogisticsAt",
   delivery: "deliveredAt",
@@ -30,10 +37,16 @@ export async function correctOrderTime({ orderIdOrCode, operatorId, operatorRole
     throw err;
   }
   const match = orderMatchQueryFromRouteParam(orderIdOrCode);
-  const order = match ? await Order.findOne(match).select(`_id ${dbField}`).lean() : null;
+  const order = match ? await Order.findOne(match).select(`_id status ${dbField}`).lean() : null;
   if (!order) {
     const err = new Error("Order not found");
     err.statusCode = 404;
+    throw err;
+  }
+  // A recorded pickup time also proves the order was handed over.
+  if (!ELIGIBLE_STATUSES[field].includes(order.status) && !(field === "pickup" && order[dbField])) {
+    const err = new Error(`Cannot correct the ${field} time: the order has not reached that step`);
+    err.statusCode = 400;
     throw err;
   }
   const oldValue = order[dbField] || null;

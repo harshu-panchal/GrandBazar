@@ -19,6 +19,7 @@ import {
   isPastCutoff,
   startOfDayUtc,
 } from "../utils/scheduleDateUtils.js";
+import { isStoreOperationallyOpen } from "./deliveryOptionResolver.js";
 import {
   orderActivationQueue,
   JOB_NAMES,
@@ -56,6 +57,17 @@ export function findWindowByLabel(settings, windowLabel) {
   return (settings.deliveryWindows || []).find(
     (w) => String(w.label).trim() === String(windowLabel).trim(),
   );
+}
+
+// The moment a scheduled order is due, so shop open/closed is judged for the
+// delivery day (not "right now"). undefined for non-scheduled / unknown slot.
+export function resolveSlotStart(store, { fulfillmentType, deliveryDate, windowLabel } = {}) {
+  if (fulfillmentType !== FULFILLMENT_TYPE.SCHEDULED || !deliveryDate) return undefined;
+  const settings = resolveStoreSchedulingSettings(store);
+  const window = findWindowByLabel(settings, windowLabel || "");
+  if (!window) return undefined;
+  const start = combineDateAndWindowStart(new Date(deliveryDate), window.start, settings.timezone);
+  return Number.isNaN(start.getTime()) ? undefined : start;
 }
 
 export async function countOrdersForWindow({ sellerId, deliveryDate, windowLabel }) {
@@ -205,6 +217,17 @@ export async function validateScheduleSelection({
     const err = new Error("Selected slot has already ended");
     err.statusCode = 400;
     throw err;
+  }
+
+  // Shop closed on the delivery day (holiday, weekly off, vacation, hours,
+  // manual close) can't take a scheduled slot — judged at the slot start.
+  if (fulfillmentType === FULFILLMENT_TYPE.SCHEDULED) {
+    const open = isStoreOperationallyOpen(store, slotStart);
+    if (!open.open) {
+      const err = new Error(open.message || "Shop is not accepting orders");
+      err.statusCode = 400;
+      throw err;
+    }
   }
 
   const cutoffDays =

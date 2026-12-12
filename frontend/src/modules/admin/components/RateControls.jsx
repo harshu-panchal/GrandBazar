@@ -9,7 +9,6 @@ import { adminApi } from "../services/adminApi";
 // status straight from an admin table (categories and products), one row at a
 // time or for many selected rows at once.
 
-export const GST_SLABS = [0, 5, 12, 18, 28];
 
 export const isCommissionApplied = (cat) =>
   cat.applyCommission === true ||
@@ -38,7 +37,7 @@ const errorMessage = (error, fallback) => error?.response?.data?.message || fall
 
 // `onSave(value)` resolves true when saved (cell closes) and false when it
 // failed (cell stays open so the admin can retry).
-export const EditableCell = ({ display, initialValue, onSave, options, optionLabel, prefix, suffix, max, centered = false }) => {
+export const EditableCell = ({ display, initialValue, onSave, options, optionLabel, prefix, suffix, max, placeholder = "—", centered = false }) => {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [saving, setSaving] = useState(false);
@@ -102,7 +101,7 @@ export const EditableCell = ({ display, initialValue, onSave, options, optionLab
           step="any"
           value={value}
           disabled={saving}
-          placeholder="—"
+          placeholder={placeholder}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKeyDown}
           className={cn(inputClass, "w-16")}
@@ -227,7 +226,12 @@ export const useCategoryRateActions = (setCategories) => {
       }
       values = { [field]: amount };
     } else {
-      values = { gstSlab: Number(raw) };
+      const gst = parsePercent(raw);
+      if (gst === null) {
+        toast.error("GST must be between 0 and 100");
+        return false;
+      }
+      values = { gstSlab: gst };
     }
 
     try {
@@ -288,6 +292,7 @@ const EMPTY_FORM = {
   packing: "",
   packingMode: "keep",
   gst: "",
+  gstMode: "keep",
 };
 
 const fieldClass =
@@ -379,8 +384,15 @@ export const BulkRatesModal = ({
     }
 
     if (gst) {
-      if (form.gst === "inherit") values.gstSlab = null;
-      else if (form.gst !== "") values.gstSlab = Number(form.gst);
+      if (form.gstMode === "inherit") values.gstSlab = null;
+      else if (form.gstMode === "set" || String(form.gst).trim() !== "") {
+        const rate = parsePercent(form.gst);
+        if (rate === null) {
+          toast.error("GST must be between 0 and 100");
+          return;
+        }
+        values.gstSlab = rate;
+      }
     }
 
     if (Object.keys(values).length === 0) {
@@ -516,16 +528,30 @@ export const BulkRatesModal = ({
 
               {gst && (
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">GST Slab (%)</label>
-                <select value={form.gst} onChange={(e) => set({ gst: e.target.value })} className={fieldClass}>
-                  <option value="">No change</option>
-                  {gst === "override" && <option value="inherit">Use category GST</option>}
-                  {GST_SLABS.map((slab) => (
-                    <option key={slab} value={slab}>
-                      {slab}%
-                    </option>
-                  ))}
-                </select>
+                <label className="text-sm font-medium text-gray-700">GST (%)</label>
+                <div className="flex gap-2">
+                  {gst === "override" && (
+                    <select
+                      value={form.gstMode}
+                      onChange={(e) => set({ gstMode: e.target.value })}
+                      className={cn(fieldClass, "w-auto")}>
+                      <option value="keep">No change</option>
+                      <option value="set">Set to…</option>
+                      <option value="inherit">Use category GST</option>
+                    </select>
+                  )}
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="any"
+                    value={form.gst}
+                    disabled={gst === "override" && form.gstMode !== "set"}
+                    onChange={(e) => set({ gst: e.target.value })}
+                    className={cn(fieldClass, "flex-1 min-w-0")}
+                    placeholder={gst === "override" ? "%" : "No change"}
+                  />
+                </div>
               </div>
               )}
             </div>

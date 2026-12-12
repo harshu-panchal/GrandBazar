@@ -1188,7 +1188,7 @@ const OrderDetail = () => {
                                         Escalate
                                     </button>
                                 )}
-                                {hasPermission('operations.intervene') && (
+                                {hasPermission('operations.intervene') && (order.handedOverToLogisticsAt || ['out_for_delivery', 'delivered'].includes(legacyStatus)) && (
                                     <button
                                         onClick={() => handleCorrectTime('pickup')}
                                         className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
@@ -1196,7 +1196,7 @@ const OrderDetail = () => {
                                         Fix Pickup Time
                                     </button>
                                 )}
-                                {hasPermission('operations.intervene') && (
+                                {hasPermission('operations.intervene') && legacyStatus === 'delivered' && (
                                     <button
                                         onClick={() => handleCorrectTime('delivery')}
                                         className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold transition-colors border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"

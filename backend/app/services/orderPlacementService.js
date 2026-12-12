@@ -51,6 +51,7 @@ import {
 } from "./finance/pricingService.js";
 import {
   inferFulfillmentType,
+  resolveSlotStart,
   validateScheduleSelection,
   buildSchedulePayload,
   computeSellerPendingExpiry,
@@ -119,6 +120,7 @@ async function resolveFulfillmentMethodsForCheckout({
       requestedMethod: payload.fulfillmentMethod,
       customerLocation: address?.location,
       fulfillmentType,
+      now: resolveSlotStart(store, { ...payload, fulfillmentType }),
     });
     map[String(sellerId)] = {
       fulfillmentMethod: resolved.fulfillmentMethod,

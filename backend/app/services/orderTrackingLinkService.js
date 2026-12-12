@@ -4,7 +4,8 @@ import User from "../models/customer.js";
 import Store from "../models/store.js";
 import Delivery from "../models/delivery.js";
 import GuestCourierAssignment from "../models/guestCourierAssignment.js";
-import { sendTrackingWhatsapp } from "./bhashWhatsappService.js";
+import { sendTrackingWhatsapp, displayOrderId } from "./bhashWhatsappService.js";
+import { signShort, verifyShort } from "../utils/shortToken.js";
 
 const PURPOSE = "order_track";
 
@@ -12,7 +13,7 @@ const PURPOSE = "order_track";
 // status/rider/locations (no phone numbers or PII), and the signed token
 // cannot be used as a pay-link or vice versa (purpose-checked).
 export function signOrderTrackingToken(orderId) {
-  return jwt.sign({ orderId: String(orderId), purpose: PURPOSE }, process.env.JWT_SECRET);
+  return signShort(PURPOSE, Buffer.from(String(orderId)));
 }
 
 export function buildTrackingUrl(orderId) {
@@ -27,7 +28,7 @@ export async function sendTrackingLinkForOrder(order) {
   return sendTrackingWhatsapp({
     phone: customer.phone,
     name: customer.name,
-    orderId: order.orderId,
+    orderId: displayOrderId(order),
     trackUrl: buildTrackingUrl(order.orderId),
   });
 }
@@ -38,17 +39,21 @@ const point = (coords) =>
     : null;
 
 export async function getPublicTracking(token) {
-  let decoded;
-  try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET);
-  } catch {
-    decoded = null;
+  let orderId = verifyShort(PURPOSE, token)?.toString();
+  if (!orderId) {
+    // Links already sent before the compact format are JWTs (never expire); keep them working.
+    try {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      if (decoded.purpose === PURPOSE) orderId = decoded.orderId;
+    } catch {
+      /* invalid */
+    }
   }
-  if (decoded?.purpose !== PURPOSE) {
+  if (!orderId) {
     throw Object.assign(new Error("This tracking link is invalid"), { statusCode: 400 });
   }
 
-  const order = await Order.findOne({ orderId: decoded.orderId })
+  const order = await Order.findOne({ orderId })
     .select("orderId status workflowStatus deliveryAssigneeType deliveryBoy guestCourierAssignment guestCourierLiveLocation address.location seller")
     .lean();
   if (!order) throw Object.assign(new Error("Order not found"), { statusCode: 404 });

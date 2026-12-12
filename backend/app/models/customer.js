@@ -59,6 +59,12 @@ const userSchema = new mongoose.Schema(
             default: false,
         },
 
+        /** Created by an operator/seller phone order for an unregistered caller; no OTP login until they sign up (verify clears it). */
+        isGuest: {
+            type: Boolean,
+            default: false,
+        },
+
         /** When the customer accepted Terms & Conditions / Privacy Policy at signup (null for pre-existing accounts). */
         termsAcceptedAt: {
             type: Date,

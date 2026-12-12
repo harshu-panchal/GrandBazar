@@ -1153,6 +1153,7 @@ const CheckoutPage = () => {
     }
   }, [cartProductIdKey, cart]);
 
+  const [scheduleNotice, setScheduleNotice] = useState("");
   const operatingHours = settings?.operatingHours;
   const isClosedNow = useMemo(() => {
     if (!operatingHours || !operatingHours.enabled) return false;
@@ -1575,7 +1576,22 @@ const CheckoutPage = () => {
               customerLocation={buildAddressForOrder().location}
               value={fulfillmentMethod}
               onChange={setFulfillmentMethod}
+              deliveryDate={schedulePayload?.deliveryDate}
+              windowLabel={schedulePayload?.windowLabel}
+              onInstantUnavailable={(reason) => {
+                const d = new Date();
+                d.setDate(d.getDate() + 1);
+                const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                setScheduleNotice(`${reason}. Pick a delivery slot for tomorrow or later.`);
+                setSchedule({ fulfillmentType: "scheduled", deliveryDate: tomorrow, timeSlot: "" });
+              }}
             />
+
+            {scheduleNotice && fulfillmentType === "scheduled" && (
+              <p className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-800">
+                {scheduleNotice}
+              </p>
+            )}
 
             <div className="rounded-2xl border border-slate-100 bg-white p-4 flex items-center justify-between gap-3">
               <div>

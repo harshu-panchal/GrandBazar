@@ -220,7 +220,10 @@ export const addToCart = async (req, res) => {
       .select("isActive isVerified isOpen availability timezone applicationStatus")
       .lean();
     const operational = isStoreOperationallyOpen(store);
-    if (!operational.open) {
+    // Hours/holiday/vacation closures still allow carting: checkout offers a
+    // scheduled delivery for the next open day. Only inactive or manually
+    // closed shops are blocked here.
+    if (!operational.open && ["store_inactive", "store_closed"].includes(operational.reason)) {
       return handleResponse(
         res,
         400,

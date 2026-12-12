@@ -94,6 +94,10 @@ export async function sendWhatsappTemplate({ phone, template, params }) {
   }
 }
 
+// Short ID customers see in the panels (shortOrderId, else last 8 chars of the long ORD- id).
+export const displayOrderId = (order) =>
+  String(order?.shortOrderId || order?.orderId || "").trim().slice(-8).toUpperCase();
+
 export const sendPayLinkWhatsapp = ({ phone, name, orderId, amount, payLinkUrl }) =>
   sendWhatsappTemplate({ phone, template: "payLink", params: [name || "Customer", orderId, amount ?? "", payLinkUrl] });
 

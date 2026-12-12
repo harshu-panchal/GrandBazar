@@ -1,11 +1,13 @@
 import Order from "../models/order.js";
 import Product from "../models/product.js";
+import User from "../models/customer.js";
+import { normalizePhoneNumber } from "../utils/phone.js";
 import { placeOrderAtomic } from "./orderPlacementService.js";
 import { findCustomerByPhone } from "./admin/userAdminService.js";
 import { signPhoneOrderPayLinkToken, moveOrderToSellerPendingAfterPayment } from "./paymentService.js";
 import { sendPhoneOrderPayLinkSms } from "./smsIndiaHubService.js";
 import { sendOrderPaymentLinkEmail } from "./emailService.js";
-import { sendPayLinkWhatsapp } from "./bhashWhatsappService.js";
+import { sendPayLinkWhatsapp, displayOrderId } from "./bhashWhatsappService.js";
 import { sendTrackingLinkForOrder } from "./orderTrackingLinkService.js";
 import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
@@ -56,6 +58,40 @@ async function assertItemsBelongToSeller(items, sellerId) {
   }
 }
 
+function httpError(message, statusCode) {
+  return Object.assign(new Error(message), { statusCode });
+}
+
+// Unregistered caller: an unverified, login-less User keyed by phone so every
+// downstream flow (payment, tracking, complaints) keeps working. If they later
+// sign up with this phone, OTP verify claims it with the order history.
+async function createGuestCustomer({ phone, name, email }) {
+  const normalized = normalizePhoneNumber(phone);
+  if (!normalized) throw httpError("Enter a valid customer phone number", 400);
+  if (!String(name || "").trim()) {
+    throw httpError("Customer name is required for a new customer", 400);
+  }
+  try {
+    const created = await User.create({
+      name: name.trim(),
+      phone: normalized,
+      email: email ? email.trim().toLowerCase() : undefined,
+      isGuest: true,
+      isVerified: false,
+    });
+    return created.toObject();
+  } catch (err) {
+    if (err?.code !== 11000) throw err;
+    if (err.keyPattern?.email) {
+      throw httpError("This email is already registered to another customer", 409);
+    }
+    // Concurrent request created the same phone first — use that one.
+    const existing = await findCustomerByPhone(normalized);
+    if (existing) return existing;
+    throw err;
+  }
+}
+
 /**
  * Shared "place an order on behalf of a customer who called in" flow, used
  * by both the admin phone-order controller and the seller phone-order
@@ -72,6 +108,8 @@ async function assertItemsBelongToSeller(items, sellerId) {
  */
 export async function placePhoneOrderForCustomer({
   customerPhone,
+  customerName,
+  customerEmail,
   items,
   address,
   notifyVia,
@@ -92,14 +130,9 @@ export async function placePhoneOrderForCustomer({
   placedByActorId,
   placementActorRole,
 }) {
-  const customer = await findCustomerByPhone(customerPhone);
-  if (!customer) {
-    const err = new Error(
-      "No account found for this phone number. Ask the customer to sign up first.",
-    );
-    err.statusCode = 404;
-    throw err;
-  }
+  const customer =
+    (await findCustomerByPhone(customerPhone)) ||
+    (await createGuestCustomer({ phone: customerPhone, name: customerName, email: customerEmail }));
   if (customer.isActive === false) {
     const err = new Error("This customer account is inactive");
     err.statusCode = 403;
@@ -212,7 +245,7 @@ export async function placePhoneOrderForCustomer({
     const wa = await sendPayLinkWhatsapp({
       phone: customer.phone,
       name: customer.name,
-      orderId: primaryOrder?.orderId,
+      orderId: displayOrderId(primaryOrder),
       amount,
       payLinkUrl,
     });

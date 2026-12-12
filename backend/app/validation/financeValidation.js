@@ -62,6 +62,9 @@ export const createFinanceOrderSchema = checkoutPreviewSchema.keys({
 export const adminPhoneOrderSchema = checkoutPreviewSchema.keys({
   items: Joi.array().items(orderItemSchema).min(1).required(),
   customerPhone: Joi.string().required(),
+  // Only used when the phone has no account yet (guest customer is created).
+  customerName: Joi.string().trim().max(100).optional(),
+  customerEmail: Joi.string().trim().email().optional(),
   notifyVia: Joi.array().items(Joi.string().valid("sms", "email", "whatsapp")).min(1).required(),
 }).fork(["paymentMode"], (schema) => schema.forbidden());
 

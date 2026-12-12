@@ -135,7 +135,7 @@ describe("bulkUpdateCategoryCharges", () => {
     [{ ids: [ID_A], applyCommission: true, adminCommission: 150 }, "commission over 100"],
     [{ ids: [ID_A], applyCommission: true }, "commission missing"],
     [{ ids: [ID_A], handlingFees: -1 }, "negative fee"],
-    [{ ids: [ID_A], gstSlab: 7 }, "invalid GST slab"],
+    [{ ids: [ID_A], gstSlab: 150 }, "invalid GST rate"],
     [{ ids: [ID_A] }, "nothing to update"],
   ])("rejects %j (%s)", async (body) => {
     await bulkUpdateCategoryCharges({ body }, {});
@@ -185,7 +185,7 @@ describe("bulkUpdateProductsAdmin", () => {
   });
 
   test.each([
-    [{ ids: [ID_A], gstSlabOverride: 9 }, "invalid GST slab"],
+    [{ ids: [ID_A], gstSlabOverride: -1 }, "invalid GST rate"],
     [{ ids: [ID_A], packagingCharge: -5 }, "negative packaging"],
     [{ ids: [ID_A], applyCommission: true, adminCommission: 101 }, "percentage over 100"],
     [{ ids: [ID_A], status: "draft" }, "bad status"],

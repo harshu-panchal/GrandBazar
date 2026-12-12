@@ -5,7 +5,7 @@ import { normalizePhoneNumber } from "../../utils/phone.js";
 
 export async function getUsersData({ page, limit, skip }) {
   const pipeline = [
-    { $match: { role: "user" } },
+    { $match: { role: "user", isGuest: { $ne: true } } },
     {
       $lookup: {
         from: "orders",

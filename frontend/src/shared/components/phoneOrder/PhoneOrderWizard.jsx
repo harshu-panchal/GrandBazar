@@ -63,6 +63,8 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
     const [lookupLoading, setLookupLoading] = useState(false);
     const [lookupError, setLookupError] = useState('');
     const [customer, setCustomer] = useState(null);
+    // Phone has no account: operator enters name/email and a guest customer is created on order placement.
+    const [newCustomer, setNewCustomer] = useState(null); // { name, email } | null
 
     // Step 2: products
     const [productQuery, setProductQuery] = useState('');
@@ -114,6 +116,7 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
         setLookupLoading(true);
         setLookupError('');
         setCustomer(null);
+        setNewCustomer(null);
         try {
             const res = await lookupCustomerByPhone(phone);
             const found = res?.data?.result?.customer;
@@ -122,14 +125,28 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
             resetAfterCustomerChange();
             setStep(1);
         } catch (err) {
-            setLookupError(
-                err?.response?.data?.message ||
-                    err?.message ||
-                    'No account found for this phone number. Ask the customer to sign up first.',
-            );
+            if (err?.response?.status === 404) {
+                setNewCustomer({ name: '', email: '' });
+                return;
+            }
+            setLookupError(err?.response?.data?.message || err?.message || 'Customer lookup failed');
         } finally {
             setLookupLoading(false);
         }
+    };
+
+    const handleContinueAsNewCustomer = (e) => {
+        e.preventDefault();
+        if (!newCustomer.name.trim()) return;
+        setCustomer({
+            name: newCustomer.name.trim(),
+            phone: phoneInput.trim(),
+            email: newCustomer.email.trim(),
+            addresses: [],
+            isNew: true,
+        });
+        resetAfterCustomerChange();
+        setStep(1);
     };
 
     // Derived, not stored separately — the locked store is whichever store
@@ -300,6 +317,9 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
         try {
             const payload = {
                 customerPhone: customer.phone,
+                ...(customer.isNew
+                    ? { customerName: customer.name, ...(customer.email ? { customerEmail: customer.email } : {}) }
+                    : {}),
                 items: cart.map((i) => ({
                     product: i.product,
                     quantity: i.quantity,
@@ -413,6 +433,27 @@ const PhoneOrderWizard = ({ lookupCustomerByPhone, searchProducts, getDeliverySl
                         <p className="text-xs text-red-600 mt-3 font-semibold">
                             {lookupError}
                         </p>
+                    )}
+                    {newCustomer && (
+                        <form onSubmit={handleContinueAsNewCustomer} className="mt-5 max-w-md space-y-3 border-t border-slate-100 pt-4">
+                            <p className="text-xs font-semibold text-slate-600">
+                                No account for this number. Enter their details to place the order as a new customer.
+                            </p>
+                            <Input
+                                label="Customer name"
+                                value={newCustomer.name}
+                                onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
+                            />
+                            <Input
+                                label="Email (optional)"
+                                type="email"
+                                value={newCustomer.email}
+                                onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })}
+                            />
+                            <Button type="submit" disabled={!newCustomer.name.trim()}>
+                                Continue as new customer
+                            </Button>
+                        </form>
                     )}
                 </Card>
             )}

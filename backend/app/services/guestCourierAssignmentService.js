@@ -15,7 +15,7 @@ import {
 import { retractDeliveryBroadcastForOrder, emitOrderStatusUpdate, emitReturnStatusUpdate } from "./orderSocketEmitter.js";
 import { sendGuestCourierAssignmentEmail } from "./emailService.js";
 import { createOperatorAuditLog } from "./operatorAuditLogService.js";
-import { sendRiderTaskWhatsapp } from "./bhashWhatsappService.js";
+import { sendRiderTaskWhatsapp, displayOrderId } from "./bhashWhatsappService.js";
 import { sendTrackingLinkForOrder } from "./orderTrackingLinkService.js";
 import { saveGuestCourierProfile } from "./guestCourierDirectoryService.js";
 
@@ -75,11 +75,12 @@ async function dispatchAssignmentEmail(assignment, rawToken) {
   });
   const sent = result?.success === true;
   const baseUrl = String(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+  const order = await Order.findById(assignment.order).select("orderId shortOrderId").lean();
   const whatsapp = await sendRiderTaskWhatsapp({
     phone: assignment.courier.phone,
     name: assignment.courier.name,
     taskType: assignment.taskType,
-    orderId: assignment.orderId,
+    orderId: displayOrderId(order || assignment),
     taskUrl: `${baseUrl}/delivery/guest#token=${encodeURIComponent(rawToken)}`,
   });
   assignment.emailStatus = sent ? "sent" : "failed";

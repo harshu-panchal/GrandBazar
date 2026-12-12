@@ -235,6 +235,7 @@ jest.unstable_mockModule("../app/services/deliveryOptionResolver.js", () => ({
 
 jest.unstable_mockModule("../app/services/orderSchedulingService.js", () => ({
   inferFulfillmentType: jest.fn().mockReturnValue("INSTANT"),
+  resolveSlotStart: jest.fn(),
   validateScheduleSelection: jest.fn(),
   buildSchedulePayload: jest.fn(),
   computeSellerPendingExpiry: jest.fn(),

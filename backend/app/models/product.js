@@ -288,7 +288,8 @@ const productSchema = new mongoose.Schema(
         },
         gstSlabOverride: {
             type: Number,
-            enum: [0, 5, 12, 18, 28, null],
+            min: 0,
+            max: 100,
             default: null, // null = inherit gstSlab from category
         },
         packagingCharge: {

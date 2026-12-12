@@ -22,7 +22,6 @@ import Pagination from "@shared/components/ui/Pagination";
 import {
   BulkRatesModal,
   EditableCell,
-  GST_SLABS,
   StatusToggle,
   isCommissionApplied,
   useCategoryRateActions,
@@ -506,7 +505,7 @@ const HeaderCategories = () => {
                       <EditableCell
                         display={`${cat.gstSlab ?? 0}%`}
                         initialValue={cat.gstSlab ?? 0}
-                        options={GST_SLABS}
+                        max={100}
                         suffix="%"
                         onSave={(v) => saveInlineCharge(cat, "gstSlab", v)}
                       />
@@ -887,19 +886,14 @@ const HeaderCategories = () => {
                       <label className="text-sm font-medium text-gray-700">
                         GST Slab (%)
                       </label>
-                      <select
+                      <input
+                        type="number" min="0" max="100" step="any" placeholder="e.g. 18"
                         value={formData.gstSlab}
                         onChange={(e) =>
                           setFormData({ ...formData, gstSlab: e.target.value })
                         }
                         className="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
-                      >
-                        <option value="0">0%</option>
-                        <option value="5">5%</option>
-                        <option value="12">12%</option>
-                        <option value="18">18%</option>
-                        <option value="28">28%</option>
-                      </select>
+                      />
                       <p className="text-xs text-gray-500">
                         GST is charged on checkout for products in this category. A product-level override, if set, wins over this.
                       </p>

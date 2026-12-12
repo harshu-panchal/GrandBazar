@@ -164,15 +164,6 @@ export const DELIVERY_PRICING_MODE = {
   DISTANCE_BASED: "distance_based",
 };
 
-// GST slabs recognized by Indian GST law for retail goods/services.
-export const GST_SLAB = {
-  EXEMPT: 0,
-  SLAB_5: 5,
-  SLAB_12: 12,
-  SLAB_18: 18,
-  SLAB_28: 28,
-};
-
 export const TAX_JURISDICTION = {
   INTRA_STATE: "intra_state", // seller & delivery address same state -> CGST + SGST
   INTER_STATE: "inter_state", // different states -> IGST
@@ -271,7 +262,6 @@ export const ALL_HANDLING_FEE_TYPES = Object.values(HANDLING_FEE_TYPE);
 export const ALL_HANDLING_FEE_STRATEGIES = Object.values(HANDLING_FEE_STRATEGY);
 export const ALL_DELIVERY_PRICING_MODES = Object.values(DELIVERY_PRICING_MODE);
 export const ALL_FINANCE_AUDIT_ACTIONS = Object.values(FINANCE_AUDIT_ACTION);
-export const ALL_GST_SLABS = Object.values(GST_SLAB);
 export const ALL_TAX_JURISDICTIONS = Object.values(TAX_JURISDICTION);
 export const ALL_INVOICE_TYPES = Object.values(INVOICE_TYPE);
 export const ALL_REFUND_TYPES = Object.values(REFUND_TYPE);

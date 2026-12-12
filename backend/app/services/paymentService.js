@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
+import { signShort, verifyShort } from "../utils/shortToken.js";
 
 import Order from "../models/order.js";
 import CheckoutGroup from "../models/checkoutGroup.js";
@@ -627,22 +628,30 @@ const PHONE_ORDER_PAY_LINK_PURPOSE = "phone_order_pay_link";
 // signResetToken / sellerVerificationService's signVerificationToken: a
 // purpose-tagged JWT off the existing JWT_SECRET, no new signing utility or
 // secret needed.
+// Compact (not JWT) so the WhatsApp link stays short: body = customerId (12 bytes)
+// | expiry, unix seconds (4 bytes) | orderRef (utf8). Expiry is fixed at 30 min.
 export function signPhoneOrderPayLinkToken({ orderRef, customerId }) {
-  return jwt.sign(
-    {
-      orderRef: String(orderRef),
-      customerId: String(customerId),
-      purpose: PHONE_ORDER_PAY_LINK_PURPOSE,
-    },
-    process.env.JWT_SECRET,
-    { expiresIn: process.env.PHONE_ORDER_PAY_LINK_EXPIRY || "30m" },
-  );
+  const id = Buffer.from(String(customerId), "hex");
+  if (id.length !== 12) throw new Error("customerId must be a 24-char ObjectId");
+  const exp = Buffer.alloc(4);
+  exp.writeUInt32BE(Math.floor(Date.now() / 1000) + 30 * 60);
+  return signShort(PHONE_ORDER_PAY_LINK_PURPOSE, Buffer.concat([id, exp, Buffer.from(String(orderRef))]));
 }
 
 // Shared by resolvePhoneOrderPayLink (initial checkout creation) and
 // verifyPaymentStatus (the post-payment redirect-back verify call) — both
 // need to turn the same raw token into { orderRef, customerId }.
 export function verifyPhoneOrderPayLinkToken(token) {
+  const body = verifyShort(PHONE_ORDER_PAY_LINK_PURPOSE, token);
+  if (body && body.length > 16) {
+    if (body.readUInt32BE(12) * 1000 < Date.now()) {
+      const err = new Error("This payment link is invalid or has expired");
+      err.statusCode = 400;
+      throw err;
+    }
+    return { orderRef: body.subarray(16).toString(), customerId: body.subarray(0, 12).toString("hex") };
+  }
+  // Pay links sent before the compact format are JWTs (30 min expiry); accept them until they lapse.
   let decoded;
   try {
     decoded = jwt.verify(token, process.env.JWT_SECRET);

@@ -36,7 +36,6 @@ import { toProductFormData } from '@shared/components/product-form/productFormMo
 import {
     BulkRatesModal,
     EditableCell,
-    GST_SLABS,
     StatusToggle,
     parseAmount,
     parsePercent,
@@ -682,7 +681,11 @@ const ProductManagement = () => {
     };
 
     const saveProductGst = async (p, raw) => {
-        const slab = raw === '' ? null : Number(raw);
+        const slab = String(raw).trim() === '' ? null : Number(raw);
+        if (slab !== null && !(slab >= 0 && slab <= 100)) {
+            toast.error('GST must be between 0 and 100 (blank = inherit)');
+            return false;
+        }
         const ok = await updateProductRates(p._id, { gstSlabOverride: slab });
         if (ok) {
             patchProduct(p._id, { gstSlabOverride: slab });
@@ -1119,8 +1122,9 @@ const ProductManagement = () => {
                                         <EditableCell
                                             centered
                                             initialValue={p.gstSlabOverride ?? ''}
-                                            options={['', ...GST_SLABS]}
-                                            optionLabel={(o) => (o === '' ? 'Inherit' : `${o}%`)}
+                                            max={100}
+                                            suffix="%"
+                                            placeholder="Inherit"
                                             onSave={(v) => saveProductGst(p, v)}
                                             display={
                                                 p.gstSlabOverride != null ? (

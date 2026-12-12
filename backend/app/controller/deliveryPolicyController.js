@@ -12,12 +12,12 @@ import {
   getCustomerPickupCredentials,
   resendPickupOtpBySeller,
 } from "../services/customerPickupService.js";
-import { resolveStoreSchedulingSettings } from "../services/orderSchedulingService.js";
+import { resolveStoreSchedulingSettings, resolveSlotStart } from "../services/orderSchedulingService.js";
 import { DEFAULT_DELIVERY_POLICY, DEFAULT_AVAILABILITY } from "../constants/deliveryPolicy.js";
 
 export const getDeliveryOptionsForStore = async (req, res) => {
   try {
-    const { sellerId, lat, lng, fulfillmentType, productIds } = req.query;
+    const { sellerId, lat, lng, fulfillmentType, productIds, deliveryDate, windowLabel } = req.query;
     if (!sellerId) {
       return handleResponse(res, 400, "sellerId is required");
     }
@@ -32,6 +32,7 @@ export const getDeliveryOptionsForStore = async (req, res) => {
       productIds: String(productIds || "").split(",").map((id) => id.trim()).filter(Boolean),
       customerLocation,
       fulfillmentType: fulfillmentType || "instant",
+      now: resolveSlotStart(store, { fulfillmentType, deliveryDate, windowLabel }),
     });
     return handleResponse(res, 200, "Delivery options", result);
   } catch (error) {

@@ -7,7 +7,6 @@ import { uploadToCloudinary } from "../services/mediaService.js";
 import mongoose from "mongoose";
 import { invalidateCategoryName } from "../services/entityNameCache.js";
 import { enqueueRecalcByCategory } from "../queues/pricingQueueProcessors.js";
-import { ALL_GST_SLABS } from "../constants/finance.js";
 import { getNearbySellerIdsForCustomer } from "../services/customerVisibilityService.js";
 
 function normalizeUrl(value) {
@@ -428,8 +427,8 @@ export const bulkUpdateCategoryCharges = async (req, res) => {
 
     if (has("gstSlab")) {
       const slab = Number(body.gstSlab);
-      if (!ALL_GST_SLABS.includes(slab)) {
-        return handleResponse(res, 400, `GST slab must be one of: ${ALL_GST_SLABS.join(", ")}`);
+      if (!Number.isFinite(slab) || slab < 0 || slab > 100) {
+        return handleResponse(res, 400, "GST must be a number between 0 and 100");
       }
       set.gstSlab = slab;
     }
