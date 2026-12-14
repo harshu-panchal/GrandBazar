@@ -1,0 +1,127 @@
+/* Order tables (Operations Console, Orders / GMV).
+   Layout, spacing and type come from the client's reference mock
+   (zinto-order-summary.html); the colours are the admin panel's own —
+   brand tints that follow --primary, slate rules, slate hover. */
+.ztable-wrap {
+  overflow: auto;
+  /* Fills the screen below the topbar, so the sticky header below sits
+     right under it and the rows scroll against it. */
+  max-height: calc(100vh - 7rem);
+  background: #fff;
+  border: 1px solid #e2e8f0; /* slate-200, same as the panel's cards */
+  border-radius: 0.75rem;
+}
+.ztable {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: #1e293b; /* slate-800 */
+}
+.ztable th,
+.ztable td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #f1f5f9; /* slate-100 */
+  text-align: left;
+  background: #fff;
+}
+.ztable th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  /* Follows the admin's primary colour, whatever it is set to. */
+  background: var(--brand-50);
+  color: var(--brand-800);
+  font-weight: 600;
+}
+/* The order id stays in view while the row scrolls sideways. */
+.ztable td:first-child,
+.ztable th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.ztable th:first-child {
+  z-index: 3;
+}
+/* One tbody per order (its data row + its actions row), so hovering either
+   highlights the pair. */
+.ztable tbody:hover td {
+  background: #f8fafc; /* slate-50, the panel's row hover */
+}
+/* The actions line sits under its row, indented to the Order ID above it,
+   and must not inherit the first column's sticky positioning. */
+.ztable td.zactions {
+  position: static;
+  padding-top: 0;
+  padding-bottom: 9px;
+}
+/* Keep the buttons at the left edge while the row scrolls sideways, so they
+   stay under the (also pinned) Order ID. */
+.ztable td.zactions > div {
+  position: sticky;
+  left: 10px;
+  width: max-content;
+}
+/* Action buttons carry their own colours; the link rule below is for data
+   cells (order id, invoice), not for these. */
+.ztable td.zactions a {
+  color: inherit;
+  text-decoration: none;
+}
+.ztable tr.zrow-data td {
+  border-bottom: 0;
+}
+.ztable tfoot td {
+  position: sticky;
+  bottom: 0;
+  font-weight: 700;
+  background: #f1f5f9; /* slate-100 */
+  border-top: 1px solid #e2e8f0;
+}
+.ztable .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ztable .neg {
+  color: #dc2626; /* red-600 */
+}
+.ztable a,
+.ztable .zlink {
+  color: var(--brand-600);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* Delayed orders are flagged in the Operations Console; the cell background
+   above would otherwise paint over the row colour. */
+.ztable .zrow-alert td {
+  background: #fff7ed; /* orange-50 */
+}
+
+/* Maximize: the table card alone fills the screen, above the topbar and sidebar.
+   The table region grows into whatever height the chrome above it leaves. */
+.ztable-max {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  margin: 0;
+  border-radius: 0;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ztable-max .ztable-max-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ztable-max .ztable-wrap {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  border-radius: 0;
+}

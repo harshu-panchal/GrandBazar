@@ -51,6 +51,7 @@ import {
 } from "./orderSchedulingService.js";
 import { markOrderReadyForCustomerPickup } from "./customerPickupService.js";
 import { buildKey, invalidate } from "./cacheService.js";
+import { logOrderEvent } from "./orderTimelineService.js";
 
 const DELIVERY_SEARCH_MAX_ATTEMPTS = () =>
   parseInt(process.env.DELIVERY_SEARCH_MAX_ATTEMPTS || "3", 10);
@@ -589,6 +590,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
 
         if (cancelled) {
           await compensateOrderCancellation(cancelled, orderId);
+          logOrderEvent(orderId, { type: "auto_cancelled", actorRole: "system", note: "Seller did not accept the order in time." });
           emitOrderStatusUpdate(
             orderId,
             {
@@ -616,6 +618,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
     }
 
     void removeSellerTimeoutJob(orderId);
+    logOrderEvent(orderId, { type: "seller_accepted", actorRole: "seller", actorId: sellerId, note: "Scheduled order" });
 
     const activationAt =
       updatedScheduled.schedule?.activationAt ||
@@ -733,6 +736,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
 
       if (cancelled) {
         await compensateOrderCancellation(cancelled, orderId);
+        logOrderEvent(orderId, { type: "auto_cancelled", actorRole: "system", note: "Seller did not accept the order in time." });
         emitOrderStatusUpdate(
           orderId,
           {
@@ -760,6 +764,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
   }
 
   void removeSellerTimeoutJob(orderId);
+  logOrderEvent(orderId, { type: "seller_accepted", actorRole: "seller", actorId: sellerId });
 
   if (useExternalLogistics || useCustomerPickup) {
     emitOrderStatusUpdate(
@@ -854,6 +859,7 @@ export async function sellerRejectAtomic(sellerId, orderId, reason) {
 
   await removeSellerTimeoutJob(orderId);
   await compensateOrderCancellation(order, orderId);
+  logOrderEvent(orderId, { type: "seller_rejected", actorRole: "seller", actorId: sellerId, note: trimmedReason });
 
   emitOrderStatusUpdate(order.orderId, {
     workflowStatus: WORKFLOW_STATUS.CANCELLED,
@@ -991,6 +997,7 @@ export async function sellerUpdateStatusAtomic(sellerId, orderId, nextLegacyStat
       throw err;
     }
 
+    logOrderEvent(orderId, { type: "cancellation_requested", actorRole: "seller", actorId: effectiveSellerId, note: trimmedReason });
     return { __pendingApproval: true, order: updatedRequest };
   }
 
@@ -1064,6 +1071,7 @@ export async function sellerUpdateStatusAtomic(sellerId, orderId, nextLegacyStat
       updated.seller,
       [updated.deliveryBoy],
     );
+    logOrderEvent(orderId, { type: "status_advanced", actorRole: "seller", actorId: effectiveSellerId, meta: { status: WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS } });
     await invalidateCustomerOrdersCache(updated.customer);
 
     return updated;
@@ -1129,6 +1137,7 @@ export async function sellerUpdateStatusAtomic(sellerId, orderId, nextLegacyStat
     // the pickup code itself (see customerPickupService.js), and this response
     // goes straight back to the seller's own "mark ready for pickup" request.
     const orderObj = updatedOrder.toObject();
+    logOrderEvent(orderId, { type: "status_advanced", actorRole: "seller", actorId: effectiveSellerId, meta: { status: WORKFLOW_STATUS.CUSTOMER_PICKUP_READY } });
     return orderObj;
   }
 
@@ -1243,6 +1252,12 @@ export async function sellerUpdateStatusAtomic(sellerId, orderId, nextLegacyStat
     { workflowStatus: nextWorkflow, status: updated.status, orderStatus: updated.orderStatus },
     updated.customer?._id || updated.customer,
   );
+  logOrderEvent(orderId, {
+    type: nextWorkflow === WORKFLOW_STATUS.DELIVERED ? "delivered" : "status_advanced",
+    actorRole: "seller",
+    actorId: effectiveSellerId,
+    meta: { status: nextWorkflow },
+  });
 
   if (nextWorkflow === WORKFLOW_STATUS.PICKUP_READY || nextWorkflow === WORKFLOW_STATUS.CUSTOMER_PICKUP_READY) {
     emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_PACKED, {
@@ -1534,6 +1549,7 @@ export async function deliveryAcceptAtomic(deliveryId, orderId, idempotencyKey) 
     updated.customer,
     updated.seller,
   );
+  logOrderEvent(orderId, { type: "rider_accepted", actorRole: "delivery", actorId: deliveryOid });
 
   return { order: updated, duplicate: false };
 }
@@ -2052,6 +2068,7 @@ export async function customerCancelV2(customerId, orderId, reason) {
 
   await removeSellerTimeoutJob(orderId);
   await compensateOrderCancellation(updated, orderId);
+  logOrderEvent(orderId, { type: "customer_cancelled", actorRole: "customer", actorId: customerId, note: reason || "" });
   emitOrderStatusUpdate(orderId, { workflowStatus: WORKFLOW_STATUS.CANCELLED }, updated.customer);
   emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_CANCELLED, {
     orderId: updated.orderId,
@@ -2116,6 +2133,7 @@ export async function requestCustomerCancellationApproval(customerId, orderId, r
     throw err;
   }
 
+  logOrderEvent(orderId, { type: "cancellation_requested", actorRole: "customer", actorId: customerId, note: reason || "" });
   return updated;
 }
 
@@ -2190,6 +2208,7 @@ export async function approveCustomerCancellationRequest(adminId, orderId, admin
   }
 
   await compensateOrderCancellation(updated, orderId);
+  logOrderEvent(orderId, { type: "cancellation_approved", actorRole: "admin", actorId: adminId, note: cancellationNote });
   emitOrderStatusUpdate(
     updated.orderId,
     { workflowStatus: WORKFLOW_STATUS.CANCELLED },
@@ -2255,6 +2274,7 @@ export async function rejectCustomerCancellationRequest(adminId, orderId, adminN
     throw err;
   }
 
+  logOrderEvent(orderId, { type: "cancellation_rejected", actorRole: "admin", actorId: adminId, note: rejectionNote });
   emitToCustomer(updated.customer?.toString?.() || String(updated.customer), {
     event: "order:cancellation-request:rejected",
     payload: {
@@ -2445,6 +2465,7 @@ export async function confirmPickupAtomic(deliveryId, orderId, lat, lng) {
     updated.customer,
     updated.seller,
   );
+  logOrderEvent(orderId, { type: "status_advanced", actorRole: "delivery", actorId: deliveryId, meta: { status: WORKFLOW_STATUS.OUT_FOR_DELIVERY } });
   emitNotificationEvent(NOTIFICATION_EVENTS.OUT_FOR_DELIVERY, {
     orderId: updated.orderId,
     customerId: updated.customer,
@@ -2696,6 +2717,7 @@ export async function verifyHandoffOtpAndDeliver(deliveryId, orderId, code) {
   await applyDeliveredSettlement(updated, orderId);
 
   emitOrderStatusUpdate(orderId, { workflowStatus: WORKFLOW_STATUS.DELIVERED }, updated.customer, updated.seller);
+  logOrderEvent(orderId, { type: "delivered", actorRole: "delivery", actorId: deliveryId });
   emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_DELIVERED, {
     orderId: updated.orderId,
     customerId: updated.customer,

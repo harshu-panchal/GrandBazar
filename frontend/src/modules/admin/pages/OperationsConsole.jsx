@@ -1,10 +1,13 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
 import { Link } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
 import Modal from "@shared/components/ui/Modal";
 import PageHeader from "@shared/components/ui/PageHeader";
+import Pagination from "@shared/components/ui/Pagination";
 import StatCard from "@shared/components/ui/StatCard";
+
+const OrderDetail = React.lazy(() => import("./OrderDetail"));
 import {
   HiOutlineShoppingCart,
   HiOutlineTruck,
@@ -12,14 +15,30 @@ import {
   HiOutlineBanknotes,
   HiOutlineClock,
   HiOutlineExclamationTriangle,
+  HiOutlinePhone,
+  HiOutlinePhoneArrowUpRight,
+  HiOutlineCheckCircle,
+  HiOutlineCheckBadge,
+  HiOutlinePaperAirplane,
+  HiOutlineArrowRight,
+  HiOutlineEye,
+  HiOutlineXMark,
+  HiOutlineSquares2X2,
 } from "react-icons/hi2";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@core/context/AuthContext";
 import { adminApi } from "../services/adminApi";
 import { formatOrderId } from "@/shared/utils/orderId";
+import ColumnPicker, { useVisibleColumns } from "@shared/components/ui/ColumnPicker";
+import MaximizeToggle from "@shared/components/ui/MaximizeToggle";
+import OrderDetailDrawer from "@shared/components/ui/OrderDetailDrawer";
+import { chainWheelToPage } from "@shared/utils/scrollChain";
+import TableFilters from "@shared/components/ui/TableFilters";
+import { DELIVERY_TYPE_OPTIONS, COMPLAINT_OPTIONS } from "@shared/constants/orderFilterOptions";
 
-const formatMoney = (value) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
+const formatMoney = (value) =>
+  `₹${Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatTime = (value) =>
   value ? new Date(value).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 const formatAge = (minutes) => {
@@ -64,6 +83,11 @@ const ORDER_TABS = [
   { key: "delayed", label: "Delayed" },
   { key: "cancelled", label: "Cancelled" },
   { key: "completed", label: "Completed" },
+  // The mock's operator tabs that the workflow states above don't cover.
+  { key: "today", label: "Today" },
+  { key: "pending_approval", label: "Pending Approval" },
+  { key: "rider_unassigned", label: "Rider Not Assigned" },
+  { key: "open_complaints", label: "Open Complaints" },
 ];
 
 // assignOrderToRider (adminAssignRiderAtomic) succeeds any time after the
@@ -73,17 +97,14 @@ const ORDER_TABS = [
 const RIDER_BOOKABLE_STATUSES = ["SELLER_ACCEPTED", "DELIVERY_SEARCH", "EXTERNAL_LOGISTICS_PENDING"];
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
 
-const BUTTON_BASE = "px-3 py-2 @lg:py-1.5 rounded-md border shadow-sm text-xs font-semibold whitespace-nowrap text-center transition-colors";
-const ROW_BUTTONS = {
-  acknowledge: `${BUTTON_BASE} text-white bg-amber-700 border-amber-700 hover:bg-amber-800`,
-  callSeller: `${BUTTON_BASE} text-white bg-emerald-700 border-emerald-700 hover:bg-emerald-800`,
-  callCustomer: `${BUTTON_BASE} text-white bg-blue-600 border-blue-600 hover:bg-blue-700`,
-  completionCall: `${BUTTON_BASE} text-white bg-teal-700 border-teal-700 hover:bg-teal-800`,
-  bookRider: `${BUTTON_BASE} text-white bg-violet-600 border-violet-600 hover:bg-violet-700`,
-  riderDetails: `${BUTTON_BASE} text-white bg-pink-700 border-pink-700 hover:bg-pink-800`,
-  details: `${BUTTON_BASE} text-white bg-slate-700 border-slate-700 hover:bg-slate-800`,
-  nextStatus: `${BUTTON_BASE} text-white bg-primary-600 border-primary-600 hover:bg-primary-700`,
-};
+// One outlined green button for every row action: the colour said nothing
+// (each action had its own), and an icon + a quiet outline reads better in a
+// line of eight than eight solid blocks of colour.
+const ROW_BUTTON =
+  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-white " +
+  "text-xs font-semibold whitespace-nowrap text-emerald-700 transition-colors " +
+  "hover:bg-emerald-50 hover:border-emerald-300";
+const ROW_ICON = "w-4 h-4 shrink-0";
 // Status tags are plain dot + text so they don't read as buttons.
 const STATUS_TAG = "border-0 !bg-transparent px-0 gap-1.5 text-xs before:size-1.5 before:rounded-full before:bg-current";
 // Row actions always render (so operators can see every action that exists),
@@ -113,6 +134,74 @@ function Field({ label, children }) {
     </div>
   );
 }
+const formatDateTime = (value) =>
+  value ? new Date(value).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" }) : "—";
+
+// Every field the reference's Operator role shows. Commission, margin and
+// settlement columns are absent on purpose: BRD Guiding Principle #2 keeps
+// profit-and-loss admin-only, and orderMaskingService strips those fields
+// from any operations.* token server-side anyway. Customer area and shop
+// address come through the same masking, so an operator sees them only
+// inside an open RevealWindow.
+const OPS_COLUMNS = [
+  { key: "order", label: "Order ID", locked: true },
+  { key: "placedAt", label: "Order Date Time" },
+  { key: "customerName", label: "Customer Name" },
+  { key: "customerArea", label: "Customer Area", defaultOn: false, clamp: true },
+  { key: "products", label: "Products" },
+  { key: "deliveredAt", label: "Delivery Date Time", defaultOn: false },
+  { key: "sellerContact", label: "Seller", defaultOn: false },
+  { key: "sellerName", label: "Shop Name" },
+  { key: "shopAddress", label: "Shop Address", defaultOn: false, clamp: true },
+  { key: "value", label: "Invoice Amount", m: true },
+  { key: "workflowStatus", label: "Current Status" },
+  { key: "shopApproval", label: "Shop Approval", defaultOn: false },
+  { key: "deliveryType", label: "Delivery Type", defaultOn: false },
+  { key: "distanceKm", label: "Distance (km)", defaultOn: false },
+  { key: "driverName", label: "Driver Name", defaultOn: false },
+  { key: "driverPhone", label: "Driver Contact", defaultOn: false },
+  { key: "logisticsProgress", label: "Logistics Progress", defaultOn: false },
+  { key: "complaintId", label: "Complaint ID", defaultOn: false },
+  { key: "complaintType", label: "Complaint Type", defaultOn: false },
+  { key: "acknowledgedBy", label: "Acknowledged" },
+  { key: "ageMinutes", label: "Received" },
+];
+
+function renderOpsCell(key, o) {
+  switch (key) {
+    case "order":
+      return `#${formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}`;
+    case "placedAt":
+      return formatDateTime(o.placedAt);
+    case "deliveredAt":
+      return formatDateTime(o.deliveredAt);
+    case "value":
+      return formatMoney(o.value);
+    case "distanceKm":
+      return o.distanceKm ? `${o.distanceKm} km` : "—";
+    case "workflowStatus":
+      return (
+        <Badge className={STATUS_TAG} variant={STATUS_BADGE_VARIANT[o.workflowStatus] || "gray"}>
+          {STATUS_LABELS[o.workflowStatus] || o.workflowStatus}
+        </Badge>
+      );
+    case "acknowledgedBy":
+      return o.acknowledgedBy ? (
+        <Badge className={STATUS_TAG} variant="success">Acknowledged</Badge>
+      ) : (
+        <Badge className={STATUS_TAG} variant="warning">Not yet</Badge>
+      );
+    case "ageMinutes":
+      return formatAge(o.ageMinutes);
+    case "complaintType":
+      return String(o.complaintType || "—").replace(/_/g, " ");
+    default: {
+      const value = o[key];
+      return value === null || value === undefined || value === "" ? "—" : value;
+    }
+  }
+}
+
 // Fixed checklist items (not admin-configurable — nobody asked for that).
 const CHECKLIST_GROUPS = {
   "Start of day": ["WhatsApp login by 8:00 AM", "Read handover notes", "Call sellers for product availability", "Check carry-forward orders"],
@@ -151,10 +240,50 @@ const OperationsConsole = () => {
   const [exceptions, setExceptions] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [ordersOverview, setOrdersOverview] = useState({ items: [], counts: {}, total: 0 });
+  const {
+    visible: visibleOpsColumns,
+    shown: opsShown,
+    toggle: opsToggle,
+    showAll: opsShowAll,
+    reset: opsReset,
+  } = useVisibleColumns("zinto.ops.columns", OPS_COLUMNS);
+  const [detailOrder, setDetailOrder] = useState(null);
+  // Order tabs, like the operator-workspace reference: Details opens the order
+  // beside the dashboard instead of navigating away, and several stay open.
+  // Persisted in localStorage so a page refresh doesn't lose them.
+  const [orderTabs, setOrderTabs] = useState(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("zinto.ops.orderTabs") || "[]");
+    } catch {
+      return [];
+    }
+  });
+  const [activeTab, setActiveTab] = useState(() => window.localStorage.getItem("zinto.ops.activeTab") || "dash");
+  useEffect(() => {
+    window.localStorage.setItem("zinto.ops.orderTabs", JSON.stringify(orderTabs));
+  }, [orderTabs]);
+  useEffect(() => {
+    window.localStorage.setItem("zinto.ops.activeTab", activeTab);
+  }, [activeTab]);
+  const openOrderTab = (o) => {
+    const id = o.orderId;
+    setOrderTabs((t) => (t.some((x) => x.orderId === id) ? t : [...t, { orderId: id, label: formatOrderId({ shortOrderId: o.shortOrderId, orderId: id }) }]));
+    setActiveTab(id);
+  };
+  const closeOrderTab = (id) => {
+    setOrderTabs((t) => t.filter((x) => x.orderId !== id));
+    setActiveTab((a) => (a === id ? "dash" : a));
+  };
   const [ordersTab, setOrdersTab] = useState("all");
+  const [ordersMaximized, setOrdersMaximized] = useState(false);
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersFilters, setOrdersFilters] = useState({});
+  const [shops, setShops] = useState([]);
+  const [ordersPageSize, setOrdersPageSize] = useState(25);
   const ordersTableRef = useRef(null);
   const handleKpiTabClick = (tab) => {
     setOrdersTab(tab);
+    setOrdersPage(1);
     ordersTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const [ordersLoading, setOrdersLoading] = useState(true);
@@ -422,21 +551,35 @@ const OperationsConsole = () => {
 
   // Separate from fetchAll: its own loading state + refetches on tab click
   // alone, without re-triggering every other panel's network calls.
-  const fetchOrdersOverview = useCallback(async (tab) => {
+  // `p` defaults to the page being viewed, so a refresh after a row action
+  // stays where the operator was instead of jumping back to page 1.
+  const fetchOrdersOverview = useCallback(async (tab, p = ordersPage) => {
     setOrdersLoading(true);
     try {
-      const res = await adminApi.getOperationsOrdersOverview({ tab, limit: 25 });
+      const res = await adminApi.getOperationsOrdersOverview({ ...ordersFilters, tab, page: p, limit: ordersPageSize });
       if (res?.data?.success) setOrdersOverview(res.data.result || { items: [], counts: {}, total: 0 });
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load orders overview");
     } finally {
       setOrdersLoading(false);
     }
-  }, []);
+  }, [ordersPage, ordersPageSize, ordersFilters]);
 
   useEffect(() => {
     fetchOrdersOverview(ordersTab);
   }, [ordersTab, fetchOrdersOverview]);
+
+  useEffect(() => {
+    // Shop list for the filter dropdown. An operator tier without the
+    // "sellers" permission just gets "Shop: all".
+    adminApi
+      .getSellers()
+      .then((res) => {
+        const list = res?.data?.results || res?.data?.result || [];
+        setShops(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+  }, []);
 
   // Order-level acknowledge (BRD OPR-01/84) — distinct from the Action
   // Required panel's exception-claim acknowledge below; this is purely
@@ -555,9 +698,120 @@ const OperationsConsole = () => {
     return formatMoney(myMoneyLimit);
   }, [isOwner, myMoneyLimit]);
 
+  // The operator's slice of the mock's filter bar: no settlement, business
+  // mode, coupon or margin — none of those are an operator's job (and the
+  // API rejects them for this endpoint anyway).
+  const orderFilterSpec = useMemo(
+    () => [
+      { key: "sellerId", label: "Shop", type: "select", options: shops.map((sh) => ({ value: sh._id, label: sh.shopName })) },
+      { key: "deliveryType", label: "Delivery type", type: "select", options: DELIVERY_TYPE_OPTIONS },
+      { key: "complaint", label: "Complaint", type: "select", options: COMPLAINT_OPTIONS },
+      { key: "city", label: "City", type: "text" },
+      { key: "product", label: "Product", type: "text" },
+      { key: "from", label: "From", type: "date" },
+      { key: "to", label: "To", type: "date" },
+      { key: "minAmount", label: "Min amount", type: "number" },
+      { key: "maxAmount", label: "Max amount", type: "number" },
+    ],
+    [shops],
+  );
+
   if (loading && !unassigned.items.length && !fleet.items.length) {
     return <div className="p-6 text-sm text-slate-500">Loading Operations Console…</div>;
   }
+
+  // An action refetches the list, so the panel reads the fresh row rather
+  // than the snapshot captured when it was opened.
+  const detailRow = detailOrder
+    ? ordersOverview.items.find((i) => i._id === detailOrder._id) || detailOrder
+    : null;
+
+  // The same per-row actions under the table row and in the detail panel —
+  // one definition so they can never drift apart. Listed in the order the
+  // job runs: acknowledge, call, book a rider, confirm, advance.
+  const rowActions = (o, wrapClass) => (
+    <div className={wrapClass}>
+      <ActionButton
+        enabled={!o.acknowledgedBy}
+        disabledReason="Already acknowledged"
+        onClick={() => handleAcknowledgeOrder(o._id)}
+        className={ROW_BUTTON}
+      >
+        <HiOutlineCheckCircle className={ROW_ICON} />
+        Acknowledge
+      </ActionButton>
+      <ActionButton
+        enabled={can("operations.monitor")}
+        disabledReason={NO_PERMISSION_REASON}
+        onClick={() => handleCall(o, "seller")}
+        className={ROW_BUTTON}
+      >
+        <HiOutlinePhone className={ROW_ICON} />
+        Call seller
+      </ActionButton>
+      <ActionButton
+        enabled={can("operations.monitor")}
+        disabledReason={NO_PERMISSION_REASON}
+        onClick={() => handleCall(o, "customer")}
+        className={ROW_BUTTON}
+      >
+        <HiOutlinePhone className={ROW_ICON} />
+        Call customer
+      </ActionButton>
+      <ActionButton
+        enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
+        disabledReason={
+          !canIntervene
+            ? NO_PERMISSION_REASON
+            : o.hasRider
+              ? "A rider is already booked for this order"
+              : "Only available once the seller has accepted this order"
+        }
+        onClick={() => openRiderModal(o)}
+        className={ROW_BUTTON}
+      >
+        <HiOutlineTruck className={ROW_ICON} />
+        Book rider
+      </ActionButton>
+      <ActionButton
+        enabled={canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus)}
+        disabledReason={
+          !canIntervene
+            ? NO_PERMISSION_REASON
+            : !o.hasRider
+              ? "No rider assigned yet"
+              : "This order is already completed"
+        }
+        onClick={() => handleResendRiderDetails(o)}
+        className={ROW_BUTTON}
+      >
+        <HiOutlinePaperAirplane className={ROW_ICON} />
+        Send rider details
+      </ActionButton>
+      <ActionButton
+        enabled={can("operations.monitor") && o.workflowStatus === "OUT_FOR_DELIVERY"}
+        disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "Only available once the order is out for delivery"}
+        onClick={() => handleCall(o, "customer", "completion")}
+        className={ROW_BUTTON}
+      >
+        <HiOutlinePhoneArrowUpRight className={ROW_ICON} />
+        Completion call
+      </ActionButton>
+      <ActionButton
+        enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
+        disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
+        onClick={() => handleAdvanceStatus(o)}
+        className={ROW_BUTTON}
+      >
+        <HiOutlineArrowRight className={ROW_ICON} />
+        {NEXT_STATUS_STEP[o.status]?.label || "Next"}
+      </ActionButton>
+      <button type="button" onClick={() => openOrderTab(o)} className={ROW_BUTTON}>
+        <HiOutlineEye className={ROW_ICON} />
+        Details
+      </button>
+    </div>
+  );
 
   return (
     <div className="space-y-6 pb-8">
@@ -566,6 +820,48 @@ const OperationsConsole = () => {
         description="Live order-ops view scoped to your tier — monitor, intervene, approve."
         badge={<Badge variant="info">Operations</Badge>}
       />
+
+      <div className="sticky top-14 md:top-16 z-30 -mx-4 md:-mx-6 px-4 md:px-6 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="flex gap-1 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab("dash")}
+            className={`shrink-0 px-3 py-2 text-sm border-b-[3px] transition-colors ${
+              activeTab === "dash" ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
+            }`}
+          >
+            <HiOutlineSquares2X2 className="inline w-4 h-4 mr-1.5 -mt-0.5" />
+            Dashboard
+          </button>
+          {orderTabs.map((t) => (
+            <button
+              key={t.orderId}
+              type="button"
+              onClick={() => setActiveTab(t.orderId)}
+              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-[3px] transition-colors ${
+                activeTab === t.orderId ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              #{t.label}
+              <HiOutlineXMark
+                className="w-4 h-4 opacity-60 hover:opacity-100"
+                role="button"
+                aria-label={`Close ${t.label}`}
+                onClick={(e) => { e.stopPropagation(); closeOrderTab(t.orderId); }}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeTab !== "dash" && (
+        <Suspense fallback={<div className="py-16 text-center text-slate-400 text-sm">Loading order…</div>}>
+          <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} />
+        </Suspense>
+      )}
+
+      {/* Kept mounted so switching back to the dashboard doesn't refetch it. */}
+      <div className={activeTab === "dash" ? "space-y-6" : "hidden"}>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 [&_.sc-label]:whitespace-normal">
         <StatCard label="Seller Pending" value={ordersOverview.counts.seller_pending ?? "—"} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("seller_pending")} active={ordersTab === "seller_pending"} />
@@ -583,7 +879,7 @@ const OperationsConsole = () => {
       </div>
 
       <div ref={ordersTableRef}>
-      <Card className="border-none shadow-sm" contentClassName="p-0 sm:p-5">
+      <Card className={ordersMaximized ? "ztable-max" : "border-none shadow-sm"} contentClassName={`p-0 sm:p-5 ${ordersMaximized ? "ztable-max-body" : ""}`}>
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">Today's Operations</h3>
           <p className="text-xs text-slate-400 mt-1">Basic daily actions are one click on each row. Open Details for everything else.</p>
@@ -592,7 +888,7 @@ const OperationsConsole = () => {
           {ORDER_TABS.map((t) => (
             <button
               key={t.key}
-              onClick={() => setOrdersTab(t.key)}
+              onClick={() => { setOrdersTab(t.key); setOrdersPage(1); }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 ordersTab === t.key ? "bg-primary-600 border-primary-600 text-white" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
               }`}
@@ -600,114 +896,104 @@ const OperationsConsole = () => {
               {t.label}{ordersOverview.counts[t.key] != null ? ` (${ordersOverview.counts[t.key]})` : ""}
             </button>
           ))}
+          <div className="ml-auto flex items-center gap-1.5">
+            <ColumnPicker
+              columns={OPS_COLUMNS}
+              shown={opsShown}
+              onToggle={opsToggle}
+              onShowAll={opsShowAll}
+              onReset={opsReset}
+            />
+            <MaximizeToggle on={ordersMaximized} onToggle={setOrdersMaximized} />
+          </div>
         </div>
-        <div className="@container mt-2">
+        <div className="px-4 pt-3">
+          <TableFilters
+            spec={orderFilterSpec}
+            values={ordersFilters}
+            onChange={(next) => { setOrdersFilters(next); setOrdersPage(1); }}
+            searchPlaceholder="Search, e.g. W9G4* or Indore"
+          />
+        </div>
+        <div className="mt-2 ztable-wrap" data-lenis-prevent onWheel={chainWheelToPage}>
           {ordersLoading ? (
             <p className="px-4 py-8 text-center text-sm text-slate-400">Loading…</p>
           ) : ordersOverview.items.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-slate-400">No orders in this view.</p>
           ) : (
-            <ul className="divide-y divide-gray-100 border-t border-gray-100">
+            <table className="ztable">
+              <thead>
+                <tr>
+                  {visibleOpsColumns.map((c) => (
+                    <th key={c.key} className={c.m ? "n" : ""}>
+                      {c.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
               {ordersOverview.items.map((o) => (
-                <li key={o._id} className={`px-4 py-3 text-sm ${o.delayed ? "bg-orange-50/60" : ""}`}>
-                  <dl className="grid grid-cols-2 @lg:grid-cols-4 @5xl:grid-cols-[1fr_1.8fr_1.2fr_.8fr_1.1fr_1fr_.7fr_1.3fr] gap-x-4 gap-y-2 break-words">
-                    <Field label="Order">
-                      <Link to={`/admin/orders/view/${o.orderId}`} className="font-bold hover:text-primary-600 underline-offset-2 hover:underline">
-                        #{formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}
-                      </Link>
-                    </Field>
-                    <Field label="Customer">{o.customerName}</Field>
-                    <Field label="Seller">{o.sellerName}</Field>
-                    <Field label="Value">{formatMoney(o.value)}</Field>
-                    <Field label="Status">
-                      <Badge className={STATUS_TAG} variant={STATUS_BADGE_VARIANT[o.workflowStatus] || "gray"}>{STATUS_LABELS[o.workflowStatus] || o.workflowStatus}</Badge>
-                    </Field>
-                    <Field label="Acknowledged">
-                      {o.acknowledgedBy ? <Badge className={STATUS_TAG} variant="success">Acknowledged</Badge> : <Badge className={STATUS_TAG} variant="warning">Not yet</Badge>}
-                    </Field>
-                    <Field label="Received">{formatAge(o.ageMinutes)}</Field>
-                    {o.delayed && (
-                      <Field label="Alert">
-                        <Badge className={STATUS_TAG} variant="error">{EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}</Badge>
-                      </Field>
-                    )}
-                  </dl>
-                  <div className="mt-3 grid grid-cols-2 gap-1.5 @lg:flex @lg:flex-wrap @5xl:justify-end">
-                  <ActionButton
-                    enabled={!o.acknowledgedBy}
-                    disabledReason="Already acknowledged"
-                    onClick={() => handleAcknowledgeOrder(o._id)}
-                    className={ROW_BUTTONS.acknowledge}
-                  >
-                    Acknowledge
-                  </ActionButton>
-                  <ActionButton
-                    enabled={can("operations.monitor")}
-                    disabledReason={NO_PERMISSION_REASON}
-                    onClick={() => handleCall(o, "seller")}
-                    className={ROW_BUTTONS.callSeller}
-                  >
-                    Call seller
-                  </ActionButton>
-                  <ActionButton
-                    enabled={can("operations.monitor")}
-                    disabledReason={NO_PERMISSION_REASON}
-                    onClick={() => handleCall(o, "customer")}
-                    className={ROW_BUTTONS.callCustomer}
-                  >
-                    Call customer
-                  </ActionButton>
-                  <ActionButton
-                    enabled={can("operations.monitor") && o.workflowStatus === "OUT_FOR_DELIVERY"}
-                    disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "Only available once the order is out for delivery"}
-                    onClick={() => handleCall(o, "customer", "completion")}
-                    className={ROW_BUTTONS.completionCall}
-                  >
-                    Completion call
-                  </ActionButton>
-                  <ActionButton
-                    enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
-                    disabledReason={
-                      !canIntervene
-                        ? NO_PERMISSION_REASON
-                        : o.hasRider
-                          ? "A rider is already booked for this order"
-                          : "Only available once the seller has accepted this order"
-                    }
-                    onClick={() => openRiderModal(o)}
-                    className={ROW_BUTTONS.bookRider}
-                  >
-                    Book rider
-                  </ActionButton>
-                  <ActionButton
-                    enabled={canIntervene && o.hasRider && !["DELIVERED", "CANCELLED"].includes(o.workflowStatus)}
-                    disabledReason={
-                      !canIntervene
-                        ? NO_PERMISSION_REASON
-                        : !o.hasRider
-                          ? "No rider assigned yet"
-                          : "This order is already completed"
-                    }
-                    onClick={() => handleResendRiderDetails(o)}
-                    className={ROW_BUTTONS.riderDetails}
-                  >
-                    Send rider details
-                  </ActionButton>
-                  <ActionButton
-                    enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
-                    disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
-                    onClick={() => handleAdvanceStatus(o)}
-                    className={ROW_BUTTONS.nextStatus}
-                  >
-                    → {NEXT_STATUS_STEP[o.status]?.label || "Next"}
-                  </ActionButton>
-                  <Link to={`/admin/orders/view/${o.orderId}`} className={ROW_BUTTONS.details}>Details ▸</Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  // Two rows per order in one tbody: the data, then its
+                  // actions underneath, so they hover and stripe together.
+                  <tbody key={o._id} className={o.delayed ? "zrow-alert" : ""}>
+                  <tr className="zrow-data">
+                    {visibleOpsColumns.map((c) => (
+                      <td key={c.key} className={c.m ? "n" : ""}>
+                        {c.key === "order" ? (
+                          <button type="button" onClick={() => setDetailOrder(o)} className="zlink">
+                            {renderOpsCell(c.key, o)}
+                          </button>
+                        ) : c.clamp ? (
+                          // Addresses are long free text — clip to one line so
+                          // the row stays readable; full value on hover.
+                          <div className="max-w-72 truncate" title={o[c.key] || ""}>
+                            {renderOpsCell(c.key, o)}
+                          </div>
+                        ) : (
+                          renderOpsCell(c.key, o)
+                        )}
+                        {c.key === "workflowStatus" && o.delayed && (
+                          <Badge className={cn(STATUS_TAG, "ml-2")} variant="error">
+                            {EXCEPTION_REASON_LABELS[o.delayReason] || o.delayReason}
+                          </Badge>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="zactions" colSpan={visibleOpsColumns.length}>
+                      {rowActions(o, "flex flex-wrap gap-1.5")}
+                    </td>
+                  </tr>
+                  </tbody>
+                ))}
+              <tfoot>
+                <tr>
+                  {visibleOpsColumns.map((c, i) => (
+                    <td key={c.key} className={c.m ? "n" : ""}>
+                      {c.m
+                        ? formatMoney(ordersOverview.items.reduce((sum, o) => sum + Number(o[c.key] || 0), 0))
+                        : i === 0
+                          ? "Total (page)"
+                          : ""}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
           )}
         </div>
+        {!ordersLoading && ordersOverview.items.length > 0 && (
+          <div className="pt-3">
+            <Pagination
+              page={ordersOverview.page || ordersPage}
+              totalPages={ordersOverview.totalPages || 1}
+              total={ordersOverview.total || 0}
+              pageSize={ordersPageSize}
+              onPageChange={setOrdersPage}
+              onPageSizeChange={(size) => { setOrdersPageSize(size); setOrdersPage(1); }}
+            />
+          </div>
+        )}
       </Card>
       </div>
 
@@ -984,6 +1270,8 @@ const OperationsConsole = () => {
         </Card>
       )}
 
+      </div>
+
       <Modal
         isOpen={Boolean(riderModalOrder)}
         onClose={() => setRiderModalOrder(null)}
@@ -1070,6 +1358,23 @@ const OperationsConsole = () => {
           />
         </div>
       </Modal>
+
+      {detailRow && (
+        <OrderDetailDrawer
+          title={`#${formatOrderId({ shortOrderId: detailRow.shortOrderId, orderId: detailRow.orderId })}`}
+          subtitle={detailRow.products}
+          orderId={detailRow.orderId}
+          onClose={() => setDetailOrder(null)}
+          // Every field of the row, not just the visible columns — masked
+          // values stay masked, they come from the row as the server sent it.
+          fields={OPS_COLUMNS.filter((c) => c.key !== "order" && c.key !== "products").map((c) => ({
+            label: c.label,
+            money: c.m,
+            value: renderOpsCell(c.key, detailRow),
+          }))}
+          footer={rowActions(detailRow, "flex flex-wrap gap-1.5")}
+        />
+      )}
     </div>
   );
 };

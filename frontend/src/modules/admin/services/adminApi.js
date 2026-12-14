@@ -143,6 +143,7 @@ export const adminApi = {
     approveOperationsApproval: (id, note) => axiosInstance.patch(`/admin/operations/approvals/${id}/approve`, { note }),
     rejectOperationsApproval: (id, note) => axiosInstance.patch(`/admin/operations/approvals/${id}/reject`, { note }),
     getOperationsAuditLog: (params) => axiosInstance.get('/admin/operations/audit-log', { params }),
+    getOrderTimeline: (orderId) => axiosInstance.get(`/admin/operations/orders/${orderId}/timeline`),
     verifyAdminLoginOtp: (data) => axiosInstance.post('/admin/login/verify-2fa', data),
     // Centralized settings (public GET, admin PUT)
     getSettings: () => axiosInstance.get('/settings'),

@@ -6,6 +6,7 @@ import {
   rejectApprovalRequest,
 } from "../../services/finance/approvalRequestService.js";
 import { listOperatorAuditLogs } from "../../services/operatorAuditLogService.js";
+import { getOrderTimeline } from "../../services/orderTimelineService.js";
 
 export const createCreditController = async (req, res) => {
   try {
@@ -74,5 +75,14 @@ export const getOperatorAuditLogController = async (req, res) => {
     return handleResponse(res, 200, "Audit log fetched successfully", result);
   } catch (error) {
     return handleResponse(res, 500, error.message);
+  }
+};
+
+export const getOrderTimelineController = async (req, res) => {
+  try {
+    const result = await getOrderTimeline(req.params.orderId);
+    return handleResponse(res, 200, "Order timeline fetched successfully", result);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };

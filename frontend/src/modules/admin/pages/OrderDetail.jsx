@@ -64,9 +64,13 @@ const PANEL = "bg-white border border-slate-200 rounded-lg shadow-sm hover:shado
 const PANEL_HEADER = "px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap";
 const PANEL_TITLE = "text-sm font-semibold text-slate-900 flex items-center gap-2";
 
-const OrderDetail = () => {
-    const { orderId } = useParams();
+// Also rendered inside the Operations Console's order tabs, which pass the id
+// and a "back" that closes the tab instead of leaving the page.
+const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
+    const params = useParams();
+    const orderId = orderIdProp ?? params.orderId;
     const navigate = useNavigate();
+    const goBack = onBack ?? (() => navigate(-1));
     const { showToast } = useToast();
     const { settings } = useSettings();
     const { user } = useAuth();
@@ -338,19 +342,18 @@ const OrderDetail = () => {
         fetchDetail();
     };
 
-    // Per-order audit trail (BRD OPR-85/86) — reuses the same unified
-    // OperatorAuditLog the Operations Console's own log reads, filtered to
-    // this order. Only fetched for operations-tier admins; a plain Orders
-    // admin with no operations.* permission would 403 on this endpoint, so
-    // the section (and the fetch) is skipped for them instead of erroring.
+    // The order's complete activity log (BRD OPR-85/86) — every customer,
+    // seller, delivery-rider and admin/operator action, merged server-side
+    // from modificationTimeline + OperatorAuditLog + complaint events (see
+    // orderTimelineService.js). Visible to any admin/operator role — it's
+    // read-only history, not an action, so it isn't permission-gated.
     useEffect(() => {
-        if (!order?.orderId || !hasPermission('operations.monitor')) return;
+        if (!order?.orderId) return;
         setAuditLogLoading(true);
-        adminApi.getOperationsAuditLog({ orderId: order.orderId, limit: 50 })
+        adminApi.getOrderTimeline(order.orderId)
             .then((res) => setAuditLog(res.data?.result?.items || []))
             .catch(() => setAuditLog([]))
             .finally(() => setAuditLogLoading(false));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [order?.orderId]);
 
     // BRD §4.3/§4.9 (OPR-12/13/44/45) — numbers stay masked everywhere else;
@@ -392,8 +395,8 @@ const OrderDetail = () => {
     };
 
     const refetchAuditLog = () => {
-        if (!order?.orderId || !hasPermission('operations.monitor')) return;
-        adminApi.getOperationsAuditLog({ orderId: order.orderId, limit: 50 })
+        if (!order?.orderId) return;
+        adminApi.getOrderTimeline(order.orderId)
             .then((res) => setAuditLog(res.data?.result?.items || []))
             .catch(() => {});
     };
@@ -1021,7 +1024,7 @@ const OrderDetail = () => {
             <div className="min-h-[400px] flex flex-col items-center justify-center gap-4 text-center p-8">
                 <AlertCircle className="h-16 w-16 text-rose-200" />
                 <h2 className="text-xl font-black text-slate-900 uppercase">Order Node Not Found</h2>
-                <button onClick={() => navigate(-1)} className="ds-btn ds-btn-md bg-slate-900 text-white mt-4">Return to List</button>
+                <button onClick={goBack} className="ds-btn ds-btn-md bg-slate-900 text-white mt-4">Return to List</button>
             </div>
         );
     }
@@ -1057,7 +1060,7 @@ const OrderDetail = () => {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 px-1">
                 <div className="flex items-center gap-4">
                     <button
-                        onClick={() => navigate(-1)}
+                        onClick={goBack}
                         className="p-2 bg-white ring-1 ring-slate-200 rounded-md hover:bg-slate-50 transition-all text-slate-400 group"
                     >
                         <ChevronLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />
@@ -1463,6 +1466,7 @@ const OrderDetail = () => {
                             <div className="h-[320px] w-full relative bg-slate-100">
                                 <LiveTrackingMap
                                     status={legacyStatus}
+                                    workflowStatus={order.workflowStatus}
                                     eta={order.deliveryEta?.label || "10-20 mins"}
                                     riderName={order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider"}
                                     riderLocation={riderLocation}
@@ -2659,32 +2663,30 @@ const OrderDetail = () => {
                 </div>
             </Modal>
 
-            {hasPermission('operations.monitor') && (
-                <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-                    <h3 className="text-sm font-semibold text-slate-900 mb-1">Order Activity Log</h3>
-                    <p className="text-xs text-slate-400 mb-3">Every operator action on this order, oldest first. Read-only.</p>
-                    {auditLogLoading ? (
-                        <p className="text-xs text-slate-400">Loading…</p>
-                    ) : auditLog.length === 0 ? (
-                        <p className="text-xs text-slate-400 italic">No operator actions logged for this order yet.</p>
-                    ) : (
-                        <ul className="divide-y divide-slate-100">
-                            {auditLog.map((log) => (
-                                <li key={log._id} className="py-2.5 text-sm flex items-start justify-between gap-3">
-                                    <div>
-                                        <b>{log.actorId?.name || 'Unknown'}</b>
-                                        <span className="text-slate-400"> · {String(log.action || '').replace(/_/g, ' ')}</span>
-                                        {log.reason && <div className="text-slate-400 text-xs mt-0.5">{log.reason}</div>}
-                                    </div>
-                                    <span className="text-slate-400 text-xs whitespace-nowrap">
-                                        {new Date(log.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            )}
+            <div className="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+                <h3 className="text-sm font-semibold text-slate-900 mb-1">Order Activity Log</h3>
+                <p className="text-xs text-slate-400 mb-3">Every action on this order — customer, seller, rider and admin/operator — oldest first. Read-only.</p>
+                {auditLogLoading ? (
+                    <p className="text-xs text-slate-400">Loading…</p>
+                ) : auditLog.length === 0 ? (
+                    <p className="text-xs text-slate-400 italic">No activity logged for this order yet.</p>
+                ) : (
+                    <ul className="divide-y divide-slate-100">
+                        {auditLog.map((log, idx) => (
+                            <li key={idx} className="py-2.5 text-sm flex items-start justify-between gap-3">
+                                <div>
+                                    <b>{log.actor || 'Unknown'}</b>
+                                    <span className="text-slate-400"> · {log.action}</span>
+                                    {log.note && <div className="text-slate-400 text-xs mt-0.5">{log.note}</div>}
+                                </div>
+                                <span className="text-slate-400 text-xs whitespace-nowrap">
+                                    {new Date(log.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
         </div>
     );
 };

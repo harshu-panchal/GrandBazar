@@ -2,6 +2,8 @@ import Order from "../models/order.js";
 import Store from "../models/store.js";
 import ExceptionQueue from "../models/exceptionQueue.js";
 import { WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
+import { maskOrdersForViewer } from "./orderMaskingService.js";
+import { buildOrderFilterQuery, openComplaintOrderMatch } from "./orderFilters.js";
 
 // Dashboard table behind the Operations Console's dense order view (BRD
 // OPR-04/80/84) — tabs mapped onto the REAL automated workflow's states,
@@ -26,6 +28,14 @@ const NOT_ACKNOWLEDGED_QUERY = {
   workflowStatus: { $nin: [WORKFLOW_STATUS.CANCELLED, WORKFLOW_STATUS.DELIVERED] },
 };
 
+// Evaluated once at import: the process restarts well inside a day, and the
+// tab is a filter, not a report.
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
 const TAB_QUERY = {
   all: {},
   seller_pending: { workflowStatus: WORKFLOW_STATUS.SELLER_PENDING },
@@ -34,8 +44,19 @@ const TAB_QUERY = {
   cancelled: { workflowStatus: WORKFLOW_STATUS.CANCELLED },
   completed: { workflowStatus: WORKFLOW_STATUS.DELIVERED },
   not_acknowledged: NOT_ACKNOWLEDGED_QUERY,
-  // "delayed" is resolved separately below (depends on live exception ids,
-  // not a static Mongo condition) and merged in afterward.
+  // The mock's operator tabs that the workflow states above don't already
+  // cover ("On the Way" is out_for_delivery, "Delayed" is the queue below).
+  today: { createdAt: { $gte: startOfToday() } },
+  pending_approval: {
+    workflowStatus: { $in: [WORKFLOW_STATUS.CREATED, WORKFLOW_STATUS.PREORDER_HOLD, WORKFLOW_STATUS.SELLER_PENDING] },
+  },
+  rider_unassigned: {
+    deliveryBoy: null,
+    $or: [{ fulfillmentMethod: "platform_logistics" }, { logisticsMode: "platform_logistics" }],
+    workflowStatus: { $nin: [WORKFLOW_STATUS.CANCELLED, WORKFLOW_STATUS.DELIVERED] },
+  },
+  // "delayed" and "open_complaints" are resolved separately below (they depend
+  // on live exception / complaint rows, not a static Mongo condition).
 };
 
 async function openExceptionOrderIds() {
@@ -45,19 +66,50 @@ async function openExceptionOrderIds() {
   return map;
 }
 
-export async function listOperationsOrders({ tab = "all", cityScope = [], page = 1, limit = 25 } = {}) {
+export const SHOP_APPROVAL = {
+  [WORKFLOW_STATUS.CREATED]: "Pending",
+  [WORKFLOW_STATUS.PREORDER_HOLD]: "Pending",
+  [WORKFLOW_STATUS.SELLER_PENDING]: "Pending",
+  [WORKFLOW_STATUS.CANCELLED]: "Rejected",
+  [WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS]: "Handed to Rider",
+  [WORKFLOW_STATUS.OUT_FOR_DELIVERY]: "Handed to Rider",
+  [WORKFLOW_STATUS.DELIVERED]: "Handed to Rider",
+};
+
+export const LOGISTICS_PROGRESS = {
+  [WORKFLOW_STATUS.DELIVERY_SEARCH]: "Finding a rider",
+  [WORKFLOW_STATUS.EXTERNAL_LOGISTICS_PENDING]: "With external logistics",
+  [WORKFLOW_STATUS.DELIVERY_ASSIGNED]: "Rider assigned",
+  [WORKFLOW_STATUS.PICKUP_READY]: "Ready for pickup",
+  [WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS]: "Handed to rider",
+  [WORKFLOW_STATUS.OUT_FOR_DELIVERY]: "On the way",
+  [WORKFLOW_STATUS.DELIVERED]: "Delivered",
+};
+
+const DELIVERY_TYPE_LABEL = {
+  platform_logistics: "Platform Delivery",
+  seller_delivery: "Seller Delivery",
+  customer_pickup: "Customer Pickup",
+};
+
+export async function listOperationsOrders({ tab = "all", cityScope = [], page = 1, limit = 25, viewer = null, filters = {} } = {}) {
   const delayedMap = await openExceptionOrderIds();
   const delayedIds = [...delayedMap.keys()];
 
-  const baseQuery = {};
+  // Filters go into the base query, so the tab counts above the table
+  // describe the filtered set — as they do in the reference mock.
+  const baseQuery = await buildOrderFilterQuery(filters);
   if (Array.isArray(cityScope) && cityScope.length > 0) {
+    // A staff member's city scope always wins over a city they typed.
     baseQuery["address.city"] = { $in: cityScope };
   }
 
+  const openComplaints = await openComplaintOrderMatch();
+  const DELAYED_QUERY = { _id: { $in: delayedIds } };
   const tabQuery =
-    tab === "delayed"
-      ? { _id: { $in: delayedIds } }
-      : TAB_QUERY[tab] || TAB_QUERY.all;
+    tab === "delayed" ? DELAYED_QUERY
+      : tab === "open_complaints" ? openComplaints
+        : TAB_QUERY[tab] || TAB_QUERY.all;
 
   const query = { ...baseQuery, ...tabQuery };
 
@@ -65,6 +117,7 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
   const [
     allCount, sellerPendingCount, inFulfillmentCount, outForDeliveryCount,
     cancelledCount, completedCount, notAcknowledgedCount, activeShopsCount,
+    todayCount, pendingApprovalCount, riderUnassignedCount, openComplaintsCount, delayedCount,
     totalRows, items,
   ] = await Promise.all([
     Order.aggregate(countPipelineStage(TAB_QUERY.all)),
@@ -75,6 +128,11 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
     Order.aggregate(countPipelineStage(TAB_QUERY.completed)),
     Order.aggregate(countPipelineStage(NOT_ACKNOWLEDGED_QUERY)),
     Store.aggregate([{ $match: { isActive: true, isVerified: true } }, { $count: "n" }]),
+    Order.aggregate(countPipelineStage(TAB_QUERY.today)),
+    Order.aggregate(countPipelineStage(TAB_QUERY.pending_approval)),
+    Order.aggregate(countPipelineStage(TAB_QUERY.rider_unassigned)),
+    Order.aggregate(countPipelineStage(openComplaints)),
+    Order.aggregate(countPipelineStage(DELAYED_QUERY)),
     Order.aggregate([{ $match: query }, { $count: "n" }]),
     Order.aggregate([
       { $match: query },
@@ -82,9 +140,27 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
       { $skip: (page - 1) * limit },
       { $limit: limit },
       {
-        $lookup: { from: "users", localField: "customer", foreignField: "_id", as: "customer" },
+        $lookup: { from: "users", localField: "customer", foreignField: "_id", as: "customerDoc" },
       },
-      { $lookup: { from: "stores", localField: "seller", foreignField: "_id", as: "seller" } },
+      { $lookup: { from: "stores", localField: "seller", foreignField: "_id", as: "storeDoc" } },
+      {
+        $lookup: {
+          from: "sellers",
+          localField: "storeDoc.ownerId",
+          foreignField: "_id",
+          as: "sellerAccountDoc",
+        },
+      },
+      { $lookup: { from: "deliveries", localField: "deliveryBoy", foreignField: "_id", as: "riderDoc" } },
+      { $lookup: { from: "complaints", localField: "complaintRef", foreignField: "_id", as: "complaintDoc" } },
+      {
+        $lookup: {
+          from: "complaintitems",
+          localField: "complaintRef",
+          foreignField: "complaint",
+          as: "complaintItemDocs",
+        },
+      },
       {
         $project: {
           orderId: 1,
@@ -93,10 +169,28 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
           status: 1,
           deliveryBoy: 1,
           createdAt: 1,
+          deliveredAt: 1,
           acknowledgedBy: 1,
+          fulfillmentMethod: 1,
+          logisticsMode: 1,
+          // maskOne() in orderMaskingService reads these exact shapes — keep
+          // them nested so operator PII masking applies before we flatten.
+          customer: { $arrayElemAt: ["$customerDoc", 0] },
+          address: 1,
           grandTotal: { $ifNull: ["$paymentBreakdown.grandTotal", "$pricing.total"] },
-          customerName: { $arrayElemAt: ["$customer.name", 0] },
-          sellerName: { $ifNull: [{ $arrayElemAt: ["$seller.shopName", 0] }, { $arrayElemAt: ["$seller.name", 0] }] },
+          distanceKm: {
+            $ifNull: ["$distanceSnapshot.distanceKmRounded", "$paymentBreakdown.distanceKmRounded"],
+          },
+          productNames: "$items.name",
+          sellerName: { $ifNull: [{ $arrayElemAt: ["$storeDoc.shopName", 0] }, { $arrayElemAt: ["$storeDoc.name", 0] }] },
+          sellerContact: { $arrayElemAt: ["$sellerAccountDoc.name", 0] },
+          shopAddress: { $arrayElemAt: ["$storeDoc.address", 0] },
+          shopCity: { $arrayElemAt: ["$storeDoc.city", 0] },
+          shopPincode: { $arrayElemAt: ["$storeDoc.pincode", 0] },
+          riderName: { $arrayElemAt: ["$riderDoc.name", 0] },
+          riderPhone: { $arrayElemAt: ["$riderDoc.phone", 0] },
+          complaintCode: { $arrayElemAt: ["$complaintDoc.complaintId", 0] },
+          complaintType: { $arrayElemAt: ["$complaintItemDocs.reason", 0] },
         },
       },
     ]),
@@ -104,17 +198,41 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
 
   const count = (rows) => rows?.[0]?.n || 0;
 
-  const rows = items.map((o) => {
+  // Operator tiers get customer name/address masked unless they hold an open
+  // RevealWindow — the same rule every other order read goes through.
+  const visible = viewer ? await maskOrdersForViewer(items, viewer) : items;
+
+  const rows = visible.map((o) => {
     const delay = delayedMap.get(String(o._id));
+    const products = Array.isArray(o.productNames) ? o.productNames.filter(Boolean) : [];
+    const shopParts = [o.shopAddress, o.shopCity, o.shopPincode].filter(Boolean);
     return {
       _id: o._id,
       orderId: o.orderId,
       shortOrderId: o.shortOrderId || "",
-      customerName: o.customerName || "Guest",
+      placedAt: o.createdAt,
+      deliveredAt: o.deliveredAt || null,
+      customerName: o.customer?.name || "Guest",
+      customerArea: [o.address?.address, o.address?.city].filter(Boolean).join(", ") || "—",
+      products: products.length
+        ? products.length > 1
+          ? `${products[0]} +${products.length - 1} more`
+          : products[0]
+        : "—",
       sellerName: o.sellerName || "Unknown",
+      sellerContact: o.sellerContact || "—",
+      shopAddress: shopParts.join(", ") || "—",
       value: Number(o.grandTotal || 0),
       workflowStatus: o.workflowStatus,
       status: o.status,
+      shopApproval: SHOP_APPROVAL[o.workflowStatus] || "Approved",
+      deliveryType: DELIVERY_TYPE_LABEL[o.fulfillmentMethod] || DELIVERY_TYPE_LABEL[o.logisticsMode] || "—",
+      distanceKm: Number(o.distanceKm || 0),
+      driverName: o.riderName || "—",
+      driverPhone: o.riderPhone || "—",
+      logisticsProgress: LOGISTICS_PROGRESS[o.workflowStatus] || "—",
+      complaintId: o.complaintCode || "—",
+      complaintType: o.complaintType || "—",
       hasRider: Boolean(o.deliveryBoy),
       acknowledgedBy: o.acknowledgedBy || null,
       ageMinutes: Math.max(0, Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)),
@@ -134,11 +252,15 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
       seller_pending: count(sellerPendingCount),
       in_fulfillment: count(inFulfillmentCount),
       out_for_delivery: count(outForDeliveryCount),
-      delayed: delayedIds.length,
+      delayed: count(delayedCount),
       cancelled: count(cancelledCount),
       completed: count(completedCount),
       not_acknowledged: count(notAcknowledgedCount),
       active_shops: count(activeShopsCount),
+      today: count(todayCount),
+      pending_approval: count(pendingApprovalCount),
+      rider_unassigned: count(riderUnassignedCount),
+      open_complaints: count(openComplaintsCount),
     },
   };
 }

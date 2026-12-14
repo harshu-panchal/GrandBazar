@@ -2,10 +2,11 @@ import Delivery from "../../models/delivery.js";
 import Order from "../../models/order.js";
 import handleResponse from "../../utils/helper.js";
 import getPagination from "../../utils/pagination.js";
-import { adminAssignRiderAtomic, resendRiderDetailsToSeller } from "../../services/orderWorkflowService.js";
+import { adminAssignRiderAtomic, resendRiderDetailsToSeller, RIDER_ASSIGNABLE_STATUSES } from "../../services/orderWorkflowService.js";
 import { resolveOrderStatus } from "../../services/orderStatusResolver.js";
 import { createOperatorAuditLog } from "../../services/operatorAuditLogService.js";
 import { requireCanonicalOrderId } from "../../utils/orderLookup.js";
+import { FULFILLMENT_METHOD } from "../../constants/deliveryPolicy.js";
 
 export const getDeliveryPartners = async (req, res) => {
   try {
@@ -227,8 +228,15 @@ export const getUnassignedOrders = async (req, res) => {
     });
 
     const query = {
-      workflowStatus: "DELIVERY_SEARCH",
+      // Match every status adminAssignRiderAtomic will actually accept a rider
+      // for, not just the narrow auto-search one — otherwise seller-delivery
+      // orders waiting on an admin override (EXTERNAL_LOGISTICS_PENDING) and
+      // accepted-but-unmatched orders (SELLER_ACCEPTED) never surface here.
+      workflowStatus: { $in: RIDER_ASSIGNABLE_STATUSES },
       deliveryBoy: null,
+      // Customer-pickup orders also pass through SELLER_ACCEPTED, but no
+      // rider is ever assigned to them.
+      fulfillmentMethod: { $ne: FULFILLMENT_METHOD.CUSTOMER_PICKUP },
     };
     if (Array.isArray(req.user?.cityScope) && req.user.cityScope.length > 0) {
       query["address.city"] = { $in: req.user.cityScope };

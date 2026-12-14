@@ -151,6 +151,14 @@ const DashboardLayout = ({ children, navItems, title }) => {
     /** Total seconds in this acceptance window (for progress bar), set when modal opens */
     const acceptWindowTotalRef = useRef(60);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    // Desktop only: the wide order tables need the width. Remembered per
+    // browser so it survives a reload.
+    const [sidebarMinimized, setSidebarMinimized] = useState(
+        () => localStorage.getItem("zinto.sidebar.minimized") === "1",
+    );
+    useEffect(() => {
+        localStorage.setItem("zinto.sidebar.minimized", sidebarMinimized ? "1" : "0");
+    }, [sidebarMinimized]);
     const [returnDropOtpAlert, setReturnDropOtpAlert] = useState(null); // { orderId, otp, expiresAt }
     const [walletCreditAlert, setWalletCreditAlert] = useState(null); // { orderId, amount }
 
@@ -650,8 +658,9 @@ const DashboardLayout = ({ children, navItems, title }) => {
         : false;
     const orderFulfillment = newOrderAlert ? getFulfillmentDisplay(newOrderAlert) : null;
 
+    // overflow-x-clip, not -hidden: hidden makes this a scroll container, which kills position:sticky inside pages.
     return (
-        <div className="min-h-screen mesh-gradient-light relative overflow-x-hidden">
+        <div className="min-h-screen mesh-gradient-light relative overflow-x-clip">
             {/* Background Blobs for depth */}
             <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary/5 rounded-full blur-[120px] -z-10 animate-pulse pointer-events-none"></div>
             <div className="fixed bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-brand-500/5 rounded-full blur-[120px] -z-10 animate-pulse pointer-events-none" style={{ animationDelay: '2s' }}></div>
@@ -661,9 +670,16 @@ const DashboardLayout = ({ children, navItems, title }) => {
                 title={title}
                 isOpen={isSidebarOpen}
                 onClose={() => setIsSidebarOpen(false)}
+                minimized={sidebarMinimized}
+                onToggleMinimize={() => setSidebarMinimized((v) => !v)}
             />
-            <div className={cn("transition-all duration-300", (role === "admin" || role === "seller") ? "pl-0 md:pl-72" : "pl-72")}>
-                <Topbar onMenuClick={() => setIsSidebarOpen(true)} />
+            <div className={cn(
+                "transition-all duration-300",
+                (role === "admin" || role === "seller")
+                    ? (sidebarMinimized ? "pl-0" : "pl-0 md:pl-72")
+                    : "pl-72",
+            )}>
+                <Topbar onMenuClick={() => setIsSidebarOpen(true)} sidebarMinimized={sidebarMinimized} />
                 <main className={cn("p-4 md:p-6 min-h-screen", (role === "admin" || role === "seller") ? "pt-20 md:pt-24 pb-24 md:pb-6" : "pt-20")}>
                     <div className="w-full pb-12">
                         {showNotifyBanner && (

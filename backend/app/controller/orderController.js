@@ -68,6 +68,7 @@ import { releaseCouponUsageForOrder } from "../services/couponUsageService.js";
 import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import { calculateReturnedProductAmount } from "../utils/returnRefund.js";
+import { logOrderEvent } from "../services/orderTimelineService.js";
 import {
   emitDeliveryBroadcastForSeller,
   emitReturnBroadcastForCustomer,
@@ -597,8 +598,8 @@ export const getOrderDetails = async (req, res) => {
         select: "name mainImage price salePrice categoryId",
         populate: { path: "categoryId", select: "packagingType name" },
       })
-      .populate("deliveryBoy", "name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified")
-      .populate("deliveryPartner", "name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified")
+      .populate("deliveryBoy", "name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified location lastLocationAt")
+      .populate("deliveryPartner", "name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified location lastLocationAt")
       .populate("returnDeliveryBoy", "name phone email profileImage vehicleType vehicleNumber")
       .populate("guestCourierAssignment", "courier taskType status assignedAt emailStatus lastAccessedAt tokenVersion")
       .populate("returnGuestCourierAssignment", "courier taskType status assignedAt emailStatus lastAccessedAt tokenVersion")
@@ -1501,6 +1502,7 @@ export const updateOrderStatus = async (req, res) => {
       // stock, coupons, refunds, wallets and transaction mirrors consistent.
       await order.save();
       await compensateOrderCancellation(order, canonicalOrderId);
+      logOrderEvent(canonicalOrderId, { type: "order_cancelled", actorRole: isAdmin ? "admin" : role, actorId: userId, note: cancellationReason });
 
       emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_CANCELLED, {
         orderId: canonicalOrderId,
@@ -1573,6 +1575,7 @@ export const updateOrderStatus = async (req, res) => {
         }
       }
 
+      logOrderEvent(canonicalOrderId, { type: "delivered", actorRole: isAdmin ? "admin" : role, actorId: userId });
       emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_DELIVERED, {
         orderId: canonicalOrderId,
         customerId: order.customer,
@@ -1629,6 +1632,19 @@ export const updateOrderStatus = async (req, res) => {
         order.seller,
         [order.deliveryBoy].filter(Boolean),
       );
+    }
+
+    // Any other status this legacy path sets (confirmed/packed/out_for_delivery/
+    // admin override) — cancelled and delivered already logged their own
+    // entries above and returned early, so this never double-logs them.
+    if (status && String(status).toLowerCase() !== oldStatus) {
+      logOrderEvent(canonicalOrderId, {
+        type: "status_advanced",
+        actorRole: isAdmin ? "admin" : role,
+        actorId: userId,
+        note: String(req.body.reason || ""),
+        meta: { status },
+      });
     }
 
     if (status === "confirmed" && role === "seller") {

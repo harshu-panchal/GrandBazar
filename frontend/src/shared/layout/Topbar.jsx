@@ -25,7 +25,7 @@ const isApprovedStore = (store) => {
     return store.isVerified === true && store.isActive === true && status === 'approved';
 };
 
-const Topbar = ({ onMenuClick }) => {
+const Topbar = ({ onMenuClick, sidebarMinimized = false }) => {
     const { user, logout, role, isAuthenticated } = useAuth();
     const { settings } = useSettings();
     const navigate = useNavigate();
@@ -142,7 +142,8 @@ const Topbar = ({ onMenuClick }) => {
         <header className={cn(
             "bg-white/70 backdrop-blur-xl border-b border-gray-100/50 flex items-center justify-between shadow-[0_4px_30px_rgba(0,0,0,0.02)] transition-all duration-300",
             (role === 'admin' || role === 'seller')
-                ? "fixed top-0 left-0 right-0 z-[200] h-14 px-4 md:left-72 md:h-16 md:px-6"
+                ? cn("fixed top-0 left-0 right-0 z-[200] h-14 px-4 md:h-16 md:px-6", // pl clears the restore button, which sits where the sidebar was.
+                    sidebarMinimized ? "md:left-0 md:pl-16" : "md:left-72")
                 : "fixed top-0 left-72 right-0 h-16 px-6 z-40"
         )}>
             <div className="flex items-center flex-1 mr-4 overflow-hidden">

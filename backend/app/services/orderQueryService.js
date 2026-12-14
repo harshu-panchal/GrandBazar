@@ -66,7 +66,7 @@ export async function attachDeliveryPartners(orders = []) {
 
   const [partners, guestAssignments] = await Promise.all([
     missingIds.size
-      ? Delivery.find({ _id: { $in: [...missingIds] } }).select("name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified").lean()
+      ? Delivery.find({ _id: { $in: [...missingIds] } }).select("name phone email profileImage vehicleType vehicleNumber currentArea isOnline isVerified location lastLocationAt").lean()
       : [],
     guestIds.size
       ? GuestCourierAssignment.find({ _id: { $in: [...guestIds] } }).select("courier taskType status assignedAt emailStatus lastAccessedAt tokenVersion").lean()

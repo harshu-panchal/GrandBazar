@@ -313,6 +313,10 @@ const navItems = [
     permission: "orders",
     children: [
       { label: "All Orders", path: "/admin/orders/all", permission: "orders.all" },
+      // The reference's full 57-field order table. Same page the Accountant
+      // reaches under Accountant → Orders / GMV; admins additionally get the
+      // margin and logistics columns, so it is owner-only here.
+      { label: "Order Summary", path: "/admin/accountant/orders-gmv", permission: "orders.all", ownerOnly: true },
       { label: "New Orders", path: "/admin/orders/pending", permission: "orders.pending" },
       { label: "Being Prepared", path: "/admin/orders/processed", permission: "orders.processed" },
       { label: "On the Way", path: "/admin/orders/out-for-delivery", permission: "orders.out_for_delivery" },
@@ -485,7 +489,7 @@ const AdminRoutes = () => {
         // Hide sidebar children the staff isn't allowed to see so the group
         // doesn't advertise sections they can't open.
         if (!isSuperAdminOrAdmin && Array.isArray(item.children)) {
-          const visibleChildren = item.children.filter((c) => permitted(c.permission));
+          const visibleChildren = item.children.filter((c) => !c.ownerOnly && permitted(c.permission));
           if (visibleChildren.length === 0) return null;
           return { ...item, children: visibleChildren };
         }

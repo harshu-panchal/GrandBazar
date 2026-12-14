@@ -169,6 +169,7 @@ import {
     approveApprovalController,
     rejectApprovalController,
     getOperatorAuditLogController,
+    getOrderTimelineController,
 } from "../controller/admin/operationsController.js";
 import { getAdminCallLogsController } from "../controller/operatorCallController.js";
 import { getBadgeCounts } from "../controller/admin/badgeCountsController.js";
@@ -649,6 +650,8 @@ router.get("/operations/approvals", verifyToken, checkAnyAdminPermission("operat
 router.patch("/operations/approvals/:id/approve", verifyToken, checkAnyAdminPermission("operations.manage_shops", "operations.payments"), approveApprovalController);
 router.patch("/operations/approvals/:id/reject", verifyToken, checkAnyAdminPermission("operations.manage_shops", "operations.payments"), rejectApprovalController);
 router.get("/operations/audit-log", verifyToken, allowRoles("admin"), checkAdminPermission("operations.monitor"), getOperatorAuditLogController);
+// Open to any admin/operator role (Accountant included) — read-only history, not an action.
+router.get("/operations/orders/:orderId/timeline", verifyToken, allowRoles("admin"), getOrderTimelineController);
 // OPR-14: call-outreach reporting is explicitly "Admin" level in the BRD
 // ("Admin can see how many times each operator reached out... export"),
 // not delegable to any operator tier.

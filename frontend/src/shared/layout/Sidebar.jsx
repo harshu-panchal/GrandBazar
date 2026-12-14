@@ -5,7 +5,7 @@ import { useSettings } from "@core/context/SettingsContext";
 import { cn } from "@/lib/utils";
 import { HiChevronDown } from "react-icons/hi2";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, LogOut } from "lucide-react";
+import { X, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { StoreSwitcherSidebar } from "@/modules/seller/components/StoreSwitcher";
 
 const colorMap = {
@@ -435,7 +435,7 @@ const SidebarContent = ({ items, title, onClose, openMenu, handleToggle, hovered
   );
 };
 
-const Sidebar = ({ items, title, isOpen, onClose }) => {
+const Sidebar = ({ items, title, isOpen, onClose , minimized = false, onToggleMinimize }) => {
   const { role } = useAuth();
   const location = useLocation();
   const isLightTheme =
@@ -474,10 +474,32 @@ const Sidebar = ({ items, title, isOpen, onClose }) => {
             ? "bg-white text-slate-500 border-slate-200/60 shadow-[20px_0_60px_rgba(0,0,0,0.02)]"
             : "bg-[#0a0c10] text-gray-400 border-white/5 shadow-[20px_0_60px_rgba(0,0,0,0.4)]",
           (role === "admin" || role === "seller") ? "hidden md:flex" : "flex",
+          minimized && "md:-translate-x-full",
         )}
       >
         <SidebarContent {...commonProps} />
       </aside>
+
+      {/* Desktop only: pull the sidebar out of the way. Sits on its right
+          edge when open, at the screen edge when it is minimized. */}
+      {onToggleMinimize && (
+        <button
+          type="button"
+          onClick={onToggleMinimize}
+          aria-label={minimized ? "Show sidebar" : "Minimize sidebar"}
+          title={minimized ? "Show sidebar" : "Minimize sidebar"}
+          className={cn(
+            "hidden md:flex fixed z-[210] h-8 w-8 items-center justify-center rounded-full",
+            "border border-slate-200 bg-white text-slate-500 shadow-md transition-all duration-300",
+            "hover:text-primary hover:border-primary/30",
+            // Minimized: into the space the topbar just gained, where the
+            // mobile menu button sits. Open: on the sidebar's edge.
+            minimized ? "top-4 left-4" : "top-20 left-[16.5rem]",
+          )}
+        >
+          {minimized ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+        </button>
+      )}
 
       {/* Mobile Sidebar (Drawer) */}
       <AnimatePresence mode="wait">

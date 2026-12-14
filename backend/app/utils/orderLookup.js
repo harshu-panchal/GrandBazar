@@ -53,9 +53,14 @@ export function orderMatchQueryFlexible(routeParam) {
 }
 
 export async function resolveCanonicalOrderId(routeParam) {
-  const q = orderMatchQueryFromRouteParam(routeParam);
+  const raw = normalizeOrderRouteParam(routeParam);
+  const q = orderMatchQueryFromRouteParam(raw);
   if (!q) return null;
-  const doc = await Order.findOne(q).select("orderId").lean();
+  // Also accept the shortOrderId shown in UI tables that don't carry the
+  // full canonical id (e.g. the accountant GMV table).
+  const doc = await Order.findOne({ $or: [q, { shortOrderId: raw }] })
+    .select("orderId")
+    .lean();
   return doc?.orderId ?? null;
 }
 

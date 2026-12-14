@@ -808,7 +808,7 @@ export async function hydrateOrderItems(
 
   const productQuery = Product.find({ _id: { $in: productIds } })
     .select(
-      "_id name salePrice price mainImage headerId categoryId subcategoryId sellerId status approvalStatus variants addons applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule gstSlabOverride gstStatus packagingCharge isPreorderEligible minOrderQuantity maxOrderQuantity handlingFlags deliveryOptions",
+      "_id name salePrice price mainImage headerId categoryId subcategoryId sellerId status approvalStatus variants addons applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule gstSlabOverride gstStatus hsnCode packagingCharge isPreorderEligible minOrderQuantity maxOrderQuantity handlingFlags deliveryOptions",
     )
     .lean();
   if (session) productQuery.session(session);
@@ -886,6 +886,7 @@ export async function hydrateOrderItems(
     return {
       productId,
       productName: item.name || product.name,
+      hsnCode: product.hsnCode || "",
       quantity,
       price: inferredUnitPrice,
       image: item.image || product.mainImage,
@@ -1314,6 +1315,9 @@ export async function generateOrderPaymentBreakdown({
     return {
       productId: item.productId,
       productName: item.productName,
+      // Frozen at sale time: Product.hsnCode can change later, and a tax
+      // record must show the code that applied to THIS sale.
+      hsnCode: item.hsnCode || "",
       quantity: item.quantity,
       unitPrice: item.price,
       itemSubtotal: commission.itemSubtotal,

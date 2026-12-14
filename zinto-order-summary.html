@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zinto Order Summary</title>
+<style>
+:root{--ink:#14283a;--teal:#0b6e6a;--lime:#c9e265;--bg:#eef3f3;--card:#fff;--line:#d5e0e0;--bad:#b3261e}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;font:14px/1.45 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}h1{margin:0;font-size:20px}h1 b{color:var(--lime)}
+main{padding:16px 20px}button,select,input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}button{cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}.right{margin-left:auto}.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+#cards div{background:var(--card);border-left:4px solid var(--teal);padding:8px 16px;min-width:150px}#cards b{display:block;font-size:20px}
+.wrap{overflow:auto;max-height:62vh;background:#fff;border:1px solid var(--line)}table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;background:#fff}th{position:sticky;top:0;background:#dcebea;cursor:pointer;z-index:2}
+td:first-child,th:first-child{position:sticky;left:0;z-index:1}th:first-child{z-index:3}tfoot td{position:sticky;bottom:0;font-weight:700;background:#f2f7d8}
+.n{text-align:right;font-variant-numeric:tabular-nums}.neg{color:var(--bad)}a{color:var(--teal);cursor:pointer;text-decoration:underline}
+.panel{display:none;position:fixed;z-index:9;top:0;right:0;bottom:0;width:min(400px,100%);overflow:auto;background:#fff;box-shadow:-4px 0 20px #0003;padding:16px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0}dd{margin:0;text-align:right}label.c{display:block;padding:3px 0}
+</style></head><body>
+<header><h1><b>Zinto</b> Order Summary</h1><label>Demo role <select id="role"><option>Admin</option><option>Accountant</option><option>Operator</option></select></label></header>
+<main>
+<div class="row" id="tabs"></div><div class="row" id="cards"></div>
+<div class="row"><input id="q" placeholder="Search, e.g. ZN100* or Pana*" size="30"><button id="fb">Filters</button>
+<span class="right"></span><select id="views"></select><button id="cb">Columns</button><button id="csv">Download CSV</button><button id="xls">Download Excel</button></div>
+<div class="row" id="filters" hidden></div><div class="row" id="chips"></div>
+<div class="wrap"><table id="t"></table></div>
+<div class="row" style="margin-top:8px"><span id="info"></span><span class="right"></span><select id="size"><option>25</option><option>50</option><option>100</option></select><button id="prev">Previous</button><button id="next">Next</button></div>
+</main><div class="panel" id="panel"></div>
+
+<script id="data">
+// DUMMY DATA: replace with API response. Order ZN10001 is the margin test case.
+const TODAY=new Date(2026,11,11);
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100, pick=(a,i)=>a[i%a.length];
+const fmt=d=>[d.getDate(),d.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('-')+'-'+d.getFullYear()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+const ORDERS=Array.from({length:50},(_,i)=>{
+const t=i===0, days=i<5?0:Math.floor((i-4)*2.1), d=new Date(2026,11,11-days,8+i%11,(i*7)%60);
+const status=t?'Delivered':days>2?(i%13==0?'Cancelled':i%17==0?'Refunded':'Delivered'):pick(['Seller Approval Pending','Seller Approved','Packed','On the Way','Order Placed','Handed to Rider'],i);
+const dead=/Cancelled|Refunded/.test(status), type=t?'Platform Delivery':pick(['Platform Delivery','Platform Delivery','Seller Delivery','Customer Pickup'],i);
+const item=t?100:150+(i*83)%1400, com=t?30:r2(item*(i%4==0?0:.18)), gst=r2(item*.05);
+const w=!t&&i%9==0?15:0, hand=t?0:i%3*5, pack=t?0:i%4*4, misc=0, other=0, plat=t?0:5;
+const dc=type=='Customer Pickup'?0:t?100:40+i%7*12, disc=dc&&(t||i%3==0)?20:0, cost=!dc?0:type=='Seller Delivery'?dc:t?99:dc-8+i%5*6, pc=!t&&i%7==0?25:0;
+const total=r2(item+com+gst+w+hand+pack+misc+other+plat+dc-disc-pc), fee=r2(total*.0235);
+const cmp=!t&&status=='Delivered'&&i%8==3, amt=cmp?50:0, sellerPays=i%16==3;
+const tcs=t||dead?0:r2(item*.005), tds=t||dead?0:r2(item*.001);
+const settle=dead?0:r2(item+w-tcs-tds-(sellerPays?amt:0)), rz=dead?0:r2(total-total*.0235), paid=dead?0:cost, tax=dead?0:r2(gst+tcs+tds);
+const open=!dead&&status!='Delivered', rider=type=='Platform Delivery'&&!/Pending|Placed|Approved|Cancelled/.test(status);
+const area=pick([['Panathur','560103'],['Bellandur','560103'],['HSR Layout','560102'],['Whitefield','560066'],['Marathahalli','560037']],i);
+const shop=pick([['Sri Lakshmi Stores','Ravi Kumar'],['Odisha Sweets','Manas Das'],['Fresh Basket','Imran Khan'],['Bengal Bazaar','Mita Roy']],i);
+const items=[pick(['Rice','Rasagola','Atta','Mustard Oil','Vegetables'],i),...['Dal','Sugar','Ghee'].slice(0,i%4)];
+return {id:'ZN'+(10001+i),date:d,when:fmt(d),cust:pick(['Priya Sharma','Arun Nair','Sneha Patra','John Mathew','Kavya Rao','Deepak Sahu'],i),area:area.join(', '),pin:area[1],city:'Bengaluru',addr:'Flat '+(101+i)+', Lake View Residency, '+area[0]+', Bengaluru '+area[1],
+prod:items[0]+(items.length>1?' +'+(items.length-1)+' more':''),items:items.join(', '),deliv:status=='Delivered'?fmt(new Date(+d+36e5*3)):'',seller:shop[1],shop:shop[0],sarea:'Panathur, 560103',saddr:shop[0]+', Main Road, Panathur, Bengaluru 560103',
+mode:com?'Commission':'Subscription',status,appr:/Pending|Placed/.test(status)?'Pending':status=='Cancelled'?'Rejected':/Way|Handed|Delivered|Refunded/.test(status)?'Handed to Rider':'Approved',
+gst,w,hand,pack,misc,other,plat,com,total,item,type,dc,dist:r2(1+i%9*1.3),driver:rider?pick(['Suresh','Naveen','Farid'],i):'',phone:rider?'98XXXXXX'+(10+i):'',cost,disc,
+logi:rider?(status=='Delivered'?'Delivered':status=='On the Way'?'On the Way':'Rider Assigned'):'',ctype:disc?'Delivery':pc?'Product':'',cval:disc+pc,
+dm:dead?0:r2(dc-cost-disc),pm:dead?0:r2(com-pc),cid:cmp?'CMP'+(500+i):'',cmptype:cmp?pick(['Damaged item','Missing item','Late delivery'],i):'',camt:amt,settle,rz,
+tm:dead?0:r2(rz-settle-paid-tax-(sellerPays?0:amt)),est:open,sstat:dead?'Not Due':open||days<3||(cmp&&days<8)||i%11==5?'Pending':'Settled',
+inv:'INV-26-'+(2000+i),cn:dead?'CN-'+(300+i):'',gstin:'29ABCDE'+(1000+i%4)+'F1Z5',hsn:'1006',pos:'Karnataka (29)',taxable:r2(item),cgst:r2(gst/2),sgst:r2(gst-r2(gst/2)),igst:0,tcs,tds,
+rfee:r2(fee/1.18),rgst:r2(fee-fee/1.18),pay:'pay_demo'+(9000+i),utr:'',sdate:''};
+});
+ORDERS.forEach((o,i)=>{if(o.sstat=='Settled'){o.utr='UTR'+(700000+i);o.sdate=fmt(new Date(+o.date+864e5*3)).slice(0,10)}});
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+// key|label|m (money)
+const spec=s=>s.split(';').map(x=>{const [k,l,m]=x.split('|');return{k,l,m}});
+const BASE=spec('id|Order ID;when|Order Date Time;cust|Customer Name;area|Customer Area;prod|Products;deliv|Delivery Date Time;seller|Seller;shop|Shop Name;sarea|Shop Address;mode|Business Mode;status|Current Status;appr|Shop Approval;gst|GST|m;w|Weather Surcharge|m;hand|Handling Fee|m;pack|Packing Charge|m;misc|Misc Charge|m;other|Other Charge|m;plat|Platform Charge|m;com|Admin Commission|m;total|Invoice Amount|m;invoice|Invoice;item|Item Amount|m;type|Delivery Type;dc|Delivery Charge|m;dist|Distance (km);driver|Driver Name;phone|Driver Contact;cost|Delivery Cost|m;disc|Delivery Discount|m;logi|Logistics Progress;ctype|Coupon Type;cval|Coupon Value|m;dm|Delivery Margin|m;pm|Product Margin|m;cid|Complaint ID;cmptype|Complaint Type;camt|Complaint Amount|m;settle|Seller Settlement|m;rz|Razorpay Settled|m;tm|Total Margin|m');
+const TAX=spec('inv|Invoice No;cn|Credit Note No;gstin|Seller GSTIN;hsn|HSN Code;pos|Place of Supply;taxable|Taxable Value|m;cgst|CGST|m;sgst|SGST|m;igst|IGST|m;tcs|TCS|m;tds|TDS|m;rfee|Razorpay Fee|m;rgst|GST on Fee|m;pay|Payment ID;utr|Settlement UTR;sdate|Settlement Date');
+const nums=a=>a.map(n=>BASE[n-1]), range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const ROLE={Admin:[...BASE,...TAX],Accountant:[...nums([1,2,5,6,7,8,10,11,...range(13,25),29,30,32,33,...range(36,40)]),...TAX],Operator:nums([...range(1,9),11,12,21,24,26,27,28,31,36,37])};
+const age=o=>Math.floor((TODAY-new Date(o.date).setHours(0,0,0,0))/864e5), openC=o=>o.cid&&age(o)<8;
+const TABS={
+Admin:{All:()=>1,Today:o=>!age(o),'Last 7 Days':o=>age(o)<7,'Last 14 Days':o=>age(o)<14,'Last 30 Days':o=>age(o)<30,'Highest Margin':()=>1,'Loss-Making':o=>o.tm<0,'Open Complaints':openC,'Settlement Pending':o=>o.sstat=='Pending'},
+Accountant:{All:()=>1,'This Month':o=>o.date.getMonth()==11,'Last Month':o=>o.date.getMonth()==10,'This Quarter':o=>o.date.getMonth()>=9,'Settlement Pending':o=>o.sstat=='Pending','Refunds / Credit Notes':o=>o.cn},
+Operator:{All:()=>1,Today:o=>!age(o),'Pending Approval':o=>o.appr=='Pending','Rider Not Assigned':o=>o.type=='Platform Delivery'&&!o.driver&&!/Delivered|Cancelled|Refunded/.test(o.status),'On the Way':o=>o.status=='On the Way','Delayed':o=>o.est&&age(o)>0,'Open Complaints':openC}};
+const FIL=spec('city|City;pin|Pincode;shop|Shop;seller|Seller;prod|Product;status|Status;type|Delivery type;mode|Business mode;ctype|Coupon type;cmptype|Complaint;sstat|Settlement');
+let role,cols,tab,sort,page,F={},saved={},booking=null,log=[],list=[];
+const money=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const op=()=>role=='Operator';
+function start(){role=$('role').value;cols=ROLE[role].map(c=>({...c,on:true}));tab='All';sort=['when',-1];page=0;F={};booking=null;$('q').value='';$('panel').style.display='none';filters();views();draw()}
+function filters(){
+const f=FIL.filter(x=>!(op()&&/sstat|mode|ctype/.test(x.k)));
+const num=(k,l,t='number')=>`<label>${l} <input type="${t}" data-f="${k}" style="width:${t=='date'?140:90}px"></label>`;
+$('filters').innerHTML=f.map(x=>`<select data-f="${x.k}"><option value="">${x.l}: all</option>${[...new Set(ORDERS.map(o=>x.k=='prod'?o.items.split(', '):o[x.k]).flat())].filter(Boolean).sort().map(v=>`<option>${v}</option>`).join('')}</select>`).join('')+num('from','From','date')+num('to','To','date')+num('min','Min amount')+num('max','Max amount')+(role=='Admin'?num('mmin','Min margin')+num('mmax','Max margin'):'')}
+function match(o){
+const q=$('q').value.trim().toLowerCase();
+if(q){const re=new RegExp(q.replace(/[.+?^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*'));
+if(!ROLE[role].some(c=>re.test(String(o[c.k]??'').toLowerCase()))&&!re.test(o.items.toLowerCase()))return false}
+const day=new Date(o.date-o.date.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+return Object.entries(F).every(([k,v])=>k=='from'?day>=v:k=='to'?day<=v:k=='min'?o.total>=+v:k=='max'?o.total<=+v:k=='mmin'?o.tm>=+v:k=='mmax'?o.tm<=+v:k=='prod'?o.items.split(', ').includes(v):o[k]==v)}
+function cell(o,c){const v=o[c.k];
+if(c.k=='id')return`<a data-a="open">${v}</a>`;
+if(c.k=='invoice')return`<a data-a="inv">View</a>`;
+if(c.k=='area'||c.k=='sarea')return`${v} <a data-a="${c.k}">(!)</a>`;
+if(c.k=='com')return`<a data-a="com">${money(v)}</a>`;
+if(c.k=='prod')return`<a data-a="items">${v}</a>`;
+if(c.m)return money(v)+(o.est&&/^(dm|pm|tm|rz|settle)$/.test(c.k)?' est.':'');
+return v===''?'-':v}
+function draw(){
+const base=ORDERS.filter(match);list=base.filter(TABS[role][tab]);
+const s=tab=='Highest Margin'?['tm',-1]:sort;
+list.sort((a,b)=>{const k=s[0]=='when'?'date':s[0];return(a[k]>b[k]?1:a[k]<b[k]?-1:0)*s[1]});
+$('tabs').innerHTML=Object.entries(TABS[role]).map(([n,f])=>`<button data-t="${n}" class="${n==tab?'on':''}">${n} (${base.filter(f).length})</button>`).join('');
+const sum=k=>money(list.reduce((a,o)=>a+o[k],0)), count=f=>list.filter(f).length;
+const cards=role=='Admin'?[['Orders',list.length],['Gross sales',sum('total')],['Total margin',sum('tm')],['Delivery margin',sum('dm')],['Product margin',sum('pm')]]:role=='Accountant'?[['Taxable value',sum('taxable')],['GST',sum('gst')],['TCS',sum('tcs')],['TDS',sum('tds')],['Seller settlement',sum('settle')]]:[['Pending approval',count(TABS.Operator['Pending Approval'])],['In transit',count(TABS.Operator['On the Way'])],['Delayed',count(TABS.Operator.Delayed)],['Open complaints',count(openC)]];
+$('cards').innerHTML=cards.map(c=>`<div>${c[0]}<b>${c[1]}</b></div>`).join('');
+$('chips').innerHTML=Object.entries(F).map(([k,v])=>`<button data-x="${k}">${(FIL.find(f=>f.k==k)||{l:k}).l}: ${v} ✕</button>`).join('');
+const size=+$('size').value, pages=Math.max(1,Math.ceil(list.length/size));page=Math.min(page,pages-1);
+const vis=cols.filter(c=>c.on), cls=(c,v)=>c.m?'n'+(v<0?' neg':''):'';
+$('t').innerHTML=`<thead><tr>${vis.map(c=>`<th data-s="${c.k}">${c.l}${s[0]==c.k?(s[1]>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${list.slice(page*size,(page+1)*size).map(o=>`<tr data-id="${o.id}">${vis.map(c=>`<td class="${cls(c,o[c.k])}">${cell(o,c)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${vis.length}">No orders match. Remove a filter or change the search.</td></tr>`}</tbody><tfoot><tr>${vis.map((c,i)=>`<td class="${c.m?'n':''}">${c.m?sum(c.k):i?'':'Total'}</td>`).join('')}</tr></tfoot>`;
+$('info').textContent=`${list.length} orders, page ${page+1} of ${pages}`}
+function show(h){$('panel').innerHTML='<button data-a="close">Close</button>'+h;$('panel').style.display='block'}
+const dl=a=>'<dl>'+a.map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')+'</dl>';
+function detail(o){show(`<h3>${o.id}</h3><p>${o.items}</p>`+dl(ROLE[role].filter(c=>!/^(id|invoice|prod)$/.test(c.k)).map(c=>[c.l,c.m?money(o[c.k]):o[c.k]||'-']))+(op()?`<div class="row" data-id="${o.id}"><button data-a="callc">Call Customer</button><button data-a="calls">Call Seller</button><select id="ns"><option>Fresh Basket</option><option>Bengal Bazaar</option><option>Odisha Sweets</option></select><button data-a="reassign">Reassign Seller</button><input type="datetime-local" id="nd"><button data-a="resched">Reschedule</button><button data-a="book">${booking==o.id?'Confirm rider':'Book Rider'}</button></div>${booking==o.id?`<p><b>Deliver to:</b> ${o.addr}</p>`:''}<p>Customer phone: 9XXXXXXXXX</p><b>Activity log</b>${log.filter(l=>l.startsWith(o.id)).map(l=>`<div>${l}</div>`).join('')}`:''))}
+function invoice(o){const hide=role=='Accountant';
+const lines=[['Items',o.item+o.com],['GST',o.gst],['Surcharges and fees',o.w+o.hand+o.pack+o.misc+o.other+o.plat],['Delivery charge',o.dc],['Coupon',-o.cval],['Total paid',o.total]];
+const h=`<h3>Invoice ${o.inv}</h3><p>${o.shop}<br>${o.when}<br>Customer: ${hide?'Hidden':o.cust}<br>Address: ${hide?'Hidden':op()&&booking!=o.id?o.area:o.addr}</p>`+dl(lines.map(l=>[l[0],money(l[1])]));
+show(h+'<button id="di">Download invoice</button>');$('di').onclick=()=>save(o.inv+'.html','<meta charset="utf-8">'+h,'text/html')}
+function save(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function exportRows(xls){const v=cols.filter(c=>c.on&&c.k!='invoice');
+const rows=[v.map(c=>c.l),...list.map(o=>v.map(c=>o[c.k]))];
+if(xls)save('zinto-orders.xls','<meta charset="utf-8"><table>'+rows.map(r=>'<tr>'+r.map(x=>`<td>${x}</td>`).join('')+'</tr>').join('')+'</table>','application/vnd.ms-excel');
+else save('zinto-orders.csv','\ufeff'+rows.map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv')}
+function chooser(term=''){show(`<h3>Columns</h3><input id="cs" placeholder="Find a column" value="${term}"> <button data-a="all">Select All</button> <button data-a="reset">Reset</button><p>Drag to reorder.</p>${cols.map((c,i)=>c.l.toLowerCase().includes(term.toLowerCase())?`<label class="c" draggable="true" data-i="${i}"><input type="checkbox" data-c="${i}" ${c.on?'checked':''} ${c.k=='id'?'disabled':''}> ${c.l}</label>`:'').join('')}<div class="row"><input id="vn" placeholder="View name, e.g. Finance"><button data-a="saveview">Save view</button></div>`);
+const s=$('cs');s.oninput=()=>{chooser(s.value);$('cs').focus();$('cs').setSelectionRange(99,99)}}
+function views(){$('views').innerHTML='<option value="">Saved views</option>'+Object.keys(saved[role]||{}).map(n=>`<option>${n}</option>`).join('')}
+let from;
+document.addEventListener('dragstart',e=>from=e.target.dataset?.i);
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();const to=e.target.closest('[data-i]')?.dataset.i;if(to>0&&from>0){cols.splice(to,0,...cols.splice(from,1));chooser();draw()}});
+document.addEventListener('click',e=>{const d=e.target.dataset,a=d.a,o=ORDERS.find(x=>x.id==e.target.closest('[data-id]')?.dataset.id);
+if(d.t){tab=d.t;page=0;draw()}if(d.x){delete F[d.x];const el=document.querySelector(`[data-f="${d.x}"]`);if(el)el.value='';draw()}
+if(d.s){sort=[d.s,sort[0]==d.s?-sort[1]:1];if(tab=='Highest Margin')tab='All';draw()}
+if(a=='close')$('panel').style.display='none';
+if(a=='all'){cols.forEach(c=>c.on=true);chooser();draw()}
+if(a=='reset'){cols=ROLE[role].map(c=>({...c,on:true}));chooser();draw()}
+if(a=='saveview'&&$('vn').value){(saved[role]??={})[$('vn').value]=cols.map(c=>({...c}));views();$('panel').style.display='none'}
+if(!o)return;
+if(a=='open')detail(o);if(a=='inv')invoice(o);
+if(a=='items')show(`<h3>${o.id} items</h3><p>${o.items}</p>`);
+if(a=='area')show(`<h3>Customer address</h3><p>${op()&&booking!=o.id?o.area+'. Full address shows only while booking a rider.':o.addr}</p>`);
+if(a=='sarea')show(`<h3>Shop address</h3><p>${o.saddr}</p>`);
+if(a=='com'){const h=r2(o.com*.4),m=r2(o.com*.3),s=r2(o.com*.2);show(`<h3>Commission</h3>`+dl([['Header',h],['Main',m],['Sub',s],['Product',r2(o.com-h-m-s)]]))}
+const note=t=>{log.push(o.id+': '+t+' at '+new Date().toLocaleTimeString());draw();detail(o)};
+if(a=='callc')note('Called customer');if(a=='calls')note('Called seller');
+if(a=='reassign'){o.shop=$('ns').value;o.seller={'Fresh Basket':'Imran Khan','Bengal Bazaar':'Mita Roy','Odisha Sweets':'Manas Das'}[o.shop];note('Reassigned to '+o.shop)}
+if(a=='resched'&&$('nd').value){o.deliv=fmt(new Date($('nd').value));note('Rescheduled to '+o.deliv)}
+if(a=='book'){if(/Delivered|Cancelled|Refunded/.test(o.status)||o.type!='Platform Delivery')return note('Rider booking not applicable');
+if(booking==o.id){booking=null;o.driver='Suresh';o.phone='98XXXXXX00';o.logi='Rider Assigned';note('Rider booked')}else{booking=o.id;note('Rider booking started')}}
+});
+document.addEventListener('change',e=>{const d=e.target.dataset;
+if(d.f){e.target.value?F[d.f]=e.target.value:delete F[d.f];page=0;draw()}
+if(d.c){cols[d.c].on=e.target.checked;draw()}});
+$('role').onchange=start;$('q').oninput=()=>{page=0;draw()};$('size').onchange=draw;
+$('fb').onclick=()=>$('filters').hidden=!$('filters').hidden;$('cb').onclick=()=>chooser();
+$('views').onchange=e=>{const v=saved[role]?.[e.target.value];if(v){cols=v.map(c=>({...c}));draw()}};
+$('prev').onclick=()=>{page=Math.max(0,page-1);draw()};$('next').onclick=()=>{page++;draw()};
+$('csv').onclick=()=>exportRows();$('xls').onclick=()=>exportRows(true);
+start();
+/* API NOTES FOR PRODUCTION
+GET  /orders?search&filters&tab&sort&page   returns only the fields the signed-in role may see
+GET  /orders/summary   GET /orders/{id}   GET /orders/{id}/invoice (masked by role)
+POST /orders/export    (server-built, all filtered rows, audit logged)
+POST /orders/{id}/call | reassign | reschedule | rider-booking
+GET/POST /users/me/views
+Enforce permissions on the server. Hiding data in this page is NOT security.
+GST, TCS, TDS rates and commission split here are dummy values; confirm with the CA. */
+</script></body></html>
