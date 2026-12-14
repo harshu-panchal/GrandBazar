@@ -2266,7 +2266,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
                     </div>
 
                     {/* Proof Images Section */}
-                    {(order.pickupProofImages?.length > 0 || order.deliveryProofImages?.length > 0) && (
+                    {(order.pickupProofImages?.length > 0 || order.deliveryProofImages?.length > 0 || order.customerPickup?.handoverPhotoUrl || order.returnImages?.length > 0 || order.returnPickupImages?.length > 0) && (
                         <Card className={PANEL} contentClassName="p-4">
                             <div className="mb-3">
                                 <h3 className={PANEL_TITLE}>
@@ -2299,6 +2299,41 @@ const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
                                             {order.deliveryProofImages.map((img, idx) => (
                                                 <a key={idx} href={img} target="_blank" rel="noreferrer" className="block shrink-0">
                                                     <img src={img} alt={`Delivery Proof ${idx + 1}`} className="h-20 w-20 object-cover rounded-md border border-slate-200" />
+                                                </a>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {order.customerPickup?.handoverPhotoUrl && (
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2">Customer Self-Pickup Handover (Seller)</p>
+                                        <a href={order.customerPickup.handoverPhotoUrl} target="_blank" rel="noreferrer" className="block w-fit">
+                                            <img src={order.customerPickup.handoverPhotoUrl} alt="Customer pickup handover" className="h-20 w-20 object-cover rounded-md border border-slate-200" />
+                                        </a>
+                                    </div>
+                                )}
+                                {order.returnImages?.length > 0 && (
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2">Return Request Photos (Customer)</p>
+                                        <div className="flex gap-2 overflow-x-auto pb-2">
+                                            {order.returnImages.map((img, idx) => (
+                                                <a key={idx} href={img} target="_blank" rel="noreferrer" className="block shrink-0">
+                                                    <img src={img} alt={`Return Photo ${idx + 1}`} className="h-20 w-20 object-cover rounded-md border border-slate-200" />
+                                                </a>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                                {order.returnPickupImages?.length > 0 && (
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest mb-2">Return Pickup Condition (Delivery Person)</p>
+                                        {order.returnPickupCondition && (
+                                            <p className="text-[11px] text-slate-500 mb-2 capitalize">Condition: {order.returnPickupCondition.replace(/_/g, ' ')}{order.returnPickupConditionNote ? ` — ${order.returnPickupConditionNote}` : ''}</p>
+                                        )}
+                                        <div className="flex gap-2 overflow-x-auto pb-2">
+                                            {order.returnPickupImages.map((img, idx) => (
+                                                <a key={idx} href={img} target="_blank" rel="noreferrer" className="block shrink-0">
+                                                    <img src={img} alt={`Return Pickup Photo ${idx + 1}`} className="h-20 w-20 object-cover rounded-md border border-slate-200" />
                                                 </a>
                                             ))}
                                         </div>

@@ -189,6 +189,18 @@ export const adminApi = {
     updateCatalogBundle: (id, data) => axiosInstance.put(`/catalog/bundles/${id}`, data),
     deleteCatalogBundle: (id) => axiosInstance.delete(`/catalog/bundles/${id}`),
 
+    // On behalf of a seller: assign catalog products/bundles directly into their store
+    getCatalogProductsForStore: (storeId, params) =>
+        axiosInstance.get('/catalog', { params: { ...params, forStoreId: storeId } }),
+    claimCatalogProductForStore: (storeId, data) =>
+        axiosInstance.post('/catalog/claim', { ...data, storeId }),
+    bulkClaimCatalogProductsForStore: (storeId, products) =>
+        axiosInstance.post('/catalog/claim-bulk', { storeId, products }),
+    getAvailableCatalogBundlesForStore: (storeId) =>
+        axiosInstance.get('/catalog/bundles/available', { params: { storeId } }),
+    importCatalogBundlesForStore: (storeId, bundleIds) =>
+        axiosInstance.post('/catalog/bundles/import', { storeId, bundleIds }),
+
     getOrders: (params) => axiosInstance.get('/orders/seller-orders', { params }),
     getOrderDetails: (orderId) => axiosInstance.get(`/orders/details/${orderId}`),
     getOrderReviews: (orderId, params) => axiosInstance.get(`/reviews/order/${orderId}`, { params }),

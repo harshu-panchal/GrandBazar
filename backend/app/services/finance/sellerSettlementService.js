@@ -165,6 +165,7 @@ export async function markReadySweep({ now = new Date() } = {}) {
   const cursor = Order.find({
     deliveredAt: { $ne: null },
     "settlementStatus.settlementState": { $in: [null, SETTLEMENT_STATE.WINDOW_OPEN, SETTLEMENT_STATE.HELD] },
+    ...EXCLUDE_COD_SELF_PICKUP,
   })
     .select("deliveredAt complaintWindowClosesAt complaintRef settlementStatus financeFlags paymentStatus payment status workflowStatus sellerSettlement paymentBreakdown")
     .cursor();
@@ -204,9 +205,14 @@ export function wildcardToRegex(q) {
 // ---- list -----------------------------------------------------------------
 const LIST_FIELDS = "orderId shortOrderId deliveredAt customer seller address.phone items.name complaintRef settlementStatus financeFlags paymentStatus payment status workflowStatus sellerSettlement paymentBreakdown.sellerPayoutTotal";
 
+// A COD + customer-pickup order has the seller collecting cash directly from
+// the customer at handover — there is no platform-held money to settle, so
+// these never belong in the settlement list/engine at all.
+const EXCLUDE_COD_SELF_PICKUP = { $nor: [{ paymentMode: "COD", fulfillmentMethod: "customer_pickup" }] };
+
 export async function listSettlements({ q = "", sort = "date", dir = "desc", page = 1, limit = 20 } = {}) {
   const { windowHours } = await loadConfig();
-  const base = { deliveredAt: { $ne: null } };
+  const base = { deliveredAt: { $ne: null }, ...EXCLUDE_COD_SELF_PICKUP };
 
   // Default view (no search, sorted by date): the database sorts and pages, so only one page of orders is read.
   // shortcut: other sorts (amount, name, reviewed...) and search are derived per row, so they still load every
@@ -420,6 +426,9 @@ export async function paySettlement(orderId, { mode = PAYOUT_MODE.AUTOMATIC, txn
 
   const order = await Order.findOne({ orderId }).populate("seller");
   if (!order) throw httpError("Order not found", 404);
+  if (order.paymentMode === "COD" && order.fulfillmentMethod === "customer_pickup") {
+    throw httpError("COD self-pickup orders have no platform-held money to settle", 400);
+  }
   if (order.sellerSettlement?.lockedAt || order.settlementStatus?.settlementState === SETTLEMENT_STATE.SETTLED) {
     // Idempotent: already settled -> return current state, don't pay twice.
     return getSettlementDetail(orderId);

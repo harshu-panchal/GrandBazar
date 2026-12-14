@@ -50,6 +50,8 @@ export const sellerApi = {
         axiosInstance.patch(`/seller/stores/${storeId}/kyc-resubmit`, data),
     switchStore: (storeId) => axiosInstance.post('/seller/stores/switch', { storeId }),
     toggleStoreActive: (storeId) => axiosInstance.patch(`/seller/stores/${storeId}/toggle-active`),
+    updateStoreCategories: (storeId, categories) =>
+        axiosInstance.put(`/seller/stores/${storeId}`, { categories }),
 
     // Others
     getDashboard: (params) => axiosInstance.get('/seller/dashboard', { params }),

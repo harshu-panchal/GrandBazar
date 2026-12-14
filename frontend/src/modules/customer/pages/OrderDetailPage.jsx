@@ -1318,7 +1318,9 @@ const OrderDetailPage = () => {
               <div className="flex items-center gap-2 mb-1">
                 <p className="text-xs font-bold text-orange-600 uppercase tracking-wider">Pickup Location</p>
               </div>
-              <h4 className="font-bold text-slate-900 text-base mb-1">Store Location</h4>
+              <h4 className="font-bold text-slate-900 text-base mb-1">
+                {order?.sellerStoreName || order?.seller?.shopName || "Store Location"}
+              </h4>
               <p className="text-sm text-slate-500 leading-relaxed">
                 {order.address?.address || "Address not available"}
               </p>
@@ -1377,10 +1379,17 @@ const OrderDetailPage = () => {
           transition={{ delay: 0.25 }}
           className="bg-white rounded-3xl p-5 shadow-sm border border-slate-100"
         >
-          <h3 className="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
-            <Package size={18} className="text-slate-400" />
-            Order Items
-          </h3>
+          <div className="mb-4">
+            <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+              <Package size={18} className="text-slate-400" />
+              Order Items
+            </h3>
+            {(order?.sellerStoreName || order?.seller?.shopName) && (
+              <p className="text-xs text-slate-500 font-medium mt-1 ml-6">
+                Sold by {order.sellerStoreName || order.seller.shopName}
+              </p>
+            )}
+          </div>
           <div className="space-y-3">
             {order.items.map((item, idx) => (
               <div

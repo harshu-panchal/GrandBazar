@@ -36,16 +36,6 @@ const upload = multer({ storage });
 
 const router = express.Router();
 
-const sellerBundleChain = [
-  verifyToken,
-  allowRoles("seller"),
-  resolveActiveStore,
-  requireApprovedSeller,
-  requireBusinessModelChosen,
-  requireSellerOperational,
-  checkSubSellerPermission("products", "write"),
-];
-
 // Catalog bundle routes (must be before /:id)
 router.get(
   "/bundles",
@@ -64,7 +54,7 @@ router.post(
 router.get(
   "/bundles/available",
   verifyToken,
-  allowRoles("seller"),
+  allowRoles("seller", "admin"),
   resolveActiveStore,
   requireApprovedSeller,
   requireBusinessModelChosen,
@@ -76,7 +66,7 @@ router.get(
 router.get(
   "/bundles/import-status",
   verifyToken,
-  allowRoles("seller"),
+  allowRoles("seller", "admin"),
   resolveActiveStore,
   requireApprovedSeller,
   requireBusinessModelChosen,
@@ -87,7 +77,13 @@ router.get(
 
 router.post(
   "/bundles/import",
-  ...sellerBundleChain,
+  verifyToken,
+  allowRoles("seller", "admin"),
+  resolveActiveStore,
+  requireApprovedSeller,
+  requireBusinessModelChosen,
+  requireSellerOperational,
+  checkSubSellerPermission("products", "write"),
   importCatalogBundles,
 );
 
@@ -175,11 +171,11 @@ router.delete(
   deleteCatalogProduct
 );
 
-// Seller-only Claim Action
+// Claim Action (seller for their own store, or admin on behalf of a seller via body.storeId)
 router.post(
   "/claim",
   verifyToken,
-  allowRoles("seller"),
+  allowRoles("seller", "admin"),
   resolveActiveStore,
   requireApprovedSeller,
   requireBusinessModelChosen,
@@ -191,7 +187,7 @@ router.post(
 router.post(
   "/claim-bulk",
   verifyToken,
-  allowRoles("seller"),
+  allowRoles("seller", "admin"),
   resolveActiveStore,
   requireApprovedSeller,
   requireBusinessModelChosen,

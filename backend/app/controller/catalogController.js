@@ -28,6 +28,17 @@ function makeProductSku(name, index = 1) {
   return `${prefix}-${String(index).padStart(3, "0")}`;
 }
 
+// An admin adding catalog products "on behalf of" a seller passes the target
+// store id explicitly; a seller acting on their own store just uses their own id.
+function resolveClaimTargetStoreId(req) {
+  if (req.user.role === "admin") {
+    const storeId = req.body.storeId;
+    if (!storeId) throw Object.assign(new Error("storeId is required"), { statusCode: 400 });
+    return storeId;
+  }
+  return req.user.id;
+}
+
 const PRODUCT_DISCLAIMER_MAX_LENGTH = 1000;
 
 function normalizeProductDisclaimer(value) {
@@ -424,7 +435,14 @@ export const getCatalogProducts = async (req, res) => {
     });
 
     const isSeller = req.user?.role === "seller";
-    // Claimed ids are fetched alongside the page (by seller, ids only) rather than after it, saving a round trip.
+    // An admin browsing the catalog "on behalf of" a seller passes the target
+    // store id explicitly, so claimed items show "Already Added" for that store too.
+    const targetStoreId = isSeller
+      ? req.user.id
+      : req.user?.role === "admin" && req.query.forStoreId
+        ? req.query.forStoreId
+        : null;
+    // Claimed ids are fetched alongside the page (by store, ids only) rather than after it, saving a round trip.
     const [items, total, claimedProducts] = await Promise.all([
       CatalogProduct.find(query)
         .sort({ createdAt: -1 })
@@ -432,8 +450,8 @@ export const getCatalogProducts = async (req, res) => {
         .limit(limit)
         .lean(),
       CatalogProduct.countDocuments(query),
-      isSeller
-        ? Product.find({ sellerId: req.user.id, catalogProductId: { $exists: true, $ne: null } })
+      targetStoreId
+        ? Product.find({ sellerId: targetStoreId, catalogProductId: { $exists: true, $ne: null } })
             .select("catalogProductId")
             .lean()
         : [],
@@ -456,8 +474,8 @@ export const getCatalogProducts = async (req, res) => {
       })
     );
 
-    // If user is seller, mark which ones are already claimed
-    if (isSeller && enrichedItems.length > 0) {
+    // Mark which ones are already claimed by the relevant store
+    if (targetStoreId && enrichedItems.length > 0) {
       const claimedSet = new Set(
         claimedProducts.map((p) => p.catalogProductId.toString())
       );
@@ -858,7 +876,7 @@ export const claimCatalogProduct = async (req, res) => {
       addons,
       isSignatureProduct,
     } = req.body;
-    const sellerId = req.user.id;
+    const sellerId = resolveClaimTargetStoreId(req);
 
     if (!catalogProductId) {
       return handleResponse(res, 400, "catalogProductId is required");
@@ -1021,7 +1039,7 @@ export const claimCatalogProduct = async (req, res) => {
 export const bulkClaimCatalogProducts = async (req, res) => {
   try {
     const { products } = req.body;
-    const sellerId = req.user.id;
+    const sellerId = resolveClaimTargetStoreId(req);
 
     if (!Array.isArray(products) || products.length === 0) {
       return handleResponse(res, 400, "An array of products is required for bulk claim.");

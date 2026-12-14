@@ -46,6 +46,7 @@ import Modal from '@shared/components/ui/Modal';
 import { motion } from 'framer-motion';
 import MapPicker from '@/shared/components/MapPicker';
 import StorefrontSectionBuilder from '@shared/components/storefront/StorefrontSectionBuilder';
+import AdminCatalogAssignModal from '../components/AdminCatalogAssignModal';
 
 const getVideoEmbedUrl = (url) => {
     if (!url) return "";
@@ -73,6 +74,8 @@ const SellerDetail = () => {
     const [isLoadingSellerProducts, setIsLoadingSellerProducts] = useState(false);
     const [sellerProductsPage, setSellerProductsPage] = useState(1);
     const [sellerProductsPageSize, setSellerProductsPageSize] = useState(25);
+    const [sellerProductsRefreshToken, setSellerProductsRefreshToken] = useState(0);
+    const [isCatalogAssignOpen, setIsCatalogAssignOpen] = useState(false);
     const [sellerProductsTotal, setSellerProductsTotal] = useState(0);
     const [storefrontProducts, setStorefrontProducts] = useState([]);
     const [storefrontSections, setStorefrontSections] = useState([]);
@@ -384,7 +387,7 @@ const SellerDetail = () => {
                 if (!cancelled) setIsLoadingSellerProducts(false);
             });
         return () => { cancelled = true; };
-    }, [activeTab, id, sellerProductsPage, sellerProductsPageSize, showToast]);
+    }, [activeTab, id, sellerProductsPage, sellerProductsPageSize, sellerProductsRefreshToken, showToast]);
 
     useEffect(() => {
         if (activeTab !== 'storefront-layout' || !id) return;
@@ -1201,14 +1204,24 @@ const SellerDetail = () => {
                                             {sellerProductsTotal} product{sellerProductsTotal === 1 ? '' : 's'} <span className="px-1 opacity-40">•</span> Edit any product directly on behalf of this seller.
                                         </p>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate(`/admin/products?newForSeller=${id}`)}
-                                        className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-all shadow-sm flex items-center gap-2"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        Add Product
-                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsCatalogAssignOpen(true)}
+                                            className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-xs font-bold hover:bg-slate-50 transition-all shadow-sm flex items-center gap-2"
+                                        >
+                                            <Plus className="h-3.5 w-3.5" />
+                                            Add from Catalog
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => navigate(`/admin/products?newForSeller=${id}`)}
+                                            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-all shadow-sm flex items-center gap-2"
+                                        >
+                                            <Plus className="h-3.5 w-3.5" />
+                                            Add Product
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {isLoadingSellerProducts ? (
@@ -1268,6 +1281,14 @@ const SellerDetail = () => {
                                             loading={isLoadingSellerProducts}
                                         />
                                     </div>
+                                )}
+
+                                {isCatalogAssignOpen && (
+                                    <AdminCatalogAssignModal
+                                        storeId={id}
+                                        onClose={() => setIsCatalogAssignOpen(false)}
+                                        onAssigned={() => setSellerProductsRefreshToken((t) => t + 1)}
+                                    />
                                 )}
                             </div>
                         )}

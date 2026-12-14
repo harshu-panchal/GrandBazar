@@ -6,7 +6,7 @@ import { sellerApi } from "../services/sellerApi";
 import Button from "@shared/components/ui/Button";
 import { getProductImageUrl, handleProductImageError } from "@core/utils/imageUtils";
 
-const StoreCatalogImportPanel = ({ className = "" }) => {
+const StoreCatalogImportPanel = ({ className = "", alwaysShow = false }) => {
   const navigate = useNavigate();
   const [bundles, setBundles] = useState([]);
   const [selectedBundleIds, setSelectedBundleIds] = useState([]);
@@ -87,7 +87,7 @@ const StoreCatalogImportPanel = ({ className = "" }) => {
     );
   }
 
-  if (!bundles.length) {
+  if (!bundles.length && !alwaysShow) {
     return null;
   }
 
@@ -98,13 +98,17 @@ const StoreCatalogImportPanel = ({ className = "" }) => {
           <HiOutlineInboxStack className="h-5 w-5" />
         </div>
         <div>
-          <p className="text-sm font-bold text-slate-900">Import starter catalogue</p>
+          <p className="text-sm font-bold text-slate-900">Catalogue Bundles</p>
           <p className="text-xs text-slate-600 mt-1">
             Select one or more header bundles, import products in one click, then set prices to publish them.
           </p>
         </div>
       </div>
 
+      {!bundles.length ? (
+        <p className="text-xs text-slate-500">No catalogue bundles available for your store's categories right now.</p>
+      ) : (
+      <>
       <div className="space-y-2">
         {bundles.map((bundle) => {
           const bundleId = String(bundle.id || bundle._id);
@@ -187,6 +191,8 @@ const StoreCatalogImportPanel = ({ className = "" }) => {
           Refresh
         </button>
       </div>
+      </>
+      )}
     </div>
   );
 };

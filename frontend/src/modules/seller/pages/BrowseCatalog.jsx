@@ -4,6 +4,7 @@ import axiosInstance from "@core/api/axios";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
 import { sellerApi } from "../services/sellerApi";
+import StoreCatalogImportPanel from "../components/StoreCatalogImportPanel";
 import { toast } from "sonner";
 import {
   HiOutlineMagnifyingGlass,
@@ -21,6 +22,7 @@ import {
   HiOutlineSparkles,
   HiOutlineListBullet,
   HiOutlineSquares2X2,
+  HiOutlineEye,
 } from "react-icons/hi2";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -43,6 +45,13 @@ const deriveFromVariants = (variants = []) => {
   };
 };
 
+const DetailField = ({ label, value }) => (
+  <div className="bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-100">
+    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{label}</p>
+    <p className="text-slate-700 font-semibold mt-0.5 capitalize">{value}</p>
+  </div>
+);
+
 const BrowseCatalog = () => {
   const navigate = useNavigate();
   const [catalogItems, setCatalogItems] = useState([]);
@@ -53,6 +62,7 @@ const BrowseCatalog = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [viewItem, setViewItem] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedItems, setSelectedItems] = useState([]);
   const [isBulkSubmitting, setIsBulkSubmitting] = useState(false);
@@ -593,6 +603,8 @@ const BrowseCatalog = () => {
 
   return (
     <div className="space-y-6 pb-16">
+      <StoreCatalogImportPanel alwaysShow />
+
       {/* Top Banner Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -749,13 +761,20 @@ const BrowseCatalog = () => {
               </div>
 
               {/* Action */}
-              <div className={isListView ? "shrink-0" : "pt-3 sm:pt-4 mt-auto"}>
+              <div className={`flex gap-2 ${isListView ? "shrink-0" : "pt-3 sm:pt-4 mt-auto"}`}>
+                <button
+                  onClick={() => setViewItem(item)}
+                  className={`flex items-center justify-center gap-1 transition-colors py-2 px-3 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 ${isListView ? "whitespace-nowrap" : ""}`}
+                >
+                  <HiOutlineEye className="h-3 w-3 sm:h-4 sm:w-4" />
+                  {isListView && <span>View</span>}
+                </button>
                 <button
                   onClick={() => !item.isClaimed && openClaimModal(item)}
                   disabled={item.isClaimed}
-                  className={`w-full flex items-center justify-center gap-1 transition-colors py-2 rounded-lg text-xs font-semibold ${isListView ? "px-3 sm:px-6 whitespace-nowrap " : ""}${
-                    item.isClaimed 
-                      ? "bg-slate-100 text-slate-400 cursor-not-allowed" 
+                  className={`flex-1 flex items-center justify-center gap-1 transition-colors py-2 rounded-lg text-xs font-semibold ${isListView ? "px-3 sm:px-6 whitespace-nowrap " : ""}${
+                    item.isClaimed
+                      ? "bg-slate-100 text-slate-400 cursor-not-allowed"
                       : "bg-black text-white hover:bg-slate-800"
                   }`}
                 >
@@ -767,6 +786,185 @@ const BrowseCatalog = () => {
           ))}
         </div>
       )}
+
+      {/* View Full Details Modal */}
+      <AnimatePresence>
+        {viewItem && (
+          <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 overflow-hidden overscroll-contain">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-slate-900/40 backdrop-blur-md"
+              onClick={() => setViewItem(null)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="w-full max-w-2xl relative z-10 bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+            >
+              <div className="flex items-center justify-between p-5 border-b border-slate-100 shrink-0">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">{viewItem.name}</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {[viewItem.headerId?.name, viewItem.categoryId?.name, viewItem.subcategoryId?.name].filter(Boolean).join(" / ") || "Category"}
+                  </p>
+                </div>
+                <button onClick={() => setViewItem(null)} className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-400">
+                  <HiOutlineXMark className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar-light" data-lenis-prevent data-lenis-prevent-touch data-lenis-prevent-wheel>
+                <div className="flex gap-4 flex-wrap">
+                  {[viewItem.mainImage, ...(viewItem.galleryImages || [])].filter(Boolean).map((url, idx) => (
+                    <img key={idx} src={url} alt={viewItem.name} className="h-24 w-24 object-cover rounded-lg border border-slate-200 bg-slate-50" />
+                  ))}
+                </div>
+
+                {viewItem.description && (
+                  <p className="text-sm text-slate-600">{viewItem.description}</p>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  {viewItem.brand && <DetailField label="Brand" value={viewItem.brand} />}
+                  {(viewItem.weight || viewItem.unit) && <DetailField label="Weight / Unit" value={`${viewItem.weight || ""} ${viewItem.unit || ""}`.trim()} />}
+                  {viewItem.netQuantity != null && <DetailField label="Net Quantity" value={viewItem.netQuantity} />}
+                  {viewItem.hsnCode && <DetailField label="HSN Code" value={viewItem.hsnCode} />}
+                  {viewItem.foodType && <DetailField label="Food Type" value={viewItem.foodType.replace("_", " ")} />}
+                  {viewItem.gstStatus && <DetailField label="GST Status" value={viewItem.gstStatus.replace("_", " ")} />}
+                  {viewItem.gstSlabOverride != null && <DetailField label="GST Slab" value={`${viewItem.gstSlabOverride}%`} />}
+                  {viewItem.isTaxInclusive && <DetailField label="Tax Inclusive" value="Yes" />}
+                  {viewItem.barcode && <DetailField label="Barcode" value={viewItem.barcode} />}
+                  {viewItem.variableWeight && <DetailField label="Variable Weight" value="Yes" />}
+                  {viewItem.preparationTimeMinutes != null && <DetailField label="Prep Time" value={`${viewItem.preparationTimeMinutes} min`} />}
+                  {viewItem.returnPolicy && viewItem.returnPolicy !== "inherit" && <DetailField label="Return Policy" value={viewItem.returnPolicy.replace("_", " ")} />}
+                </div>
+
+                {(viewItem.handlingFlags?.perishable || viewItem.handlingFlags?.fragile || viewItem.handlingFlags?.keepCold) && (
+                  <div className="flex flex-wrap gap-2">
+                    {viewItem.handlingFlags.perishable && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-100 px-2.5 py-1 rounded-lg">Perishable</span>}
+                    {viewItem.handlingFlags.fragile && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-100 px-2.5 py-1 rounded-lg">Fragile</span>}
+                    {viewItem.handlingFlags.keepCold && <span className="text-xs bg-amber-50 text-amber-700 border border-amber-100 px-2.5 py-1 rounded-lg">Keep Cold</span>}
+                  </div>
+                )}
+
+                {viewItem.dimensions && (viewItem.dimensions.weightKg != null || viewItem.dimensions.lengthCm != null || viewItem.dimensions.widthCm != null || viewItem.dimensions.heightCm != null) && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Dimensions</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      {viewItem.dimensions.weightKg != null && <DetailField label="Weight" value={`${viewItem.dimensions.weightKg} kg`} />}
+                      {viewItem.dimensions.lengthCm != null && <DetailField label="Length" value={`${viewItem.dimensions.lengthCm} cm`} />}
+                      {viewItem.dimensions.widthCm != null && <DetailField label="Width" value={`${viewItem.dimensions.widthCm} cm`} />}
+                      {viewItem.dimensions.heightCm != null && <DetailField label="Height" value={`${viewItem.dimensions.heightCm} cm`} />}
+                    </div>
+                  </div>
+                )}
+
+                {viewItem.deliveryOptions?.mode === "override" && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Delivery Options</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewItem.deliveryOptions.customerPickup && <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">Customer Pickup</span>}
+                      {viewItem.deliveryOptions.sellerDelivery && <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">Seller Delivery</span>}
+                      {viewItem.deliveryOptions.platformLogistics && <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">Platform Logistics</span>}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(viewItem.tags) && viewItem.tags.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tags</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewItem.tags.map((t, idx) => <span key={idx} className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">{t}</span>)}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(viewItem.alternativeNames) && viewItem.alternativeNames.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Also Known As</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewItem.alternativeNames.map((n, idx) => <span key={idx} className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">{n}</span>)}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(viewItem.localizedNames) && viewItem.localizedNames.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Localized Names</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewItem.localizedNames.map((ln, idx) => (
+                        <span key={idx} className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">{ln.languageCode}: {ln.name}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {Array.isArray(viewItem.variants) && viewItem.variants.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Variants</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewItem.variants.map((v, idx) => (
+                        <span key={idx} className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">
+                          {[v.name, v.weight].filter(Boolean).join(" · ") || "Variant"}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {viewItem.legal && (
+                  <div>
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Legal &amp; Safety</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                      {viewItem.legal.fssaiLicenseNumber && <DetailField label="FSSAI License" value={viewItem.legal.fssaiLicenseNumber} />}
+                      {viewItem.legal.countryOfOrigin && <DetailField label="Country of Origin" value={viewItem.legal.countryOfOrigin} />}
+                      {viewItem.legal.manufacturerPacker && <DetailField label="Manufacturer / Packer" value={viewItem.legal.manufacturerPacker} />}
+                      {viewItem.legal.batchNumber && <DetailField label="Batch Number" value={viewItem.legal.batchNumber} />}
+                      {viewItem.legal.fssaiLicenseExpiry && <DetailField label="FSSAI Expiry" value={new Date(viewItem.legal.fssaiLicenseExpiry).toLocaleDateString()} />}
+                      {viewItem.legal.manufactureDate && <DetailField label="Manufacture Date" value={new Date(viewItem.legal.manufactureDate).toLocaleDateString()} />}
+                      {viewItem.legal.expiryDate && <DetailField label="Best Before / Expiry" value={new Date(viewItem.legal.expiryDate).toLocaleDateString()} />}
+                      {viewItem.legal.ageRestricted && <DetailField label="Age Restricted" value="Yes" />}
+                      {viewItem.legal.prescriptionOnly && <DetailField label="Prescription Only" value="Yes" />}
+                    </div>
+                    {viewItem.legal.ingredients && (
+                      <p className="text-xs text-slate-500 mt-2"><span className="font-bold">Ingredients: </span>{viewItem.legal.ingredients}</p>
+                    )}
+                    {Array.isArray(viewItem.legal.allergens) && viewItem.legal.allergens.length > 0 && (
+                      <p className="text-xs text-slate-500 mt-1"><span className="font-bold">Allergens: </span>{viewItem.legal.allergens.join(", ")}</p>
+                    )}
+                    {viewItem.legal.storageInstructions && (
+                      <p className="text-xs text-slate-500 mt-1"><span className="font-bold">Storage: </span>{viewItem.legal.storageInstructions}</p>
+                    )}
+                  </div>
+                )}
+
+                {viewItem.productDisclaimer && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg p-3">{viewItem.productDisclaimer}</p>
+                )}
+              </div>
+
+              <div className="p-5 border-t border-slate-100 shrink-0">
+                <button
+                  onClick={() => {
+                    const item = viewItem;
+                    setViewItem(null);
+                    if (!item.isClaimed) openClaimModal(item);
+                  }}
+                  disabled={viewItem.isClaimed}
+                  className={`w-full flex items-center justify-center gap-1 py-2.5 rounded-lg text-xs font-semibold ${
+                    viewItem.isClaimed ? "bg-slate-100 text-slate-400 cursor-not-allowed" : "bg-black text-white hover:bg-slate-800"
+                  }`}
+                >
+                  {viewItem.isClaimed ? "Already Added" : "Add this"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Claim Customization Modal */}
       <AnimatePresence>

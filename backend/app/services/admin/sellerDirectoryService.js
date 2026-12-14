@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import Store from "../../models/store.js";
 import Order from "../../models/order.js";
 import Product from "../../models/product.js";
-import Seller from "../../models/seller.js";
 import {
   computeMapBounds,
   computeMapCenter,
@@ -281,71 +280,66 @@ export async function getActiveSellersData({
   skip,
 }) {
   const baseQuery = { isVerified: true, isActive: true, applicationStatus: "approved" };
-  const filters = [baseQuery];
 
-  if (category && category !== "all") {
-    filters.push({
-      category: new RegExp(`^${escapeRegExp(category)}$`, "i"),
-    });
-  }
-
-  const normalizedOwner = String(owner || "all").trim();
-  if (normalizedOwner && normalizedOwner !== "all") {
-    if (mongoose.Types.ObjectId.isValid(normalizedOwner)) {
-      filters.push({
-        ownerId: new mongoose.Types.ObjectId(normalizedOwner),
-      });
-    } else {
-      const matchingOwners = await Seller.find({
-        $or: [
-          { name: new RegExp(escapeRegExp(normalizedOwner), "i") },
-          { email: new RegExp(escapeRegExp(normalizedOwner), "i") },
-        ],
-      }).select("_id").lean();
-      const matchingIds = matchingOwners.map((o) => o._id);
-      filters.push({
-        ownerId: { $in: matchingIds },
-      });
-    }
-  }
-
-  const search = String(q || "").trim();
-  if (search) {
-    const regex = new RegExp(escapeRegExp(search), "i");
-    const matchingOwners = await Seller.find({
-      $or: [
-        { name: regex },
-        { email: regex },
-        { phone: regex },
-      ],
-    }).select("_id").lean();
-    const ownerIds = matchingOwners.map((o) => o._id);
-
-    filters.push({
-      $or: [
-        { shopName: regex },
-        { address: regex },
-        { category: regex },
-        ...(ownerIds.length ? [{ ownerId: { $in: ownerIds } }] : []),
-      ],
-    });
-  }
-
-  const query = filters.length > 1 ? { $and: filters } : baseQuery;
-
-  const [stores, totalActiveCount, allActiveStores] = await Promise.all([
-    Store.find(query)
+  // Single scan of active stores (with owner populated); category/owner/search filters
+  // are then applied in memory instead of issuing extra Store/Seller round trips per filter.
+  const [allActiveStores, totalActiveCount] = await Promise.all([
+    Store.find(baseQuery)
       .populate(
         "ownerId",
         "name email phone applicationStatus isVerified isActive rejectionReason businessModel",
       )
       .lean(),
     Store.countDocuments(baseQuery),
-    Store.find(baseQuery)
-      .select("_id createdAt category ownerId")
-      .populate("ownerId", "name email phone")
-      .lean(),
   ]);
+
+  const normalizedCategory = String(category || "all").trim();
+  const categoryRegex =
+    normalizedCategory && normalizedCategory !== "all"
+      ? new RegExp(`^${escapeRegExp(normalizedCategory)}$`, "i")
+      : null;
+
+  const normalizedOwner = String(owner || "all").trim();
+  const ownerIsId = normalizedOwner !== "all" && mongoose.Types.ObjectId.isValid(normalizedOwner);
+  const ownerRegex =
+    normalizedOwner && normalizedOwner !== "all" && !ownerIsId
+      ? new RegExp(escapeRegExp(normalizedOwner), "i")
+      : null;
+
+  const search = String(q || "").trim();
+  const searchRegex = search ? new RegExp(escapeRegExp(search), "i") : null;
+
+  const stores = allActiveStores.filter((store) => {
+    const ownerDoc = store.ownerId || {};
+
+    if (categoryRegex && !categoryRegex.test(store.category || "")) {
+      return false;
+    }
+
+    if (normalizedOwner !== "all") {
+      if (ownerIsId) {
+        if (String(ownerDoc._id || "") !== normalizedOwner) return false;
+      } else if (ownerRegex) {
+        if (!ownerRegex.test(ownerDoc.name || "") && !ownerRegex.test(ownerDoc.email || "")) {
+          return false;
+        }
+      }
+    }
+
+    if (searchRegex) {
+      const matchesStore =
+        searchRegex.test(store.shopName || "") ||
+        searchRegex.test(store.address || "") ||
+        searchRegex.test(store.category || "");
+      const matchesOwner =
+        searchRegex.test(ownerDoc.name || "") ||
+        searchRegex.test(ownerDoc.email || "") ||
+        searchRegex.test(ownerDoc.phone || "");
+      if (!matchesStore && !matchesOwner) return false;
+    }
+
+    return true;
+  });
 
   const sellerIds = stores.map((store) => store._id);
   const allActiveSellerIds = allActiveStores.map((store) => store._id);

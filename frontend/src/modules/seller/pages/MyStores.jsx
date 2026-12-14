@@ -167,6 +167,9 @@ const MyStores = () => {
   const [documents, setDocuments] = useState(EMPTY_DOCUMENTS);
   const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [resubmitStoreId, setResubmitStoreId] = useState(null);
+  const [manageCategoriesStore, setManageCategoriesStore] = useState(null);
+  const [manageCategoriesSelected, setManageCategoriesSelected] = useState([]);
+  const [isSavingCategories, setIsSavingCategories] = useState(false);
 
   useEffect(() => {
     if (location.state?.welcomeNewAdmin) {
@@ -188,7 +191,7 @@ const MyStores = () => {
   }, [refreshStores]);
 
   useEffect(() => {
-    if (!showCreate) return;
+    if (!showCreate && !manageCategoriesStore) return;
 
     const loadCategories = async () => {
       setCategoriesLoading(true);
@@ -212,7 +215,7 @@ const MyStores = () => {
     };
 
     loadCategories();
-  }, [showCreate]);
+  }, [showCreate, manageCategoriesStore]);
 
   const handleLocationSelect = (location) => {
     setFormData((prev) => ({
@@ -399,6 +402,39 @@ const MyStores = () => {
     }
   };
 
+  const openManageCategories = (store) => {
+    setManageCategoriesStore(store);
+    setManageCategoriesSelected(
+      Array.isArray(store.categories) && store.categories.length
+        ? store.categories
+        : store.category ? [store.category] : [],
+    );
+  };
+
+  const toggleManageCategory = (name) => {
+    // Existing categories can't be unchecked here — removing one could orphan
+    // catalog bundles/products already added under it.
+    if ((manageCategoriesStore?.categories || []).includes(name)) return;
+    setManageCategoriesSelected((prev) =>
+      prev.includes(name) ? prev.filter((entry) => entry !== name) : [...prev, name],
+    );
+  };
+
+  const handleSaveCategories = async () => {
+    if (!manageCategoriesStore) return;
+    setIsSavingCategories(true);
+    try {
+      await sellerApi.updateStoreCategories(manageCategoriesStore._id, manageCategoriesSelected);
+      toast.success('Store categories updated');
+      setManageCategoriesStore(null);
+      await refreshStores();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Failed to update categories');
+    } finally {
+      setIsSavingCategories(false);
+    }
+  };
+
   const getStoreCategoriesLabel = (store) => {
     const labels = Array.isArray(store.categories) && store.categories.length
       ? store.categories
@@ -531,6 +567,15 @@ const MyStores = () => {
                       onClick={() => handleToggleActive(store._id)}
                     >
                       {store.isOpen !== false ? 'Close store' : 'Open store'}
+                    </Button>
+                  )}
+                  {isApplicationApproved(store) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openManageCategories(store)}
+                    >
+                      Add categories
                     </Button>
                   )}
                   {!isApplicationApproved(store) && status === 'pending' && (
@@ -810,6 +855,76 @@ const MyStores = () => {
                   </Button>
                 </div>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {manageCategoriesStore && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[300] bg-black/50 flex items-center justify-center p-4"
+            onClick={() => setManageCategoriesStore(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="bg-white rounded-2xl max-w-md w-full shadow-2xl p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className="text-lg font-black text-slate-900">Add categories</h2>
+              <p className="text-xs text-slate-500 mt-1">
+                {manageCategoriesStore.shopName} — existing categories stay selected and can't be removed here.
+              </p>
+              <div className="flex flex-wrap gap-2 mt-4 max-h-64 overflow-y-auto">
+                {categoriesLoading ? (
+                  <p className="text-sm text-slate-400 py-2">Loading categories...</p>
+                ) : categoryOptions.length === 0 ? (
+                  <p className="text-sm text-slate-400 py-2">No categories available</p>
+                ) : (
+                  categoryOptions.map((name) => {
+                    const checked = manageCategoriesSelected.includes(name);
+                    const isExisting = (manageCategoriesStore.categories || []).includes(name);
+                    return (
+                      <button
+                        type="button"
+                        key={name}
+                        onClick={() => toggleManageCategory(name)}
+                        disabled={isExisting}
+                        className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-colors ${
+                          checked
+                            ? 'bg-primary text-white border-primary'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        } ${isExisting ? 'opacity-70 cursor-not-allowed' : ''}`}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+              <div className="flex gap-3 mt-6">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-1/2"
+                  onClick={() => setManageCategoriesStore(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  className="w-1/2"
+                  disabled={isSavingCategories}
+                  onClick={handleSaveCategories}
+                >
+                  {isSavingCategories ? 'Saving...' : 'Save'}
+                </Button>
+              </div>
             </motion.div>
           </motion.div>
         )}

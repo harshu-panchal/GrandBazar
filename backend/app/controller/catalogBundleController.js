@@ -72,31 +72,42 @@ export const deleteCatalogBundleHandler = async (req, res) => {
   }
 };
 
+// An admin browsing/importing bundles "on behalf of" a seller passes the
+// target store id explicitly; a seller acting on their own store uses their own id.
+function resolveBundleTargetStoreId(req) {
+  if (req.user.role === "admin") {
+    const storeId = req.query.storeId || req.body.storeId;
+    if (!storeId) throw Object.assign(new Error("storeId is required"), { statusCode: 400 });
+    return storeId;
+  }
+  return req.user.id;
+}
+
 export const getAvailableCatalogBundles = async (req, res) => {
   try {
-    const storeId = req.user.id;
+    const storeId = resolveBundleTargetStoreId(req);
     const result = await getAvailableBundlesForStore(storeId);
     return handleResponse(res, 200, "Available catalog bundles fetched successfully", result);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };
 
 export const getCatalogBundleImportStatus = async (req, res) => {
   try {
-    const storeId = req.user.id;
+    const storeId = resolveBundleTargetStoreId(req);
     const records = await getBundleImportStatus(storeId);
     return handleResponse(res, 200, "Bundle import status fetched successfully", records);
   } catch (error) {
-    return handleResponse(res, 500, error.message);
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };
 
 export const importCatalogBundles = async (req, res) => {
   try {
     const { bundleIds } = req.body;
-    const storeId = req.user.id;
-    const accountId = req.user.accountId || req.user.subSellerId;
+    const storeId = resolveBundleTargetStoreId(req);
+    const accountId = req.user.role === "admin" ? req.user.id : (req.user.accountId || req.user.subSellerId);
 
     const result = await importBundlesForStore({
       storeId,
