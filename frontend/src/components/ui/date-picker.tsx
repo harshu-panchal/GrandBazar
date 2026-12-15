@@ -93,7 +93,9 @@ export const DatePicker: React.FC<DatePickerProps> = ({
     if (isDisabled(date)) {
       return;
     }
-    const iso = date.toISOString().split("T")[0];
+    // Not toISOString(): that converts the locally-constructed midnight Date
+    // to UTC, which rolls back a day for any positive UTC offset (e.g. IST).
+    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     onChange(iso);
     setOpen(false);
   };

@@ -280,6 +280,10 @@ async function resolveAndRepriceForTargetStore(order, targetStoreId, { session =
     tipAmount: Number(order.pricing?.tip || order.paymentBreakdown?.tipTotal || 0),
     discountTotal: Number(order.pricing?.discount || order.paymentBreakdown?.discountTotal || 0),
     session,
+    // Candidate distance/service-radius is advisory only for admin
+    // reassignment (see getOrderReassignCandidates) — must not block pricing
+    // or confirmation the way it blocks a real customer checkout.
+    skipRadiusCheck: true,
   });
 
   const sellerEntry = pricingSnapshot.sellerBreakdownEntries.find(

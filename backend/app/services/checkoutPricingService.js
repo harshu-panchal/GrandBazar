@@ -643,6 +643,10 @@ export async function buildCheckoutPricingSnapshot({
   // manual order-price adjustment) should ever pass false, since that's what
   // lets a caller-supplied item.price through.
   enforceServerPricing = true,
+  // Customer checkout must always enforce each seller's own service radius.
+  // Only a privileged flow that treats delivery range as advisory rather than
+  // blocking (e.g. admin store reassignment) should ever pass true.
+  skipRadiusCheck = false,
 }) {
   const hydratedItems = await hydrateOrderItems(orderItems, {
     session,
@@ -702,7 +706,7 @@ export async function buildCheckoutPricingSnapshot({
           sellerId,
           addressLocation: address?.location,
           session,
-          skipRadiusCheck: isCustomerPickup,
+          skipRadiusCheck: isCustomerPickup || skipRadiusCheck,
         });
     // Distribute discount proportionally by seller subtotal
     const sellerRatio = totalSubtotal > 0 ? (sellerSubtotals.get(sellerId) || 0) / totalSubtotal : 1 / sellerIds.length;

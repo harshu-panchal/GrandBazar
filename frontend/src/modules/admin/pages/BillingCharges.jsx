@@ -37,7 +37,6 @@ const BillingCharges = () => {
     const [freeTierProductLimit, setFreeTierProductLimit] = useState(30);
     const [overLimitCommissionSurchargePercent, setOverLimitCommissionSurchargePercent] = useState(5);
     const [freeTierEnforcementMode, setFreeTierEnforcementMode] = useState('soft');
-    const [replacementPriceTolerancePercent, setReplacementPriceTolerancePercent] = useState(0);
     const [alternativesDisplayLimit, setAlternativesDisplayLimit] = useState(6);
     const [bulkOrderQtyThreshold, setBulkOrderQtyThreshold] = useState(20);
     const [bulkOrderValueThreshold, setBulkOrderValueThreshold] = useState(15000);
@@ -99,7 +98,6 @@ const BillingCharges = () => {
                     setFreeTierProductLimit(platformRes.data.result.freeTierProductLimit ?? 30);
                     setOverLimitCommissionSurchargePercent(platformRes.data.result.overLimitCommissionSurchargePercent ?? 5);
                     setFreeTierEnforcementMode(platformRes.data.result.freeTierEnforcementMode === 'hard' ? 'hard' : 'soft');
-                    setReplacementPriceTolerancePercent(platformRes.data.result.replacementPriceTolerancePercent ?? 0);
                     setAlternativesDisplayLimit(platformRes.data.result.alternativesDisplayLimit ?? 6);
                     setBulkOrderQtyThreshold(platformRes.data.result.bulkOrderQtyThreshold ?? 20);
                     setBulkOrderValueThreshold(platformRes.data.result.bulkOrderValueThreshold ?? 15000);
@@ -197,7 +195,6 @@ const BillingCharges = () => {
                     freeTierProductLimit: Number(freeTierProductLimit) || 0,
                     overLimitCommissionSurchargePercent: Number(overLimitCommissionSurchargePercent) || 0,
                     freeTierEnforcementMode: freeTierEnforcementMode === 'hard' ? 'hard' : 'soft',
-                    replacementPriceTolerancePercent: Number(replacementPriceTolerancePercent) || 0,
                     alternativesDisplayLimit: Number(alternativesDisplayLimit) || 6,
                     bulkOrderQtyThreshold: Number(bulkOrderQtyThreshold) || 0,
                     bulkOrderValueThreshold: Number(bulkOrderValueThreshold) || 0,
@@ -921,21 +918,6 @@ const BillingCharges = () => {
 
                             <div className="mt-8 pt-6 border-t border-dashed border-slate-100">
                                 <div className="space-y-3 max-w-md">
-                                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                                        Replacement Price Tolerance (%)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        value={replacementPriceTolerancePercent}
-                                        onChange={(e) => setReplacementPriceTolerancePercent(Number(e.target.value) || 0)}
-                                        className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl text-sm font-black text-slate-900 outline-none focus:ring-2 focus:ring-brand-500/10 transition-all"
-                                    />
-                                    <p className="text-[10px] font-bold text-slate-400">
-                                        0 = a seller-proposed replacement item must match the original item's price exactly. Raise this to allow a small markup before the request is rejected — pricier substitutes should go through a price adjustment request instead.
-                                    </p>
-                                </div>
-                                <div className="space-y-3 max-w-md mt-6">
                                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                                         Offline-Store Alternatives Shown
                                     </label>

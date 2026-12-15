@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import Order from "../models/order.js";
 import Product from "../models/product.js";
-import Setting from "../models/setting.js";
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { applyOrderPriceAdjustment } from "./orderPriceAdjustmentService.js";
 import { emitOrderStatusUpdate } from "./orderSocketEmitter.js";
@@ -90,11 +89,6 @@ export async function createReplacementRequest({
   const requestId = new mongoose.Types.ObjectId().toString();
   const sellerId = order.seller;
   const normalizedAlternatives = [];
-  const originalItemPrice = Number(order.items[itemIndex].price || 0);
-
-  const settings = await Setting.findOne({}).select("replacementPriceTolerancePercent").lean();
-  const tolerancePercent = Number(settings?.replacementPriceTolerancePercent ?? 0);
-  const maxAllowedPrice = originalItemPrice * (1 + tolerancePercent / 100);
 
   for (const alt of alternatives) {
     const resolved = await resolveReplacementProduct({
@@ -115,16 +109,6 @@ export async function createReplacementRequest({
     const fallbackPrice = Number(resolved.salePrice || resolved.price || 0);
     const price = Number(alt.price);
     const resolvedPrice = Number.isFinite(price) && price >= 0 ? price : fallbackPrice;
-
-    if (originalItemPrice > 0 && resolvedPrice > maxAllowedPrice) {
-      const err = new Error(
-        tolerancePercent > 0
-          ? `Replacement price (₹${resolvedPrice}) exceeds the original item price (₹${originalItemPrice}) by more than the allowed ${tolerancePercent}% tolerance. Use a price adjustment request instead if a pricier substitute is needed.`
-          : `Replacement price (₹${resolvedPrice}) cannot exceed the original item price (₹${originalItemPrice}). Use a price adjustment request instead if a pricier substitute is needed.`,
-      );
-      err.statusCode = 400;
-      throw err;
-    }
 
     normalizedAlternatives.push({
       product: resolved._id,
@@ -234,6 +218,11 @@ export async function reviewReplacementRequest({
         product: pickedProductId,
         quantity: Math.max(1, Number(picked.quantity || item.quantity || 1)),
         variantSlot: picked.variantSlot || item.variantSlot || "",
+        // Honor the tolerance-checked price the customer actually saw and
+        // approved — without this, applyOrderPriceAdjustment falls back to
+        // the replacement product's live catalog price, which can silently
+        // differ from what was quoted.
+        price: picked.price,
       };
     });
 
