@@ -14,7 +14,7 @@ import {
   getRecommendedStoresForUser,
   trackSuperAdEvent,
 } from "../controller/experienceController.js";
-import { verifyToken, allowRoles } from "../middleware/authMiddleware.js";
+import { verifyToken, allowRoles, optionalVerifyToken } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -81,7 +81,7 @@ router.post(
 // Public routes
 router.get("/experience", getPublicExperienceSections);
 router.get("/experience/hero", getPublicHeroConfig);
-router.get("/experience/recommended-stores", getRecommendedStoresForUser);
+router.get("/experience/recommended-stores", optionalVerifyToken, getRecommendedStoresForUser);
 router.post("/experience/super-ads/:sectionId/:itemId/track", trackSuperAdEvent);
 
 export default router;

@@ -87,12 +87,17 @@ export const getCategories = async (req, res) => {
         try {
           const nearbySellerIds = await getNearbySellerIdsForCustomer(lat, lng, { includeClosed: true });
           if (nearbySellerIds && nearbySellerIds.length > 0) {
-            const activeCategoryIds = await Product.distinct("categoryId", {
-              sellerId: { $in: nearbySellerIds },
-              status: "active",
-              isCurrentlyAvailable: { $ne: false },
-              isPublished: { $ne: false },
-            });
+            // Same 4-decimal location bucket as the nearby-seller cache.
+            const activeCategoryIds = await getOrSet(
+              buildKey("catalog", "activeCategoryIds", `${lat.toFixed(4)}:${lng.toFixed(4)}`),
+              () => Product.distinct("categoryId", {
+                sellerId: { $in: nearbySellerIds },
+                status: "active",
+                isCurrentlyAvailable: { $ne: false },
+                isPublished: { $ne: false },
+              }),
+              getTTL("nearbySellers"),
+            );
             const activeSet = new Set(activeCategoryIds.map(String));
 
             categories.forEach((header) => {

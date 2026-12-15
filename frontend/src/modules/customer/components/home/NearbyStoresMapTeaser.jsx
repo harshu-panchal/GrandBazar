@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
 import { MapPin, ChevronRight, Store } from "lucide-react";
@@ -7,6 +7,74 @@ import { useLocation as useAppLocation } from "../../context/LocationContext";
 import { getGoogleMapsJsApiLoaderOptions } from "@/core/services/googleMapsLoader";
 import storePin from "@/assets/store-pin.png";
 import customerPin from "@/assets/customer-pin.png";
+
+// Map SDK and nearby-stores request start only when the card nears the viewport,
+// so they do not compete with the products/banners above the fold.
+const useNearViewport = (ref, mounted) => {
+  const [nearView, setNearView] = useState(false);
+  useEffect(() => {
+    if (nearView || !mounted || !ref.current) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNearView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNearView(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [ref, mounted, nearView]);
+  return nearView;
+};
+
+const TeaserMap = ({ lat, lng, sellers }) => {
+  const { isLoaded } = useJsApiLoader(
+    getGoogleMapsJsApiLoaderOptions(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ""),
+  );
+
+  const storeMarkerIcon = useMemo(
+    () => (isLoaded && window.google ? { url: storePin, scaledSize: new window.google.maps.Size(32, 32) } : null),
+    [isLoaded],
+  );
+  const customerMarkerIcon = useMemo(
+    () => (isLoaded && window.google ? { url: customerPin, scaledSize: new window.google.maps.Size(32, 32) } : null),
+    [isLoaded],
+  );
+
+  if (!isLoaded) {
+    return (
+      <div className="flex items-center justify-center h-full bg-slate-50">
+        <div className="h-8 w-8 border-4 border-slate-200 border-t-slate-900 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <GoogleMap
+      mapContainerStyle={{ width: "100%", height: "100%" }}
+      center={{ lat, lng }}
+      zoom={13}
+      options={{ disableDefaultUI: true, gestureHandling: "none", clickableIcons: false, keyboardShortcuts: false }}
+    >
+      <Marker position={{ lat, lng }} icon={customerMarkerIcon} />
+      {sellers.map((s) =>
+        s.location?.coordinates?.length === 2 ? (
+          <Marker
+            key={s._id}
+            position={{ lat: s.location.coordinates[1], lng: s.location.coordinates[0] }}
+            icon={storeMarkerIcon}
+          />
+        ) : null,
+      )}
+    </GoogleMap>
+  );
+};
 
 /**
  * Home page teaser card, not a full interactive map — clicking anywhere
@@ -17,16 +85,13 @@ const NearbyStoresMapTeaser = () => {
   const navigate = useNavigate();
   const { currentLocation } = useAppLocation();
   const [sellers, setSellers] = useState([]);
-
-  const { isLoaded } = useJsApiLoader(
-    getGoogleMapsJsApiLoaderOptions(import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ""),
-  );
-
+  const boxRef = useRef(null);
   const hasValidLocation =
     Number.isFinite(currentLocation?.latitude) && Number.isFinite(currentLocation?.longitude);
+  const nearView = useNearViewport(boxRef, hasValidLocation);
 
   useEffect(() => {
-    if (!hasValidLocation) return;
+    if (!hasValidLocation || !nearView) return;
     let cancelled = false;
     customerApi
       .getNearbySellers({ lat: currentLocation.latitude, lng: currentLocation.longitude })
@@ -42,16 +107,7 @@ const NearbyStoresMapTeaser = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasValidLocation, currentLocation?.latitude, currentLocation?.longitude]);
-
-  const storeMarkerIcon = useMemo(
-    () => (isLoaded && window.google ? { url: storePin, scaledSize: new window.google.maps.Size(32, 32) } : null),
-    [isLoaded],
-  );
-  const customerMarkerIcon = useMemo(
-    () => (isLoaded && window.google ? { url: customerPin, scaledSize: new window.google.maps.Size(32, 32) } : null),
-    [isLoaded],
-  );
+  }, [hasValidLocation, nearView, currentLocation?.latitude, currentLocation?.longitude]);
 
   if (!hasValidLocation) return null;
 
@@ -77,28 +133,13 @@ const NearbyStoresMapTeaser = () => {
         </div>
 
         <button
+          ref={boxRef}
           type="button"
           onClick={() => navigate("/stores?view=map")}
           className="relative w-full h-48 md:h-64 rounded-3xl overflow-hidden border border-slate-100 shadow-[0_8px_20px_-8px_rgba(0,0,0,0.1)] cursor-pointer group text-left"
         >
-          {isLoaded ? (
-            <GoogleMap
-              mapContainerStyle={{ width: "100%", height: "100%" }}
-              center={{ lat: currentLocation.latitude, lng: currentLocation.longitude }}
-              zoom={13}
-              options={{ disableDefaultUI: true, gestureHandling: "none", clickableIcons: false, keyboardShortcuts: false }}
-            >
-              <Marker position={{ lat: currentLocation.latitude, lng: currentLocation.longitude }} icon={customerMarkerIcon} />
-              {sellers.map((s) =>
-                s.location?.coordinates?.length === 2 ? (
-                  <Marker
-                    key={s._id}
-                    position={{ lat: s.location.coordinates[1], lng: s.location.coordinates[0] }}
-                    icon={storeMarkerIcon}
-                  />
-                ) : null,
-              )}
-            </GoogleMap>
+          {nearView ? (
+            <TeaserMap lat={currentLocation.latitude} lng={currentLocation.longitude} sellers={sellers} />
           ) : (
             <div className="flex items-center justify-center h-full bg-slate-50">
               <div className="h-8 w-8 border-4 border-slate-200 border-t-slate-900 rounded-full animate-spin" />

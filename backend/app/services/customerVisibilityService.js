@@ -37,6 +37,7 @@ function buildNearbySellersKey(lat, lng, includeClosed) {
  * @returns {Promise<Array<{ id: string, distanceKm: number }>>}
  */
 export async function getNearbySellersWithDistanceForCustomer(lat, lng, { includeClosed = false } = {}) {
+  // shortcut: business-model/subscription filter is cached with the nearby list (5 min), so a lapsed subscription hides after <=5 min; upgrade with explicit invalidation on subscription change.
   const fetchFn = async () => {
     const stores = await Store.find({
       isActive: true,
@@ -56,7 +57,7 @@ export async function getNearbySellersWithDistanceForCustomer(lat, lng, { includ
       .select("_id location serviceRadius")
       .lean();
 
-    return stores
+    const candidates = stores
       .map((store) => {
         const coords = store?.location?.coordinates;
         if (!Array.isArray(coords) || coords.length < 2) return null;
@@ -72,19 +73,18 @@ export async function getNearbySellersWithDistanceForCustomer(lat, lng, { includ
         };
       })
       .filter(Boolean);
+
+    const allowedIds = new Set(
+      await filterStoreIdsByOwnerBusinessModel(candidates.map((entry) => entry.id)),
+    );
+    return candidates.filter((entry) => allowedIds.has(entry.id));
   };
 
-  const nearby = await getOrSet(
+  return getOrSet(
     buildNearbySellersKey(lat, lng, includeClosed),
     fetchFn,
     getTTL("nearbySellers"),
   );
-
-  const allowedIds = new Set(
-    await filterStoreIdsByOwnerBusinessModel(nearby.map((entry) => entry.id)),
-  );
-
-  return nearby.filter((entry) => allowedIds.has(entry.id));
 }
 
 export async function getNearbySellerIdsForCustomer(lat, lng, options) {

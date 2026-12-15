@@ -430,6 +430,8 @@ productSchema.index({ subcategoryId: 1, status: 1 });
 productSchema.index({ sellerId: 1, status: 1 });
 productSchema.index({ sellerId: 1, approvalStatus: 1, createdAt: -1 });
 productSchema.index({ sellerId: 1, createdAt: -1, _id: -1 });
+// Customer product list: status equality + sellerId $in, sorted newest-first.
+productSchema.index({ status: 1, sellerId: 1, createdAt: -1, _id: -1 });
 productSchema.index({ sellerId: 1, displayOrder: 1, createdAt: -1 });
 productSchema.index({ sellerId: 1, isPublished: 1, status: 1 });
 productSchema.index({ isCurrentlyAvailable: 1, status: 1 });

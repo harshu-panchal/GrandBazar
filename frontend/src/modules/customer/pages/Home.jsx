@@ -440,6 +440,7 @@ const Home = () => {
       if (headerSectionsCache.current[cacheKey]) { setHeaderSections(headerSectionsCache.current[cacheKey]); return; }
       try {
         const expParams = { pageType: "header", headerId: activeCategory._id };
+        const hasValidLocation = Number.isFinite(currentLocation?.latitude) && Number.isFinite(currentLocation?.longitude);
         if (hasValidLocation) {
           expParams.lat = currentLocation.latitude;
           expParams.lng = currentLocation.longitude;

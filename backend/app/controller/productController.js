@@ -19,7 +19,6 @@ import {
 } from "../services/searchSyncService.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
 import { uploadToCloudinary } from "../services/mediaService.js";
-import { resolveCategoryName, resolveSellerName } from "../services/entityNameCache.js";
 import {
   computeCustomerPriceFieldsForWrite,
   PRICE_AFFECTING_FIELDS,
@@ -59,6 +58,16 @@ function buildProductListKey(queryParams) {
       acc[k] = String(queryParams[k] ?? "").trim().toLowerCase();
       return acc;
     }, {});
+  // Same 4-decimal bucket as the nearby-seller cache, so GPS jitter reuses one entry
+  // (the seller set for a bucket is already shared via that cache).
+  if (sorted.lat !== undefined && sorted.lng !== undefined) {
+    const lat = Number(sorted.lat);
+    const lng = Number(sorted.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      sorted.lat = lat.toFixed(4);
+      sorted.lng = lng.toFixed(4);
+    }
+  }
   return buildKey("catalog", "productList", JSON.stringify(sorted));
 }
 
@@ -651,16 +660,18 @@ export const getProducts = async (req, res) => {
       }
 
       // Resolve names in parallel via cache-backed service
-      const [categoryEntries, sellerEntries] = await Promise.all([
-        Promise.all(
-          [...categoryIdSet].map(async (id) => [id, await resolveCategoryName(id)]),
-        ),
-        Promise.all(
-          [...sellerIdSet].map(async (id) => [id, await resolveSellerName(id)]),
-        ),
+      const [categoryDocs, sellerDocs] = await Promise.all([
+        categoryIdSet.size
+          ? Category.find({ _id: { $in: [...categoryIdSet] } }).select("name").lean()
+          : [],
+        sellerIdSet.size
+          ? Store.find({ _id: { $in: [...sellerIdSet] } }).select("shopName").lean()
+          : [],
       ]);
 
-      const nameMap = Object.fromEntries([...categoryEntries, ...sellerEntries]);
+      const nameMap = {};
+      for (const c of categoryDocs) nameMap[String(c._id)] = c.name ?? null;
+      for (const s of sellerDocs) nameMap[String(s._id)] = s.shopName ?? null;
       const etaSettings = shouldApplyLocationFilter ? await getDeliveryEtaSettings() : null;
 
       // Enrich products to match the shape previously returned by .populate()

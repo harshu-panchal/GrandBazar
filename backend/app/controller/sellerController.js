@@ -5,6 +5,7 @@ import Store from "../models/store.js";
 import Transaction from "../models/transaction.js";
 import Wallet from "../models/wallet.js";
 import Product from "../models/product.js";
+import Category from "../models/category.js";
 import Setting from "../models/setting.js";
 import SellerMessage from "../models/sellerMessage.js";
 import { handleResponse } from "../utils/helper.js";
@@ -109,21 +110,43 @@ export const getNearbySellers = async (req, res) => {
     );
     const storeIds = nearbyWithDistance.map((entry) => entry.id);
 
-    const [visibleStores, activeProducts, signatureProducts] = await Promise.all([
+    const storeObjectIds = storeIds.map((id) => new mongoose.Types.ObjectId(id));
+    // Aggregated per store in the DB (not one row per product), so cost does not grow with catalogue size.
+    const [visibleStores, categoryRows, signatureProducts] = await Promise.all([
       Store.find({ _id: { $in: storeIds } })
         .populate("ownerId", "phone")
         .lean(),
-      Product.find({ sellerId: { $in: storeIds }, status: "active" })
-        .select("sellerId headerId categoryId")
-        .populate("headerId", "name")
-        .populate("categoryId", "name")
-        .lean(),
-      Product.find({
-        sellerId: { $in: storeIds },
-        isSignatureProduct: true,
-        status: "active",
-      }).lean(),
+      Product.aggregate([
+        { $match: { sellerId: { $in: storeObjectIds }, status: "active" } },
+        {
+          $group: {
+            _id: "$sellerId",
+            headerIds: { $addToSet: "$headerId" },
+            categoryIds: { $addToSet: "$categoryId" },
+          },
+        },
+      ]),
+      // One signature product per store (the card shows only the first match).
+      Product.aggregate([
+        { $match: { sellerId: { $in: storeObjectIds }, isSignatureProduct: true, status: "active" } },
+        { $group: { _id: "$sellerId", doc: { $first: "$$ROOT" } } },
+        { $replaceRoot: { newRoot: "$doc" } },
+      ]),
     ]);
+
+    const categoryIdsToName = [
+      ...new Set(categoryRows.flatMap((row) => [...row.headerIds, ...row.categoryIds]).filter(Boolean).map(String)),
+    ];
+    const categoryNameById = new Map(
+      categoryIdsToName.length
+        ? (await Category.find({ _id: { $in: categoryIdsToName } }).select("name").lean()).map((c) => [String(c._id), c.name])
+        : [],
+    );
+    const signatureByStore = new Map();
+    for (const p of signatureProducts) {
+      const key = String(p.sellerId);
+      if (!signatureByStore.has(key)) signatureByStore.set(key, p);
+    }
 
     visibleStores.forEach((s) => {
       s.distance = distanceById.get(String(s._id)) ?? null;
@@ -142,12 +165,12 @@ export const getNearbySellers = async (req, res) => {
         });
       });
 
-      activeProducts.forEach((p) => {
-        if (p.headerId && p.headerId.name) {
-          storeCategoryMap[p.sellerId.toString()].add(p.headerId.name);
-        }
-        if (p.categoryId && p.categoryId.name) {
-          storeCategoryMap[p.sellerId.toString()].add(p.categoryId.name);
+      categoryRows.forEach((row) => {
+        const names = storeCategoryMap[String(row._id)];
+        if (!names) return;
+        for (const id of [...row.headerIds, ...row.categoryIds]) {
+          const name = categoryNameById.get(String(id));
+          if (name) names.add(name);
         }
       });
 
@@ -156,9 +179,7 @@ export const getNearbySellers = async (req, res) => {
       });
 
       visibleStores.forEach((s) => {
-        s.signatureProduct = signatureProducts.find(
-          (p) => p.sellerId.toString() === s._id.toString(),
-        ) || null;
+        s.signatureProduct = signatureByStore.get(s._id.toString()) || null;
       });
     }
 
