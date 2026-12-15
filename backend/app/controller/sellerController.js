@@ -113,9 +113,7 @@ export const getNearbySellers = async (req, res) => {
     const storeObjectIds = storeIds.map((id) => new mongoose.Types.ObjectId(id));
     // Aggregated per store in the DB (not one row per product), so cost does not grow with catalogue size.
     const [visibleStores, categoryRows, signatureProducts] = await Promise.all([
-      Store.find({ _id: { $in: storeIds } })
-        .populate("ownerId", "phone")
-        .lean(),
+      Store.find({ _id: { $in: storeIds } }).lean(),
       Product.aggregate([
         { $match: { sellerId: { $in: storeObjectIds }, status: "active" } },
         {
@@ -150,10 +148,6 @@ export const getNearbySellers = async (req, res) => {
 
     visibleStores.forEach((s) => {
       s.distance = distanceById.get(String(s._id)) ?? null;
-      // StoresPage.jsx reads s.phone directly — Store itself has no phone
-      // field, the number lives on the owning Seller account.
-      s.phone = s.ownerId?.phone || null;
-      s.ownerId = s.ownerId?._id || s.ownerId || null;
     });
 
     if (visibleStores.length > 0) {
@@ -547,37 +541,38 @@ export const getPublicSellerProfile = async (req, res) => {
       return handleResponse(res, 404, "Store not found or is currently inactive");
     }
 
-    if (store.ownerId) {
+    const isOwnerVisible = async () => {
+      if (!store.ownerId) return true;
       const owner = await Seller.findById(store.ownerId)
         .select("businessModel")
         .lean();
-      if (!owner) {
-        return handleResponse(res, 404, "Store not found or is currently inactive");
-      }
-      if (owner.businessModel === "commission") {
-        // visible
-      } else if (owner.businessModel === "subscription") {
+      if (!owner) return false;
+      if (owner.businessModel === "commission") return true;
+      if (owner.businessModel === "subscription") {
         const { isSellerSubscriptionOperational } = await import("../services/subscriptionService.js");
-        const operational = await isSellerSubscriptionOperational(store.ownerId);
-        if (!operational) {
-          return handleResponse(res, 404, "Store not found or is currently inactive");
-        }
-      } else {
-        return handleResponse(res, 404, "Store not found or is currently inactive");
+        return Boolean(await isSellerSubscriptionOperational(store.ownerId));
       }
-    }
-
-    const signatureProducts = await Product.find({
-      sellerId: id,
-      isSignatureProduct: true,
-      status: "active",
-    }).lean();
-    store.signatureProducts = signatureProducts || [];
-    store.name = store.shopName;
+      return false;
+    };
 
     const distanceKm = computeStoreDistanceKm(store, Number(lat), Number(lng));
-    if (Number.isFinite(distanceKm)) {
-      const etaSettings = await getDeliveryEtaSettings();
+    // Owner check, signature products and ETA settings are independent, so they run together (was sequential).
+    const [ownerVisible, signatureProducts, etaSettings] = await Promise.all([
+      isOwnerVisible(),
+      Product.find({
+        sellerId: id,
+        isSignatureProduct: true,
+        status: "active",
+      }).lean(),
+      Number.isFinite(distanceKm) ? getDeliveryEtaSettings() : null,
+    ]);
+    if (!ownerVisible) {
+      return handleResponse(res, 404, "Store not found or is currently inactive");
+    }
+
+    store.signatureProducts = signatureProducts || [];
+    store.name = store.shopName;
+    if (etaSettings) {
       store.deliveryEta = computeEtaFromDistance(distanceKm, etaSettings);
     }
 

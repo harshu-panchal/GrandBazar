@@ -511,6 +511,7 @@ export const getProducts = async (req, res) => {
     const coords = parseCustomerCoordinates({ lat, lng });
     const shouldApplyLocationFilter = enforceRadius || coords.valid;
     let sellerDistanceMap = new Map();
+    let nearbyIdsForBooking = null; // reused by the advance-booking step so it skips a second nearby lookup
     if (enforceRadius && !coords.valid) {
       return handleResponse(
         res,
@@ -524,6 +525,7 @@ export const getProducts = async (req, res) => {
         coords.lng,
       );
       const nearbySellerIds = nearbySellers.map((entry) => entry.id);
+      nearbyIdsForBooking = nearbySellerIds;
       sellerDistanceMap = new Map(
         nearbySellers.map((entry) => [entry.id, entry.distanceKm]),
       );
@@ -636,7 +638,7 @@ export const getProducts = async (req, res) => {
     const sortQuery = sortMap[String(sort || defaultSort).toLowerCase()] || sortMap[defaultSort];
 
     const fetchFn = async () => {
-      const [rawProducts, total] = await Promise.all([
+      const [rawProducts, total, etaSettings] = await Promise.all([
         Product.find(finalQuery)
           .select(
             "name slug description sku price salePrice customerPrice customerSalePrice stock brand weight unit netQuantity barcode hsnCode foodType searchSynonyms localizedNames productDisclaimer mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured isSignatureProduct isPreorderEligible preorderExpectedDate displayOrder variants addons packagingCharge minOrderQuantity maxOrderQuantity variableWeight gstStatus gstSlabOverride isTaxInclusive legal preparationTimeMinutes dimensions returnPolicy handlingFlags deliveryOptions relatedProducts marketingFlag createdAt",
@@ -647,6 +649,7 @@ export const getProducts = async (req, res) => {
           .limit(limit)
           .lean(),
         Product.countDocuments(finalQuery),
+        shouldApplyLocationFilter ? getDeliveryEtaSettings() : null,
       ]);
 
       // Collect unique category IDs (headerId, categoryId, subcategoryId) and seller IDs
@@ -672,7 +675,6 @@ export const getProducts = async (req, res) => {
       const nameMap = {};
       for (const c of categoryDocs) nameMap[String(c._id)] = c.name ?? null;
       for (const s of sellerDocs) nameMap[String(s._id)] = s.shopName ?? null;
-      const etaSettings = shouldApplyLocationFilter ? await getDeliveryEtaSettings() : null;
 
       // Enrich products to match the shape previously returned by .populate()
       const products = rawProducts.map((p) => {
@@ -719,6 +721,7 @@ export const getProducts = async (req, res) => {
       result.items = await attachAdvanceBookingMetaToProducts(result.items, {
         lat: req.query?.lat,
         lng: req.query?.lng,
+        nearbySellerIds: nearbyIdsForBooking,
       });
     }
 
@@ -800,20 +803,23 @@ export const getSimilarProductsController = async (req, res) => {
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 10));
     const enforceRadius = isCustomerVisibilityRequest(req);
 
-    const current = await Product.findById(id)
-      .select("categoryId subcategoryId headerId")
-      .lean();
+    // Product and nearby-seller lookups are independent, so they run together (was sequential).
+    const coords = parseCustomerCoordinates(req.query || {});
+    const [current, nearbySellerIds] = await Promise.all([
+      Product.findById(id).select("categoryId subcategoryId headerId").lean(),
+      enforceRadius && coords.valid
+        ? getNearbySellerIdsForCustomer(coords.lat, coords.lng)
+        : null,
+    ]);
     if (!current) {
       return handleResponse(res, 404, "Product not found");
     }
 
     let sellerFilter = null;
     if (enforceRadius) {
-      const coords = parseCustomerCoordinates(req.query || {});
       if (!coords.valid) {
         return handleResponse(res, 400, "lat and lng are required for customer product visibility");
       }
-      const nearbySellerIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
       if (!nearbySellerIds.length) {
         return handleResponse(res, 200, "Similar products fetched", { items: [] });
       }
@@ -880,18 +886,21 @@ export const getOtherSellersForProductController = async (req, res) => {
     const limit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 10));
     const enforceRadius = isCustomerVisibilityRequest(req);
 
-    const current = await Product.findById(id)
-      .select("catalogProductId sellerId name subcategoryId categoryId")
-      .lean();
+    // Product and nearby-seller lookups are independent, so they run together (was sequential).
+    const coords = parseCustomerCoordinates(req.query || {});
+    const [current, nearbySellerIds] = await Promise.all([
+      Product.findById(id).select("catalogProductId sellerId name subcategoryId categoryId").lean(),
+      enforceRadius && coords.valid
+        ? getNearbySellerIdsForCustomer(coords.lat, coords.lng)
+        : null,
+    ]);
     if (!current) return handleResponse(res, 404, "Product not found");
 
     let sellerFilter = null;
     if (enforceRadius) {
-      const coords = parseCustomerCoordinates(req.query || {});
       if (!coords.valid) {
         return handleResponse(res, 400, "lat and lng are required for customer product visibility");
       }
-      const nearbySellerIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
       if (!nearbySellerIds.length) {
         return handleResponse(res, 200, "Other sellers fetched", { items: [] });
       }
@@ -2118,16 +2127,15 @@ export const getProductById = async (req, res) => {
     // "we don't know your location" with "this product isn't available" —
     // still fetch and return the product below; only the serviceability
     // check (nearbySellerSet) is skipped without coordinates.
-    if (enforceRadius && coords.valid) {
-      const nearbySellerIds = await getNearbySellerIdsForCustomer(
-        coords.lat,
-        coords.lng,
-      );
-      nearbySellerSet = new Set(nearbySellerIds.map(String));
-    }
+    const nearbyIdsPromise =
+      enforceRadius && coords.valid
+        ? getNearbySellerIdsForCustomer(coords.lat, coords.lng)
+        : Promise.resolve(null);
 
     const cacheKey = buildKey("catalog", "product", id);
-    const product = await getOrSet(
+    // Product and nearby-seller lookups are independent, so they run together (was sequential).
+    const [product, nearbyIds] = await Promise.all([
+      getOrSet(
       cacheKey,
       async () =>
         Product.findById(id)
@@ -2140,7 +2148,10 @@ export const getProductById = async (req, res) => {
           .populate("sellerId", "shopName")
           .lean(),
       getTTL("product"),
-    );
+      ),
+      nearbyIdsPromise,
+    ]);
+    if (nearbyIds) nearbySellerSet = new Set(nearbyIds.map(String));
 
     if (!product) {
       return handleResponse(res, 404, "Product not found");

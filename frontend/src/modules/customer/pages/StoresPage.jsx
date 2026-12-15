@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { 
   Store, MapPin, Clock, ArrowRight, Search, 
-  Sparkles, Phone, Mail, Compass, Shield, ArrowUpRight, HelpCircle, Map, List, Filter, ChevronDown, Heart, Star
+  Sparkles, Mail, Compass, Shield, ArrowUpRight, HelpCircle, Map, List, Filter, ChevronDown, Heart, Star
 } from "lucide-react";
 import { GoogleMap, useJsApiLoader, Marker } from "@react-google-maps/api";
 import { customerApi } from "../services/customerApi";
@@ -649,10 +649,6 @@ const StoresPage = () => {
                           className="mt-3 space-y-2 text-xs text-slate-600 bg-slate-100/30 border border-slate-100/50 p-3 rounded-2xl animate-in slide-in-from-top-4 duration-300"
                           onClick={(e) => e.stopPropagation()} // block navigation
                         >
-                          <div className="flex items-center gap-2">
-                            <Phone size={13} className="text-slate-400 shrink-0" />
-                            <span className="font-bold">{s.phone || "No contact phone"}</span>
-                          </div>
                           {s.email && (
                             <div className="flex items-center gap-2">
                               <Mail size={13} className="text-slate-400 shrink-0" />

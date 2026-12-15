@@ -1,7 +1,7 @@
 import Store from "../models/store.js";
 import { calculateDistance } from "../utils/helper.js";
 import { buildKey, getOrSet, getTTL } from "./cacheService.js";
-import { filterStoreIdsByOwnerBusinessModel } from "./sellerBusinessModelService.js";
+import { getOwnerIdsWithOperationalBusinessModel } from "./sellerBusinessModelService.js";
 
 const MAX_SELLER_SEARCH_DISTANCE_M = 100000;
 
@@ -54,7 +54,7 @@ export async function getNearbySellersWithDistanceForCustomer(lat, lng, { includ
         },
       },
     })
-      .select("_id location serviceRadius")
+      .select("_id ownerId location serviceRadius")
       .lean();
 
     const candidates = stores
@@ -69,15 +69,19 @@ export async function getNearbySellersWithDistanceForCustomer(lat, lng, { includ
         if (distanceKm > (store.serviceRadius || 5)) return null;
         return {
           id: String(store._id),
+          ownerId: String(store.ownerId || ""),
           distanceKm: Math.round(distanceKm * 10) / 10,
         };
       })
       .filter(Boolean);
 
-    const allowedIds = new Set(
-      await filterStoreIdsByOwnerBusinessModel(candidates.map((entry) => entry.id)),
+    // ownerId comes with the geo query, so no extra Store lookup is needed for the business-model check.
+    const operationalOwnerIds = await getOwnerIdsWithOperationalBusinessModel(
+      candidates.map((entry) => entry.ownerId),
     );
-    return candidates.filter((entry) => allowedIds.has(entry.id));
+    return candidates
+      .filter((entry) => operationalOwnerIds.has(entry.ownerId))
+      .map(({ id, distanceKm }) => ({ id, distanceKm }));
   };
 
   return getOrSet(

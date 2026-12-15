@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Seller from "../models/seller.js";
 import Store from "../models/store.js";
 import Product from "../models/product.js";
@@ -67,31 +68,51 @@ export async function getSubscriptionOperationalOwnerIds(ownerIds = []) {
   );
   if (!normalized.length) return new Set();
 
-  const owners = await Seller.find({ _id: { $in: normalized } })
-    .select("_id businessModel")
-    .lean();
+  const objectIds = normalized
+    .filter((id) => mongoose.Types.ObjectId.isValid(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+  if (!objectIds.length) return new Set();
 
-  const commissionIds = owners
-    .filter((o) => o.businessModel === BUSINESS_MODEL.COMMISSION)
-    .map((o) => String(o._id));
-
-  const subscriptionOwnerIds = owners
-    .filter((o) => o.businessModel === BUSINESS_MODEL.SUBSCRIPTION)
-    .map((o) => o._id);
-
+  // One round trip (was Seller.find then SellerSubscription.find): the active-subscription
+  // check is a $lookup, only needed for subscription-model owners.
   const now = new Date();
-  const activeSubs = subscriptionOwnerIds.length
-    ? await SellerSubscription.find({
-        sellerId: { $in: subscriptionOwnerIds },
-        status: SUBSCRIPTION_STATUS.ACTIVE,
-        currentPeriodEnd: { $gt: now },
-      })
-        .select("sellerId")
-        .lean()
-    : [];
+  const owners = await Seller.aggregate([
+    { $match: { _id: { $in: objectIds } } },
+    { $project: { businessModel: 1 } },
+    {
+      $lookup: {
+        from: SellerSubscription.collection.name,
+        let: { sid: "$_id", model: "$businessModel" },
+        pipeline: [
+          {
+            $match: {
+              $expr: {
+                $and: [
+                  { $eq: ["$$model", BUSINESS_MODEL.SUBSCRIPTION] },
+                  { $eq: ["$sellerId", "$$sid"] },
+                  { $eq: ["$status", SUBSCRIPTION_STATUS.ACTIVE] },
+                  { $gt: ["$currentPeriodEnd", now] },
+                ],
+              },
+            },
+          },
+          { $limit: 1 },
+          { $project: { _id: 1 } },
+        ],
+        as: "activeSubs",
+      },
+    },
+  ]);
 
-  const subscriptionIds = activeSubs.map((s) => String(s.sellerId));
-  return new Set([...commissionIds, ...subscriptionIds]);
+  return new Set(
+    owners
+      .filter(
+        (o) =>
+          o.businessModel === BUSINESS_MODEL.COMMISSION ||
+          (o.businessModel === BUSINESS_MODEL.SUBSCRIPTION && o.activeSubs.length > 0),
+      )
+      .map((o) => String(o._id)),
+  );
 }
 
 export async function getSellerSubscriptionSummary(sellerId) {

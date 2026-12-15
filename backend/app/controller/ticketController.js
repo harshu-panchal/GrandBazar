@@ -79,7 +79,8 @@ export const createTicket = async (req, res) => {
 // Get all tickets for current user
 export const getMyTickets = async (req, res) => {
     try {
-        const tickets = await Ticket.find({ userId: req.user.id }).sort({ createdAt: -1 });
+        // lean(): the model has no virtuals/transforms, so output is identical without Mongoose hydration cost.
+        const tickets = await Ticket.find({ userId: req.user.id }).sort({ createdAt: -1 }).lean();
         return handleResponse(res, 200, "Tickets fetched successfully", tickets);
     } catch (error) {
         return handleResponse(res, 500, error.message);

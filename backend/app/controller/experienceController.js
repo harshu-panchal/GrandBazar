@@ -443,7 +443,15 @@ export const getPublicExperienceSections = async (req, res) => {
       "public",
       `${pageType}:${headerId || "root"}`,
     );
-    const sections = await getOrSet(
+    const customerLat = Number(lat ?? latitude);
+    const customerLng = Number(lng ?? longitude);
+    const hasCoords = Number.isFinite(customerLat) && Number.isFinite(customerLng);
+    // Independent of the section query, so both run together (was sequential).
+    const nearbyIdsPromise = hasCoords
+      ? getNearbySellerIdsForCustomer(customerLat, customerLng, { includeClosed: true })
+      : Promise.resolve(null);
+
+    const [sections, nearbyIds] = await Promise.all([getOrSet(
       cacheKey,
       async () =>
         ExperienceSection.find(query)
@@ -462,16 +470,10 @@ export const getPublicExperienceSections = async (req, res) => {
           .populate("config.sellerHighlights.sellerIds", "shopName slug avgRating category")
           .lean(),
       getTTL("homepage"),
-    );
-
-    const customerLat = Number(lat ?? latitude);
-    const customerLng = Number(lng ?? longitude);
-    const hasCoords = Number.isFinite(customerLat) && Number.isFinite(customerLng);
+    ), nearbyIdsPromise]);
 
     if (hasCoords && Array.isArray(sections)) {
-      const nearbySellerIds = new Set(
-        await getNearbySellerIdsForCustomer(customerLat, customerLng, { includeClosed: true }),
-      );
+      const nearbySellerIds = new Set(nearbyIds);
 
       const filteredSections = sections
         .map((sec) => {

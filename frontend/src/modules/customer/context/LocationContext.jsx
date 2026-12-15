@@ -406,7 +406,17 @@ export const LocationProvider = ({ children }) => {
         .query({ name: "geolocation" })
         .then((permissionStatus) => {
           permissionGrantedRef.current = permissionStatus.state === "granted";
-          if (permissionStatus.state === "granted") {
+          // Only auto-resolve when there is no saved location. Doing it on every load replaced the
+          // saved address a second or two after the home page had already loaded with it, so the
+          // whole home page fetched and re-rendered twice per refresh.
+          let hasSavedLocation = false;
+          try {
+            const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
+            hasSavedLocation = Boolean(saved && hasValidCoordinates(saved) && (saved.address || saved.name));
+          } catch {
+            // unreadable saved location counts as none
+          }
+          if (permissionStatus.state === "granted" && !hasSavedLocation) {
             fetchAndCacheLocation();
           }
           permissionStatus.onchange = () => {

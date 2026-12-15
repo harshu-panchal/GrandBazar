@@ -1,6 +1,7 @@
 import PreOrderCampaign from "../models/preOrderCampaign.js";
 import Order from "../models/order.js";
 import Product from "../models/product.js";
+import Store from "../models/store.js";
 import {
   WORKFLOW_STATUS,
   FULFILLMENT_TYPE,
@@ -427,6 +428,34 @@ function collectCampaignSellerIds(campaign) {
   return [...ids];
 }
 
+/**
+ * Replaces seller ids on lean campaigns with the store objects populate() used to produce
+ * (seller: name/locality/location/serviceRadius; sellers & products.seller: names only),
+ * using ONE Store query instead of three populate round trips.
+ */
+async function attachCampaignStoreNames(campaigns) {
+  const ids = new Set();
+  for (const c of campaigns) {
+    if (c.seller) ids.add(String(c.seller));
+    for (const s of c.sellers || []) ids.add(String(s));
+    for (const row of c.products || []) if (row.seller) ids.add(String(row.seller));
+  }
+  if (!ids.size) return;
+  const stores = await Store.find({ _id: { $in: [...ids] } })
+    .select("shopName name locality location serviceRadius")
+    .lean();
+  const byId = new Map(stores.map((s) => [String(s._id), s]));
+  const namesOnly = (id) => {
+    const s = byId.get(String(id));
+    return s ? { _id: s._id, shopName: s.shopName, name: s.name } : null;
+  };
+  for (const c of campaigns) {
+    if (c.seller) c.seller = byId.get(String(c.seller)) || null;
+    if (Array.isArray(c.sellers)) c.sellers = c.sellers.map(namesOnly).filter(Boolean);
+    for (const row of c.products || []) if (row.seller) row.seller = namesOnly(row.seller);
+  }
+}
+
 function buildNearbySellerQuery(nearbyIds, sellerId) {
   if (sellerId) {
     return { seller: sellerId };
@@ -473,11 +502,9 @@ export async function listDiscoverableCampaignsForCustomer({
   }
 
   const campaigns = await PreOrderCampaign.find(query)
-    .populate("seller", "shopName name locality location serviceRadius")
-    .populate("sellers", "shopName name")
-    .populate("products.seller", "shopName name")
     .sort({ "saleWindow.startAt": 1 })
     .lean();
+  await attachCampaignStoreNames(campaigns);
 
   return campaigns.map((campaign) => serializeCampaignForCustomer(campaign, now));
 }
@@ -527,7 +554,7 @@ export async function getCampaignDetailForCustomer(campaignId, { lat, lng } = {}
  * Map productId → advance booking meta for cart/product UI.
  * Prefers the soonest relevant non-cancelled campaign.
  */
-export async function getAdvanceBookingMapForProductIds(productIds = [], { lat, lng } = {}) {
+export async function getAdvanceBookingMapForProductIds(productIds = [], { lat, lng, nearbySellerIds } = {}) {
   const ids = [...new Set(productIds.map((id) => String(id || "")).filter(Boolean))];
   if (!ids.length) return new Map();
 
@@ -540,7 +567,10 @@ export async function getAdvanceBookingMapForProductIds(productIds = [], { lat, 
 
   const coords = parseCustomerCoordinates({ lat, lng });
   if (coords.valid) {
-    const nearbyIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
+    // Caller may already hold the nearby ids (e.g. the product list) — avoids a second lookup.
+    const nearbyIds = Array.isArray(nearbySellerIds)
+      ? nearbySellerIds
+      : await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
     if (!nearbyIds.length) return new Map();
     Object.assign(query, buildNearbySellerQuery(nearbyIds, null));
   }

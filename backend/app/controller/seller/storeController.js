@@ -11,6 +11,7 @@ import {
   buildStorePayloadFromBody,
   generateSellerToken,
   getMissingRequiredSellerDocuments,
+  hostImageIfDataUrl,
   isStoreApproved,
   isStoreApplicationApproved,
   loadOwnerStores,
@@ -86,6 +87,9 @@ export const createStore = async (req, res) => {
     const body = { ...req.body, ...uploadedDocs };
 
     const storePayload = buildStorePayloadFromBody(body, uploadedDocs);
+    if (Array.isArray(storePayload.banners)) {
+      storePayload.banners = await Promise.all(storePayload.banners.map((b) => hostImageIfDataUrl(b, "store-banners")));
+    }
     if (!storePayload.categories?.length) {
       return handleResponse(res, 400, "At least one store category is required");
     }
@@ -132,6 +136,9 @@ export const resubmitStoreKyc = async (req, res) => {
     const uploadedDocs = await resolveUploadedDocs(req);
     const body = { ...req.body, ...uploadedDocs };
     const storePayload = buildStorePayloadFromBody(body, uploadedDocs);
+    if (Array.isArray(storePayload.banners)) {
+      storePayload.banners = await Promise.all(storePayload.banners.map((b) => hostImageIfDataUrl(b, "store-banners")));
+    }
 
     if (!storePayload.categories?.length) {
       const existingCategories = store.categories?.length ? store.categories : (store.category ? [store.category] : []);

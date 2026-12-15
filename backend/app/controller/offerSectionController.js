@@ -28,13 +28,8 @@ export const getPublicOfferSections = async (req, res) => {
     const filteredSections = await getOrSet(
       cacheKey,
       async () => {
-        const nearbySellerIds = await getNearbySellerIdsForCustomer(
-          coords.lat,
-          coords.lng,
-        );
-        const nearbySellerSet = new Set(nearbySellerIds.map(String));
-
-        const sections = await OfferSection.find({ status: "active" })
+        // Nearby-seller and section queries are independent, so they run together (was sequential).
+        const sectionsQuery = OfferSection.find({ status: "active" })
           .sort({ order: 1, createdAt: 1 })
           .populate("categoryIds", "name slug image")
           .populate("categoryId", "name slug image")
@@ -50,6 +45,11 @@ export const getPublicOfferSections = async (req, res) => {
             },
           })
           .lean();
+        const [nearbySellerIds, sections] = await Promise.all([
+          getNearbySellerIdsForCustomer(coords.lat, coords.lng),
+          sectionsQuery,
+        ]);
+        const nearbySellerSet = new Set(nearbySellerIds.map(String));
 
         return sections.map((section) => {
           const sellerIds = Array.isArray(section.sellerIds)
