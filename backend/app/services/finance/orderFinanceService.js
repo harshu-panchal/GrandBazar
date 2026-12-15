@@ -868,7 +868,10 @@ export async function settleDeliveredOrder(orderOrId, { actorId = null } = {}) {
     // the DB transaction. Fire-and-forget after commit; failures are logged
     // but never block order delivery or the caller's response.
     import("./invoiceService.js")
-      .then(({ generateOrderInvoices }) => generateOrderInvoices(order))
+      .then(async ({ generateOrderInvoices, sendCustomerInvoiceWhatsapp }) => {
+        const invoices = await generateOrderInvoices(order);
+        await sendCustomerInvoiceWhatsapp(order, invoices?.customerInvoice);
+      })
       .catch((error) => {
         console.error(`[invoiceService] Failed to generate invoices for order ${order.orderId}:`, error);
       });

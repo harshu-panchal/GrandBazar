@@ -9,6 +9,7 @@ const templates = () => ({
   payLink: process.env.BHASHSMS_TPL_PAY_LINK,
   tracking: process.env.BHASHSMS_TPL_TRACKING,
   riderTask: process.env.BHASHSMS_TPL_RIDER_TASK,
+  invoice: process.env.BHASHSMS_TPL_INVOICE,
 });
 
 // Docs: https://developer.bhashsms.com/ (apiKey -> 10-min accessToken -> Bearer).
@@ -31,12 +32,13 @@ async function getToken(force) {
 }
 
 // Returns the provider's JSON; throws on HTTP errors. Retries once on 401 with a fresh token.
-async function postToBhash({ phone, templateCode, params }) {
+async function postToBhash({ phone, templateCode, params, header }) {
   const body = {
     businessCode: process.env.BHASHSMS_BUSINESS_CODE,
     templateCode,
     mobileNumbers: phone,
     values: params.map((value, i) => ({ variable: String(i + 1), value })),
+    ...(header ? { header } : {}), // media templates: { type: "DOCUMENT", value: <public url> }
   };
   const send = async (force) =>
     (await axios.post(`${baseUrl()}/customer/api/v1/campaign/sendMessage`, body, {
@@ -68,7 +70,7 @@ export function mapWhatsappFailure(raw) {
  * Never throws: returns { success, error?, mocked? } so callers can surface
  * the message without breaking order/assignment creation.
  */
-export async function sendWhatsappTemplate({ phone, template, params }) {
+export async function sendWhatsappTemplate({ phone, template, params, header }) {
   const to = toIndianNumber(phone);
   if (to.length !== 12) {
     return { success: false, error: "Enter a valid 10-digit mobile number for WhatsApp." };
@@ -85,7 +87,7 @@ export async function sendWhatsappTemplate({ phone, template, params }) {
   }
 
   try {
-    const res = await postToBhash({ phone: to, templateCode, params: safeParams });
+    const res = await postToBhash({ phone: to, templateCode, params: safeParams, header });
     if (res?.success !== true) return { success: false, error: mapWhatsappFailure(res?.message) };
     return { success: true, requestCode: res.content?.requestCode };
   } catch (err) {
@@ -109,4 +111,13 @@ export const sendRiderTaskWhatsapp = ({ phone, name, taskType, orderId, taskUrl 
     phone,
     template: "riderTask",
     params: [name, taskType === "return_pickup" ? "return pickup" : "delivery", orderId, taskUrl],
+  });
+
+// Template has a PDF document header; body: name, invoice number, order id, amount. pdfUrl must be publicly fetchable.
+export const sendInvoiceWhatsapp = ({ phone, name, invoiceNumber, orderId, amount, pdfUrl }) =>
+  sendWhatsappTemplate({
+    phone,
+    template: "invoice",
+    params: [name || "Customer", invoiceNumber, orderId, amount ?? ""],
+    header: { type: "DOCUMENT", value: pdfUrl },
   });

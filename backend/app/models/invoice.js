@@ -95,6 +95,11 @@ const invoiceSchema = new mongoose.Schema(
     pdfPublicId: { type: String, default: "" },
     pdfVersion: { type: Number, default: 1 },
     generatedAt: { type: Date, default: Date.now },
+    // WhatsApp delivery to the customer (customer invoices only). whatsappSentAt doubles as the
+    // atomic "claim" that stops a second send; it is cleared again if the send fails.
+    whatsappSentAt: { type: Date, default: null },
+    whatsappRequestCode: { type: String, default: "" },
+    whatsappError: { type: String, default: "" },
   },
   { timestamps: true },
 );

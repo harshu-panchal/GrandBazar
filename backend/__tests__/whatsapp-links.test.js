@@ -1,6 +1,6 @@
 import { jest } from "@jest/globals";
 import jwt from "jsonwebtoken";
-import { sendWhatsappTemplate, mapWhatsappFailure, displayOrderId } from "../app/services/bhashWhatsappService.js";
+import { sendWhatsappTemplate, mapWhatsappFailure, displayOrderId, sendInvoiceWhatsapp } from "../app/services/bhashWhatsappService.js";
 import { getPublicTracking, signOrderTrackingToken } from "../app/services/orderTrackingLinkService.js";
 import { signPhoneOrderPayLinkToken, verifyPhoneOrderPayLinkToken } from "../app/services/paymentService.js";
 import { verifyShort } from "../app/utils/shortToken.js";
@@ -31,6 +31,15 @@ describe("bhashWhatsappService", () => {
     expect(displayOrderId({ shortOrderId: "w9g40thp", orderId: "ORD-01M9MKAMJERT325R9KY9RFR84R" })).toBe("W9G40THP");
     expect(displayOrderId({ orderId: "ORD-01M9MKAMJERT325R9KY9RFR84R" })).toBe("Y9RFR84R");
     expect(displayOrderId(null)).toBe("");
+  });
+
+  test("invoice message sends name, invoice no, short order id and amount in order", async () => {
+    process.env.BHASHSMS_TPL_INVOICE = "TEMPLATE999";
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    const res = await sendInvoiceWhatsapp({ phone: "9876543210", name: "Asha", invoiceNumber: "INV-2026-27-000001", orderId: "W9G40THP", amount: 149.6, pdfUrl: "https://x/y.pdf" });
+    expect(res).toEqual({ success: true, mocked: true });
+    expect(log.mock.calls[0][0]).toContain("TEMPLATE999 -> 919876543210: Asha | INV-2026-27-000001 | W9G40THP | 149.6");
+    log.mockRestore();
   });
 
   test("tracking endpoint rejects tokens with another purpose", async () => {

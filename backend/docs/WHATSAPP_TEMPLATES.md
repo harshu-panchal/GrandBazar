@@ -11,3 +11,16 @@ Category: **Utility**, language: English. Variables are positional and must be s
 
 Notes: `{{2}}` in the rider template is `delivery` or `return pickup`. The rider link contains a `#token=` fragment,
 so the URL must be a body variable (not a fixed-prefix button URL).
+
+## Invoice (sent after delivery, all order types)
+
+Create as **Utility**, header type **Document** (PDF; give any sample PDF for approval), env var `BHASHSMS_TPL_INVOICE`.
+
+| Default name | Body |
+|---|---|
+| `zinto_order_invoice` | `Hi {{1}}, thank you for ordering with Zinto. Your invoice {{2}} for order {{3}} (Rs.{{4}}) is attached.` |
+
+Variables: `{{1}}` name, `{{2}}` invoice number, `{{3}}` short order id, `{{4}}` invoice total.
+The PDF is passed as the header document (a signed link valid for 2 hours). Sent once per order; leaving
+`BHASHSMS_TPL_INVOICE` empty turns it off. Only orders delivered in the last 24h are sent.
+

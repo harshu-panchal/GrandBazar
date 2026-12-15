@@ -9,6 +9,7 @@ import { INVOICE_TYPE } from "../../constants/finance.js";
 import { uploadRawToCloudinary, getSignedRawUrl } from "../../utils/cloudinary.js";
 import { roundCurrency } from "../../utils/money.js";
 import { labelWithVariant } from "../../utils/orderVariantNames.js";
+import { sendInvoiceWhatsapp, displayOrderId } from "../bhashWhatsappService.js";
 
 function currentFinancialYearLabel(date = new Date()) {
   // Indian financial year: April 1 - March 31.
@@ -564,4 +565,49 @@ export async function getInvoiceForOrder(orderId, type) {
     ...invoice,
     pdfUrl: invoice.pdfPublicId ? getSignedRawUrl(invoice.pdfPublicId) : invoice.pdfUrl,
   };
+}
+
+const INVOICE_WHATSAPP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * WhatsApps the customer invoice PDF once, right after delivery. Runs for every order type because
+ * every delivery path ends in settleDeliveredOrder. Never throws; failures are stored on the invoice.
+ */
+export async function sendCustomerInvoiceWhatsapp(order, invoice) {
+  try {
+    if (!invoice?._id || !invoice.pdfPublicId || invoice.whatsappSentAt) return;
+    if (!process.env.BHASHSMS_TPL_INVOICE) return; // template not set up yet
+    // Don't message customers about old orders if a backfill/reconcile job revisits them.
+    if (order.deliveredAt && Date.now() - new Date(order.deliveredAt).getTime() > INVOICE_WHATSAPP_MAX_AGE_MS) return;
+
+    // Atomic claim: two concurrent settle calls can't both send.
+    const claimed = await Invoice.findOneAndUpdate(
+      { _id: invoice._id, whatsappSentAt: null },
+      { $set: { whatsappSentAt: new Date(), whatsappError: "" } },
+    );
+    if (!claimed) return;
+
+    const customer = await Customer.findById(order.customer).select("name phone").lean();
+    const phone = customer?.phone || order.address?.phone;
+    const result = phone
+      ? await sendInvoiceWhatsapp({
+          phone,
+          name: customer?.name || order.address?.name,
+          invoiceNumber: invoice.invoiceNumber,
+          orderId: displayOrderId(order),
+          amount: invoice.grandTotal,
+          // Meta/BhashSMS fetch this link; short life limits exposure of the PDF.
+          pdfUrl: getSignedRawUrl(invoice.pdfPublicId, { attachment: false, expiresInSec: 2 * 60 * 60 }),
+        })
+      : { success: false, error: "Customer has no phone number" };
+
+    if (result.success && !result.mocked) {
+      await Invoice.updateOne({ _id: invoice._id }, { $set: { whatsappRequestCode: result.requestCode || "" } });
+    } else {
+      // Release the claim so a later settle/retry can try again (mock mode never counts as sent).
+      await Invoice.updateOne({ _id: invoice._id }, { $set: { whatsappSentAt: null, whatsappError: result.error || "" } });
+    }
+  } catch (error) {
+    console.error(`[invoiceService] WhatsApp invoice failed for ${order?.orderId}:`, error.message);
+  }
 }
