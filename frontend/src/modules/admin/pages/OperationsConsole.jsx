@@ -23,6 +23,7 @@ import {
   HiOutlineArrowRight,
   HiOutlineEye,
   HiOutlineXMark,
+  HiOutlineChatBubbleLeftEllipsis,
   HiOutlineSquares2X2,
 } from "react-icons/hi2";
 import { toast } from "sonner";
@@ -248,6 +249,9 @@ const OperationsConsole = () => {
     reset: opsReset,
   } = useVisibleColumns("zinto.ops.columns", OPS_COLUMNS);
   const [detailOrder, setDetailOrder] = useState(null);
+  const [noteOrder, setNoteOrder] = useState(null);
+  const [noteText, setNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
   // Order tabs, like the operator-workspace reference: Details opens the order
   // beside the dashboard instead of navigating away, and several stay open.
   // Persisted in localStorage so a page refresh doesn't lose them.
@@ -282,9 +286,11 @@ const OperationsConsole = () => {
   const [ordersPageSize, setOrdersPageSize] = useState(25);
   const ordersTableRef = useRef(null);
   const handleKpiTabClick = (tab) => {
+    setActiveTab("dash");
     setOrdersTab(tab);
     setOrdersPage(1);
-    ordersTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Next frame: the table is still hidden if an order tab was open.
+    requestAnimationFrame(() => ordersTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [approvals, setApprovals] = useState({ items: [], total: 0 });
@@ -716,6 +722,31 @@ const OperationsConsole = () => {
     [shops],
   );
 
+  // How many of each order's notes this operator has seen (notes are never deleted).
+  // shortcut: per browser, so another device shows them as new again; move server-side if that matters.
+  const [seenNotes, setSeenNotes] = useState(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem("zinto.ops.seenNotes")) || {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    window.localStorage.setItem("zinto.ops.seenNotes", JSON.stringify(seenNotes));
+  }, [seenNotes]);
+  const seenKey = (orderMongoId) => `${user?._id || user?.id}:${orderMongoId}`;
+  const markNotesSeen = (orderMongoId, count) =>
+    setSeenNotes((seen) => {
+      const key = seenKey(orderMongoId);
+      return (seen[key] || 0) >= count ? seen : { ...seen, [key]: count };
+    });
+  // An order's notes count as opened in the notes dialog or on its detail tab.
+  useEffect(() => {
+    for (const o of ordersOverview.items) {
+      if (o.orderId === activeTab || o._id === noteOrder?._id) markNotesSeen(o._id, o.notes?.length || 0);
+    }
+  }, [activeTab, noteOrder, ordersOverview.items, user]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (loading && !unassigned.items.length && !fleet.items.length) {
     return <div className="p-6 text-sm text-slate-500">Loading Operations Console…</div>;
   }
@@ -726,9 +757,35 @@ const OperationsConsole = () => {
     ? ordersOverview.items.find((i) => i._id === detailOrder._id) || detailOrder
     : null;
 
+  const noteRow = noteOrder
+    ? ordersOverview.items.find((i) => i._id === noteOrder._id) || noteOrder
+    : null;
+  const openNotes = (o) => {
+    setNoteText("");
+    setNoteOrder(o);
+  };
+  const handleSaveNote = async (e) => {
+    e.preventDefault();
+    if (!noteText.trim()) return;
+    setSavingNote(true);
+    try {
+      await adminApi.addOrderNote(noteRow.orderId, noteText.trim());
+      markNotesSeen(noteRow._id, (noteRow.notes?.length || 0) + 1); // your own note isn't "new"
+      toast.success("Note added");
+      setNoteOrder(null);
+      fetchOrdersOverview(ordersTab);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Failed to add note");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
   // The same per-row actions under the table row and in the detail panel —
   // one definition so they can never drift apart. Listed in the order the
   // job runs: acknowledge, call, book a rider, confirm, advance.
+  const hasUnseenNotes = (o) => (o.notes?.length || 0) > (seenNotes[seenKey(o._id)] || 0);
+
   const rowActions = (o, wrapClass) => (
     <div className={wrapClass}>
       <ActionButton
@@ -806,6 +863,18 @@ const OperationsConsole = () => {
         <HiOutlineArrowRight className={ROW_ICON} />
         {NEXT_STATUS_STEP[o.status]?.label || "Next"}
       </ActionButton>
+      <button
+        type="button"
+        onClick={() => openNotes(o)}
+        className={cn(
+          ROW_BUTTON,
+          o.notes?.length && "!border-amber-300 !bg-amber-50 !text-amber-800",
+          hasUnseenNotes(o) && "animate-pulse motion-reduce:animate-none !border-amber-500 !bg-amber-200",
+        )}
+      >
+        <HiOutlineChatBubbleLeftEllipsis className={ROW_ICON} />
+        {o.notes?.length ? `Notes (${o.notes.length})${hasUnseenNotes(o) ? " · New" : ""}` : "Add note"}
+      </button>
       <button type="button" onClick={() => openOrderTab(o)} className={ROW_BUTTON}>
         <HiOutlineEye className={ROW_ICON} />
         Details
@@ -847,12 +916,28 @@ const OperationsConsole = () => {
   );
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-3 pb-8">
       <PageHeader
+        className="!mb-0"
         title="Operations Console"
         description="Live order-ops view scoped to your tier — monitor, intervene, approve."
         badge={<Badge variant="info">Operations</Badge>}
       />
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 [&_.sc-label]:whitespace-normal xl:grid-cols-none xl:grid-flow-col xl:auto-cols-fr xl:gap-2 xl:[&>*]:grid xl:[&>*]:grid-cols-[auto_1fr] xl:[&>*]:content-between xl:[&>*]:items-center xl:[&>*]:gap-x-1.5 xl:[&>*]:px-2 xl:[&>*]:py-1.5 xl:[&>*>div]:contents xl:[&_.sc-label]:order-first xl:[&_.sc-label]:col-span-2 xl:[&_.sc-label]:leading-tight [&_.sc-label]:tracking-normal [&_.sc-label]:normal-case [&_.sc-label]:font-medium [&_.sc-value]:text-base [&_.sc-value]:font-semibold xl:max-2xl:[&>*>div>div]:hidden">
+        <StatCard label="Seller Pending" value={ordersOverview.counts.seller_pending ?? "—"} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("seller_pending")} active={ordersTab === "seller_pending"} />
+        <StatCard label="Not Acknowledged" value={ordersOverview.counts.not_acknowledged ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("not_acknowledged")} active={ordersTab === "not_acknowledged"} />
+        <StatCard label="In Fulfillment" value={ordersOverview.counts.in_fulfillment ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("in_fulfillment")} active={ordersTab === "in_fulfillment"} />
+        <StatCard label="Out for Delivery" value={ordersOverview.counts.out_for_delivery ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("out_for_delivery")} active={ordersTab === "out_for_delivery"} />
+        <StatCard label="Delayed" value={ordersOverview.counts.delayed ?? "—"} icon={HiOutlineExclamationTriangle} color="text-orange-600" bg="bg-orange-50" accent={(ordersOverview.counts.delayed || 0) > 0 ? "border-orange-400 animate-pulse" : "border-orange-200"} onClick={() => handleKpiTabClick("delayed")} active={ordersTab === "delayed"} />
+        <StatCard label="Cancelled" value={ordersOverview.counts.cancelled ?? "—"} icon={HiOutlineClock} color="text-red-600" bg="bg-red-50" onClick={() => handleKpiTabClick("cancelled")} active={ordersTab === "cancelled"} />
+        <StatCard label="Completed" value={ordersOverview.counts.completed ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-emerald-600" bg="bg-emerald-50" onClick={() => handleKpiTabClick("completed")} active={ordersTab === "completed"} />
+        <StatCard label="Active Shops" value={ordersOverview.counts.active_shops ?? "—"} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
+        {isOwner && (
+          <StatCard label="Pending Approvals" value={approvals.total} icon={HiOutlineClipboardDocumentCheck} color="text-red-600" bg="bg-red-50" />
+        )}
+        <StatCard label="Your Credit Limit" value={moneyLimitLabel} className="xl:max-2xl:[&_.sc-value]:text-sm" icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
+      </div>
 
       {!ordersMaximized && (
         <div className="sticky top-14 md:top-16 z-30 -mx-4 md:-mx-6 px-4 md:px-6 bg-white/95 backdrop-blur border-b border-slate-200">
@@ -870,44 +955,40 @@ const OperationsConsole = () => {
             </div>
           )}
           <Suspense fallback={<div className="py-16 text-center text-slate-400 text-sm">Loading order…</div>}>
-            <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} />
+            <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} onNoteAdded={() => fetchOrdersOverview(ordersTab)} />
           </Suspense>
         </div>
       )}
 
       {/* Kept mounted so switching back to the dashboard doesn't refetch it. */}
-      <div className={activeTab === "dash" ? "space-y-6" : "hidden"}>
-
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 [&_.sc-label]:whitespace-normal">
-        <StatCard label="Seller Pending" value={ordersOverview.counts.seller_pending ?? "—"} icon={HiOutlineShoppingCart} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("seller_pending")} active={ordersTab === "seller_pending"} />
-        <StatCard label="Not Acknowledged" value={ordersOverview.counts.not_acknowledged ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-amber-600" bg="bg-amber-50" onClick={() => handleKpiTabClick("not_acknowledged")} active={ordersTab === "not_acknowledged"} />
-        <StatCard label="In Fulfillment" value={ordersOverview.counts.in_fulfillment ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("in_fulfillment")} active={ordersTab === "in_fulfillment"} />
-        <StatCard label="Out for Delivery" value={ordersOverview.counts.out_for_delivery ?? "—"} icon={HiOutlineTruck} color="text-sky-600" bg="bg-sky-50" onClick={() => handleKpiTabClick("out_for_delivery")} active={ordersTab === "out_for_delivery"} />
-        <StatCard label="Delayed" value={ordersOverview.counts.delayed ?? "—"} icon={HiOutlineExclamationTriangle} color="text-orange-600" bg="bg-orange-50" accent={(ordersOverview.counts.delayed || 0) > 0 ? "border-orange-400 animate-pulse" : "border-orange-200"} onClick={() => handleKpiTabClick("delayed")} active={ordersTab === "delayed"} />
-        <StatCard label="Cancelled" value={ordersOverview.counts.cancelled ?? "—"} icon={HiOutlineClock} color="text-red-600" bg="bg-red-50" onClick={() => handleKpiTabClick("cancelled")} active={ordersTab === "cancelled"} />
-        <StatCard label="Completed" value={ordersOverview.counts.completed ?? "—"} icon={HiOutlineClipboardDocumentCheck} color="text-emerald-600" bg="bg-emerald-50" onClick={() => handleKpiTabClick("completed")} active={ordersTab === "completed"} />
-        <StatCard label="Active Shops" value={ordersOverview.counts.active_shops ?? "—"} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
-        {isOwner && (
-          <StatCard label="Pending Approvals" value={approvals.total} icon={HiOutlineClipboardDocumentCheck} color="text-red-600" bg="bg-red-50" />
-        )}
-        <StatCard label="Your Credit Limit" value={moneyLimitLabel} icon={HiOutlineBanknotes} color="text-emerald-600" bg="bg-emerald-50" />
-      </div>
+      <div className={activeTab === "dash" ? "space-y-3" : "hidden"}>
 
       <div ref={ordersTableRef}>
-      <Card className={ordersMaximized ? "ztable-max" : "border-none shadow-sm"} contentClassName={`p-0 sm:p-5 ${ordersMaximized ? "ztable-max-body" : ""}`}>
+      <Card className={ordersMaximized ? "ztable-max" : "border-none shadow-sm"} contentClassName={`p-0 ${ordersMaximized ? "ztable-max-body" : ""}`}>
         {ordersMaximized && orderTabs.length > 0 && (
           <div className="shrink-0 px-4 border-b border-slate-200">{orderTabBar}</div>
         )}
-        <div className="p-4 border-b border-gray-100">
-          <h3 className="font-semibold text-slate-800">Today's Operations</h3>
-          <p className="text-xs text-slate-400 mt-1">Basic daily actions are one click on each row. Open Details for everything else.</p>
+        <div className="px-3 py-1.5 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-slate-800">Today's Operations</h3>
+            <p className="text-xs text-slate-400">Basic daily actions are one click on each row. Open Details for everything else.</p>
+          </div>
+          {/* Filter panel and chips stay right-aligned under the search box. */}
+          <div className="ml-auto max-w-full [&>div>div]:justify-end">
+            <TableFilters
+              spec={orderFilterSpec}
+              values={ordersFilters}
+              onChange={(next) => { setOrdersFilters(next); setOrdersPage(1); }}
+              searchPlaceholder="Search, e.g. W9G4* or Indore"
+            />
+          </div>
         </div>
-        <div className="px-4 pt-3 flex flex-wrap gap-1.5">
+        <div className="px-3 pt-1.5 flex flex-wrap items-center gap-1">
           {ORDER_TABS.map((t) => (
             <button
               key={t.key}
               onClick={() => { setOrdersTab(t.key); setOrdersPage(1); }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                 ordersTab === t.key ? "bg-primary-600 border-primary-600 text-white" : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
               }`}
             >
@@ -925,15 +1006,7 @@ const OperationsConsole = () => {
             <MaximizeToggle on={ordersMaximized} onToggle={setOrdersMaximized} />
           </div>
         </div>
-        <div className="px-4 pt-3">
-          <TableFilters
-            spec={orderFilterSpec}
-            values={ordersFilters}
-            onChange={(next) => { setOrdersFilters(next); setOrdersPage(1); }}
-            searchPlaceholder="Search, e.g. W9G4* or Indore"
-          />
-        </div>
-        <div className="mt-2 ztable-wrap" data-lenis-prevent onWheel={chainWheelToPage}>
+        <div className="mt-1.5 ztable-wrap" data-lenis-prevent onWheel={chainWheelToPage}>
           {ordersLoading ? (
             <p className="px-4 py-8 text-center text-sm text-slate-400">Loading…</p>
           ) : ordersOverview.items.length === 0 ? (
@@ -980,6 +1053,16 @@ const OperationsConsole = () => {
                   <tr>
                     <td className="zactions" colSpan={visibleOpsColumns.length}>
                       {rowActions(o, "flex flex-wrap gap-1.5")}
+                      {o.notes?.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => openNotes(o)}
+                          title={o.notes[0].text}
+                          className="mt-1 block max-w-3xl truncate text-left text-xs text-amber-800 hover:underline"
+                        >
+                          <b>{o.notes[0].by}:</b> {o.notes[0].text}
+                        </button>
+                      )}
                     </td>
                   </tr>
                   </tbody>
@@ -1393,6 +1476,47 @@ const OperationsConsole = () => {
           footer={rowActions(detailRow, "flex flex-wrap gap-1.5")}
         />
       )}
+
+      <Modal isOpen={Boolean(noteRow)} onClose={() => setNoteOrder(null)} title={noteRow ? `Notes · #${formatOrderId({ shortOrderId: noteRow.shortOrderId, orderId: noteRow.orderId })}` : "Notes"}>
+        {noteRow && (
+          <div className="space-y-3">
+            {noteRow.notes?.length ? (
+              <ul className="max-h-64 overflow-y-auto divide-y divide-slate-100" data-lenis-prevent>
+                {noteRow.notes.map((n, idx) => (
+                  <li key={idx} className="py-2 text-sm text-slate-800">
+                    <p className="whitespace-pre-wrap break-words">{n.text}</p>
+                    <p className="text-xs text-slate-500">{n.by} · {formatDateTime(n.at)}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-slate-500">No notes on this order yet.</p>
+            )}
+            {can("operations.monitor") && (
+              <form onSubmit={handleSaveNote} className="space-y-2">
+                <textarea
+                  value={noteText}
+                  onChange={(e) => setNoteText(e.target.value)}
+                  aria-label="New note"
+                  placeholder="Note for the next operator (never shown to the customer)"
+                  rows={3}
+                  maxLength={500}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary-500/30"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingNote || !noteText.trim()}
+                    className="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {savingNote ? "Saving…" : "Save note"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

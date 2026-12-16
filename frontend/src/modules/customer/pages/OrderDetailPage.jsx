@@ -272,7 +272,7 @@ const OrderDetailPage = () => {
         });
       }
       if (addable.length > 0) {
-        navigate('/cart');
+        navigate('/checkout');
       }
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Failed to reorder');

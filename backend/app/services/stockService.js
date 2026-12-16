@@ -1,5 +1,6 @@
 import Product from "../models/product.js";
 import StockHistory from "../models/stockHistory.js";
+import PreOrderCampaign from "../models/preOrderCampaign.js";
 import { createLowStockAlertCandidate } from "./lowStockAlertService.js";
 
 const ONLINE_RESERVATION_MS = () =>
@@ -201,6 +202,21 @@ export async function releaseReservedStockForOrder(order, { session = null, reas
       ],
       session ? { session } : {},
     );
+  }
+
+  if (order.preOrderCampaign) {
+    for (const item of order.items) {
+      await PreOrderCampaign.updateOne(
+        { _id: order.preOrderCampaign },
+        { $inc: { "products.$[booked].allocatedQty": -item.quantity } },
+        {
+          arrayFilters: [
+            { "booked.product": item.product, "booked.allocatedQty": { $gte: item.quantity } },
+          ],
+          ...(session ? { session } : {}),
+        },
+      );
+    }
   }
 
   order.stockReservation = {

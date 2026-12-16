@@ -637,7 +637,7 @@ const Home = () => {
           <LowestPriceSection products={products} onSeeAll={() => navigate("/category/all")} />
           <TrendingProductsSection />
           <AdvanceBookingSection />
-          <OfferSections sections={offerSections} noServiceData={noServiceData} />
+          <OfferSections sections={offerSections} />
           <RecommendedStoresSection stores={recommendedStores} />
           <NearbyStoresMapTeaser />
 

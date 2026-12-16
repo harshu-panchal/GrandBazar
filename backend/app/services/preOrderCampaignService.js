@@ -18,15 +18,56 @@ import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.const
 import { compensateOrderCancellation } from "./orderCompensation.js";
 import { resolveSiblingStoreIds } from "./storeService.js";
 import {
+  assertSellerCanList,
+  campaignsWithProducts,
+  keepBookedQuantities,
+  unchangedBookingsFilter,
+} from "./preOrderCampaignRules.js";
+import {
   parseCustomerCoordinates,
   getNearbySellerIdsForCustomer,
 } from "./customerVisibilityService.js";
+
+async function assertSellerProducts(storeId, rows, existingRows) {
+  const ownProducts = await Product.find({ _id: { $in: rows.map((r) => r.product) }, sellerId: storeId })
+    .select("_id isPreorderEligible")
+    .lean();
+  assertSellerCanList(rows, ownProducts, existingRows);
+}
+
+// Same visibility rules as the customer product list.
+const CUSTOMER_VISIBLE_PRODUCT = {
+  status: "active",
+  isPublished: { $ne: false },
+  isCurrentlyAvailable: { $ne: false },
+  isHidden: { $ne: true },
+};
+
+/** `storeIds` limits "has something to show" to stores that serve this customer. */
+async function dropEmptyCampaigns(campaigns, storeIds) {
+  const productIds = campaigns.flatMap((c) => (c.products || []).map((r) => r.product));
+  if (!productIds.length) return [];
+  const visible = await Product.find({
+    ...CUSTOMER_VISIBLE_PRODUCT,
+    _id: { $in: productIds },
+    ...(storeIds && { sellerId: { $in: storeIds } }),
+  })
+    .select("_id")
+    .lean();
+  return campaignsWithProducts(campaigns, visible);
+}
 
 function generateCampaignId() {
   return `POC-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 }
 
 export async function createPreOrderCampaign(sellerId, payload, createdBy = null) {
+  const rows = keepBookedQuantities([], (payload.products || []).map((row) => ({
+    ...row,
+    product: row.product || row.productId,
+  })));
+  await assertSellerProducts(sellerId, rows, []);
+
   const campaignId = generateCampaignId();
   const campaign = await PreOrderCampaign.create({
     campaignId,
@@ -36,7 +77,7 @@ export async function createPreOrderCampaign(sellerId, payload, createdBy = null
     status: payload.status || "draft",
     saleWindow: payload.saleWindow,
     deliveryWindow: payload.deliveryWindow,
-    products: payload.products || [],
+    products: rows,
     rescheduleCutoffDays: payload.rescheduleCutoffDays ?? null,
     maxAdvanceBookingDays: payload.maxAdvanceBookingDays ?? null,
     deliveryWindows: payload.deliveryWindows || [],
@@ -216,7 +257,6 @@ export async function updateAdminAdvanceBookingCampaign(adminId, campaignId, upd
         product: productId,
         seller: rowSellerId,
         allocationCap: Math.max(1, Number(row.allocationCap || 100)),
-        allocatedQty: Math.max(0, Number(row.allocatedQty || 0)),
         priceOverride:
           row.priceOverride === "" || row.priceOverride == null
             ? null
@@ -263,12 +303,18 @@ export async function updateAdminAdvanceBookingCampaign(adminId, campaignId, upd
     allowed.seller = allowed.sellers[0];
   }
 
+  const filter = { campaignId, createdByRole: "admin", status: { $nin: ["cancelled", "completed"] } };
+  let bookingsFilter = {};
+  if (allowed.products) {
+    const existing = await PreOrderCampaign.findOne(filter).select("products").lean();
+    if (existing) {
+      allowed.products = keepBookedQuantities(existing.products, allowed.products);
+      bookingsFilter = unchangedBookingsFilter(existing.products);
+    }
+  }
+
   const campaign = await PreOrderCampaign.findOneAndUpdate(
-    {
-      campaignId,
-      createdByRole: "admin",
-      status: { $nin: ["cancelled", "completed"] },
-    },
+    { ...filter, ...bookingsFilter },
     { $set: allowed },
     { new: true },
   );
@@ -484,10 +530,12 @@ export async function listDiscoverableCampaignsForCustomer({
     "saleWindow.endAt": { $gte: now },
   };
 
+  let storeIds = sellerId ? [sellerId] : null;
   const coords = parseCustomerCoordinates({ lat, lng });
   if (coords.valid) {
     const nearbyIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
     if (!nearbyIds.length) return [];
+    storeIds = storeIds || nearbyIds;
     if (sellerId) {
       if (!nearbyIds.map(String).includes(String(sellerId))) return [];
       Object.assign(query, { seller: sellerId });
@@ -501,9 +549,10 @@ export async function listDiscoverableCampaignsForCustomer({
     return [];
   }
 
-  const campaigns = await PreOrderCampaign.find(query)
-    .sort({ "saleWindow.startAt": 1 })
-    .lean();
+  const campaigns = await dropEmptyCampaigns(
+    await PreOrderCampaign.find(query).sort({ "saleWindow.startAt": 1 }).lean(),
+    storeIds,
+  );
   await attachCampaignStoreNames(campaigns);
 
   return campaigns.map((campaign) => serializeCampaignForCustomer(campaign, now));
@@ -663,7 +712,6 @@ export async function updatePreOrderCampaign(sellerId, campaignId, updates = {})
     allowed.products = updates.products.map((row) => ({
       product: row.product || row.productId,
       allocationCap: Math.max(1, Number(row.allocationCap || 100)),
-      allocatedQty: Math.max(0, Number(row.allocatedQty || 0)),
       priceOverride:
         row.priceOverride === "" || row.priceOverride == null
           ? null
@@ -679,15 +727,27 @@ export async function updatePreOrderCampaign(sellerId, campaignId, updates = {})
   // sellerId is the caller's active store — a campaign they created under a
   // sibling store (then switched away from) must still be reachable here.
   const candidateSellerIds = await resolveSiblingStoreIds(sellerId);
+  const filter = { campaignId, seller: { $in: candidateSellerIds }, status: { $nin: ["cancelled", "completed"] } };
+  const notFound = () =>
+    Object.assign(new Error("Campaign not found or cannot be updated"), { statusCode: 404 });
+
+  let bookingsFilter = {};
+  if (allowed.products) {
+    const existing = await PreOrderCampaign.findOne(filter).select("seller products").lean();
+    if (!existing) throw notFound();
+    await assertSellerProducts(existing.seller, allowed.products, existing.products);
+    allowed.products = keepBookedQuantities(existing.products, allowed.products);
+    bookingsFilter = unchangedBookingsFilter(existing.products);
+  }
+
   const campaign = await PreOrderCampaign.findOneAndUpdate(
-    { campaignId, seller: { $in: candidateSellerIds }, status: { $nin: ["cancelled", "completed"] } },
+    { ...filter, ...bookingsFilter },
     { $set: allowed },
     { new: true },
   );
   if (!campaign) {
-    const err = new Error("Campaign not found or cannot be updated");
-    err.statusCode = 404;
-    throw err;
+    if (!allowed.products) throw notFound();
+    throw Object.assign(new Error("Bookings changed while saving. Please try again."), { statusCode: 409 });
   }
   if (campaign.status === "active") {
     await schedulePreorderSaleStartJob(campaign);
@@ -709,10 +769,12 @@ export async function listActiveCampaignsForCustomer({ sellerId, lat, lng } = {}
     "saleWindow.endAt": { $gte: now },
   };
 
+  let storeIds = sellerId ? [sellerId] : null;
   const coords = parseCustomerCoordinates({ lat, lng });
   if (coords.valid) {
     const nearbyIds = await getNearbySellerIdsForCustomer(coords.lat, coords.lng);
     if (!nearbyIds.length) return [];
+    storeIds = storeIds || nearbyIds;
     if (sellerId) {
       if (!nearbyIds.map(String).includes(String(sellerId))) return [];
       query.seller = sellerId;
@@ -725,11 +787,12 @@ export async function listActiveCampaignsForCustomer({ sellerId, lat, lng } = {}
     return [];
   }
 
-  return PreOrderCampaign.find(query)
+  const campaigns = await PreOrderCampaign.find(query)
     .populate("seller", "shopName name locality")
     .populate("sellers", "shopName name")
     .sort({ "saleWindow.startAt": 1 })
     .lean();
+  return dropEmptyCampaigns(campaigns, storeIds);
 }
 
 export async function getCampaignProducts(campaignId) {
@@ -746,7 +809,7 @@ export async function getCampaignProducts(campaignId) {
   const productIds = (campaign.products || [])
     .map((p) => p.product)
     .filter(Boolean);
-  const products = await Product.find({ _id: { $in: productIds } })
+  const products = await Product.find({ ...CUSTOMER_VISIBLE_PRODUCT, _id: { $in: productIds } })
     .populate("sellerId", "shopName name locality")
     .lean();
 
@@ -871,15 +934,6 @@ export async function reserveCampaignAllocation(campaignId, productId, quantity,
   entry.allocatedQty = (entry.allocatedQty || 0) + qty;
   await campaign.save({ session: session || undefined });
   return campaign;
-}
-
-export async function releaseCampaignAllocation(campaignId, productId, quantity) {
-  const qty = Math.max(1, Number(quantity || 1));
-  await PreOrderCampaign.updateOne(
-    { campaignId, "products.product": productId },
-    { $inc: { "products.$[elem].allocatedQty": -qty } },
-    { arrayFilters: [{ "elem.product": productId }] },
-  );
 }
 
 export async function validatePreorderPlacement({

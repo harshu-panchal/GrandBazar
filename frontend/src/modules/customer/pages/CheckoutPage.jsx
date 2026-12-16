@@ -187,6 +187,14 @@ const CheckoutPage = () => {
     schedulePayload,
     setSchedule,
   } = useCart();
+  // Pre-order lines carry a campaignId (set by the server); a cart never mixes campaigns or regular items.
+  const preorderItem = cart.find((item) => item.campaignId);
+  const preorderSlotReady =
+    !preorderItem ||
+    (schedulePayload?.campaignId === preorderItem.campaignId && Boolean(schedulePayload?.windowLabel));
+  useEffect(() => {
+    if (!preorderItem && fulfillmentType === "preorder") setSchedule(null);
+  }, [preorderItem, fulfillmentType]); // eslint-disable-line react-hooks/exhaustive-deps
   const { wishlist, addToWishlist, fetchFullWishlist, isFullDataFetched } =
     useWishlist();
   const { showToast } = useToast();
@@ -410,9 +418,10 @@ const CheckoutPage = () => {
   }, [paymentMethods, selectedPayment]);
 
   useEffect(() => {
+    // Matches the server: at least ₹1 stays payable.
     if (useWallet && user?.walletBalance && pricingPreview?.grandTotal) {
       const maxAvailable = Number(user.walletBalance || 0);
-      const totalToPay = Number(pricingPreview.grandTotal || 0);
+      const totalToPay = Math.max(0, Number(pricingPreview.grandTotal || 0) - 1);
       setWalletAmountToUse(Math.min(maxAvailable, totalToPay));
     } else {
       setWalletAmountToUse(0);
@@ -1172,6 +1181,14 @@ const CheckoutPage = () => {
   }, [operatingHours]);
 
   const handlePlaceOrder = async () => {
+    if (cart.some((item) => item.isUnavailable)) {
+      showToast("Please remove unavailable items before placing your order", "error");
+      return;
+    }
+    if (!preorderSlotReady) {
+      showToast("Pick a delivery date and time for your advance booking", "error");
+      return;
+    }
     if (isClosedNow) {
       showToast(operatingHours?.cutoffMessage || "Orders are currently closed.", "error");
       return;
@@ -1579,6 +1596,7 @@ const CheckoutPage = () => {
               deliveryDate={schedulePayload?.deliveryDate}
               windowLabel={schedulePayload?.windowLabel}
               onInstantUnavailable={(reason) => {
+                if (preorderItem) return;
                 const d = new Date();
                 d.setDate(d.getDate() + 1);
                 const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1593,6 +1611,25 @@ const CheckoutPage = () => {
               </p>
             )}
 
+            {preorderItem ? (
+              <section aria-label="Advance booking delivery" className="rounded-2xl bg-slate-900 p-4 text-white space-y-3">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wider text-brand-300">Advance booking</p>
+                  <p className="mt-1 text-xs text-white/70">Pick one of the seller's delivery dates</p>
+                </div>
+                {primarySellerId && (
+                  <DeliverySlotPicker
+                    sellerId={primarySellerId}
+                    fulfillmentType="preorder"
+                    campaignId={preorderItem.campaignId}
+                    initialTimeSlot={schedulePayload?.timeSlot}
+                    initialDeliveryDate={schedulePayload?.deliveryDate}
+                    initialWindowLabel={schedulePayload?.windowLabel}
+                    onChange={setSchedule}
+                  />
+                )}
+              </section>
+            ) : (
             <div className="rounded-2xl border border-slate-100 bg-white p-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Delivery mode</p>
@@ -1612,6 +1649,7 @@ const CheckoutPage = () => {
                 Change
               </button>
             </div>
+            )}
 
             {isScheduleSheetOpen && typeof document !== "undefined" && createPortal(
               <div

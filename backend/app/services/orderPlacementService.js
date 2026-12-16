@@ -498,7 +498,7 @@ export async function placeOrderAtomic({
       ? new Date(Date.now() + IDEMPOTENCY_RECORD_TTL_MS)
       : null;
     const source = placementSource(normalizedPayload);
-    const walletAmount = Math.max(0, Number(normalizedPayload.walletAmount || 0));
+    let walletAmount = Math.max(0, Number(normalizedPayload.walletAmount || 0));
     const tipAmount = Math.max(0, Number(normalizedPayload.tipAmount || 0));
 
     const {
@@ -544,43 +544,6 @@ function httpError(message, statusCode = 400) {
       if (!user) throw httpError("Customer account not found", 404);
       if (user.walletBalance < walletAmount) {
         throw httpError("Your wallet balance is insufficient for this order", 400);
-      }
-      const rules = DEFAULT_WALLET_REDEMPTION;
-      const estimatedCart = Math.max(
-        0,
-        Number(normalizedPayload.grandTotal || normalizedPayload.cartTotal || 0),
-      );
-      if (rules.minOrderAmount > 0 && estimatedCart < rules.minOrderAmount) {
-        throw httpError(
-          `Minimum order of ₹${rules.minOrderAmount} required to use reward wallet`,
-          400,
-        );
-      }
-      if (
-        rules.allowWithCoupon === false &&
-        (normalizedPayload.couponId || normalizedPayload.couponCode)
-      ) {
-        throw httpError("Reward wallet cannot be combined with coupons", 400);
-      }
-      if (rules.maxWalletPercent != null && estimatedCart > 0) {
-        const maxByPercent = Math.round(
-          (estimatedCart * Number(rules.maxWalletPercent)) / 100,
-        );
-        if (walletAmount > maxByPercent) {
-          throw httpError(
-            `You can use up to ${rules.maxWalletPercent}% of order amount from reward wallet`,
-            400,
-          );
-        }
-      }
-      if (
-        rules.maxWalletAmount != null &&
-        walletAmount > Number(rules.maxWalletAmount)
-      ) {
-        throw httpError(
-          `Maximum reward wallet use is ₹${rules.maxWalletAmount} per order`,
-          400,
-        );
       }
     }
 
@@ -655,6 +618,34 @@ function httpError(message, statusCode = 400) {
       throw error;
     }
 
+    if (walletAmount > 0) {
+      const rules = DEFAULT_WALLET_REDEMPTION;
+      const payable = Number(pricingSnapshot.aggregateBreakdown?.grandTotal || 0);
+      if (rules.minOrderAmount > 0 && payable < rules.minOrderAmount) {
+        throw httpError(
+          `Minimum order of ₹${rules.minOrderAmount} required to use reward wallet`,
+          400,
+        );
+      }
+      if (rules.allowWithCoupon === false && resolvedCouponId) {
+        throw httpError("Reward wallet cannot be combined with coupons", 400);
+      }
+      if (rules.maxWalletPercent != null) {
+        const maxByPercent = Math.round((payable * Number(rules.maxWalletPercent)) / 100);
+        if (walletAmount > maxByPercent) {
+          throw httpError(
+            `You can use up to ${rules.maxWalletPercent}% of order amount from reward wallet`,
+            400,
+          );
+        }
+      }
+      if (rules.maxWalletAmount != null && walletAmount > Number(rules.maxWalletAmount)) {
+        throw httpError(`Maximum reward wallet use is ₹${rules.maxWalletAmount} per order`, 400);
+      }
+      // shortcut: at least ₹1 stays payable, allow full-wallet orders once gateway and COD handle ₹0
+      walletAmount = Math.min(walletAmount, Math.max(0, payable - 1));
+    }
+
     const checkoutGroupId = await generateUniqueCheckoutGroupId({ session });
     const checkoutReservation = computeStockReservationWindow(paymentMode);
     const checkoutGroup = new CheckoutGroup({
@@ -690,7 +681,9 @@ function httpError(message, statusCode = 400) {
     const sellerTimeoutMs = DEFAULT_SELLER_TIMEOUT_MS();
     const shouldStartSellerWorkflow =
       paymentMode === "COD" &&
-      (isInstant || fulfillmentType === FULFILLMENT_TYPE.SCHEDULED);
+      (isInstant ||
+        fulfillmentType === FULFILLMENT_TYPE.SCHEDULED ||
+        fulfillmentType === FULFILLMENT_TYPE.PREORDER);
 
     // Each item already carries its own real campaignId from
     // resolveOrderItemsInput (cart-derived) — pass them through as-is so a
@@ -710,7 +703,6 @@ function httpError(message, statusCode = 400) {
       let initialWorkflow = shouldStartSellerWorkflow
         ? WORKFLOW_STATUS.SELLER_PENDING
         : WORKFLOW_STATUS.CREATED;
-      let legacyOrderStatus = "pending";
 
       if (fulfillmentType === FULFILLMENT_TYPE.SCHEDULED) {
         const scheduleMeta = await validateScheduleSelection({
@@ -736,8 +728,9 @@ function httpError(message, statusCode = 400) {
         for (const item of entry.items) {
           await reserveCampaignAllocation(campaign.campaignId, item.productId, item.quantity, session);
         }
-        initialWorkflow = WORKFLOW_STATUS.PREORDER_HOLD;
-        legacyOrderStatus = "preorder_confirmed";
+        // Orders only exist once the sale is open, so there is nothing to hold for.
+        initialWorkflow =
+          paymentMode === "COD" ? WORKFLOW_STATUS.SELLER_PENDING : WORKFLOW_STATUS.CREATED;
         emitNotificationEvent(NOTIFICATION_EVENTS.PREORDER_CONFIRMED, {
           orderId,
           campaignId: campaign.campaignId,
@@ -821,8 +814,8 @@ function httpError(message, statusCode = 400) {
           total: entry.breakdown.grandTotal,
           walletAmount: proportionateWallet,
         },
-        status: legacyOrderStatus,
-        orderStatus: legacyOrderStatus,
+        status: "pending",
+        orderStatus: "pending",
         timeSlot:
           scheduleFields.deliveryDate && scheduleFields.windowLabel
             ? `${scheduleFields.deliveryDate.toISOString().slice(0, 10)}|${scheduleFields.windowLabel}`

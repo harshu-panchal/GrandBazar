@@ -128,7 +128,7 @@ export async function getOrderTimeline(orderIdParam) {
     .sort({ createdAt: 1 })
     .lean();
   for (const log of auditLogs) {
-    entries.push({ at: log.createdAt, actorRole: "admin", actor: log.actorId?.name || "Admin/Operator", action: readable(log.action), note: log.reason || "" });
+    entries.push({ type: log.action, at: log.createdAt, actorRole: "admin", actor: log.actorId?.name || "Admin/Operator", action: readable(log.action), note: log.reason || "" });
   }
 
   entries.sort((a, b) => new Date(a.at) - new Date(b.at));

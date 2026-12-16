@@ -1,6 +1,7 @@
 import Order from "../models/order.js";
 import Store from "../models/store.js";
 import ExceptionQueue from "../models/exceptionQueue.js";
+import OperatorAuditLog from "../models/operatorAuditLog.js";
 import { WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
 import { maskOrdersForViewer } from "./orderMaskingService.js";
 import { buildOrderFilterQuery, openComplaintOrderMatch } from "./orderFilters.js";
@@ -202,6 +203,21 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
   // RevealWindow — the same rule every other order read goes through.
   const visible = viewer ? await maskOrdersForViewer(items, viewer) : items;
 
+  // Operator notes travel with the row, so whoever picks the order up next sees them.
+  const noteLogs = await OperatorAuditLog.find({
+    action: "internal_note",
+    orderId: { $in: items.map((o) => o._id) },
+  })
+    .populate("actorId", "name")
+    .sort({ createdAt: -1 })
+    .lean();
+  const notesByOrder = new Map();
+  for (const log of noteLogs) {
+    const key = String(log.orderId);
+    if (!notesByOrder.has(key)) notesByOrder.set(key, []);
+    notesByOrder.get(key).push({ text: log.reason, by: log.actorId?.name || "Admin/Operator", at: log.createdAt });
+  }
+
   const rows = visible.map((o) => {
     const delay = delayedMap.get(String(o._id));
     const products = Array.isArray(o.productNames) ? o.productNames.filter(Boolean) : [];
@@ -238,6 +254,7 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
       ageMinutes: Math.max(0, Math.round((Date.now() - new Date(o.createdAt).getTime()) / 60000)),
       delayed: Boolean(delay),
       delayReason: delay?.reason || null,
+      notes: notesByOrder.get(String(o._id)) || [],
     };
   });
 

@@ -211,6 +211,7 @@ export const placeOrder = async (req, res) => {
       req.body || {};
 
     const payload = validateWithJoi(createFinanceOrderSchema, {
+      ...req.body,
       items,
       address,
       paymentMode:
@@ -837,7 +838,10 @@ export const cancelOrder = async (req, res) => {
     if (order.workflowVersion >= 2) {
       const workflowStatus = resolveWorkflowStatus(order);
       try {
-        if (workflowStatus === WORKFLOW_STATUS.SELLER_PENDING) {
+        if (
+          workflowStatus === WORKFLOW_STATUS.SELLER_PENDING ||
+          workflowStatus === WORKFLOW_STATUS.PREORDER_HOLD
+        ) {
           const updated = await customerCancelV2(
             customerId,
             order.orderId,

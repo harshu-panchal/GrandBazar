@@ -281,8 +281,11 @@ export default function DeliverySlotPicker({
               day: "numeric",
               month: "short",
             });
-            if (idx === 0) dayLabel = `Today (${formatted})`;
-            else if (idx === 1) dayLabel = `Tomorrow (${formatted})`;
+            // By date, not position: a pre-order list starts at the campaign's first delivery day.
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            if (d === formatLocalDate(new Date())) dayLabel = `Today (${formatted})`;
+            else if (d === formatLocalDate(tomorrow)) dayLabel = `Tomorrow (${formatted})`;
             else dayLabel = formatted;
           } catch (_) {
             dayLabel = d;

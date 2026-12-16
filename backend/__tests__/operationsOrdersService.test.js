@@ -7,6 +7,11 @@ const mockOrderFindOneAndUpdate = jest.fn();
 const mockOrderFindById = jest.fn();
 const mockRevealFind = jest.fn();
 const mockComplaintFind = jest.fn();
+let noteLogs = [];
+
+jest.unstable_mockModule("../app/models/operatorAuditLog.js", () => ({
+  default: { find: () => ({ populate: () => ({ sort: () => ({ lean: async () => noteLogs }) }) }) },
+}));
 
 jest.unstable_mockModule("../app/models/order.js", () => ({
   default: {
@@ -43,6 +48,7 @@ beforeEach(() => {
 
 describe("listOperationsOrders", () => {
   test("flags a row as delayed when it has an open exception, and reports its count", async () => {
+    noteLogs = [{ orderId: ORDER_MONGO_ID, reason: "Call after 5pm", actorId: { name: "Ravi" }, createdAt: new Date() }];
     mockExceptionFind.mockReturnValue({
       select: () => ({
         lean: () =>
@@ -80,6 +86,7 @@ describe("listOperationsOrders", () => {
       value: 250,
     });
     expect(result.counts.delayed).toBe(1);
+    expect(result.items[0].notes).toEqual([expect.objectContaining({ text: "Call after 5pm", by: "Ravi" })]);
     expect(result.counts.active_shops).toBe(3);
   });
 

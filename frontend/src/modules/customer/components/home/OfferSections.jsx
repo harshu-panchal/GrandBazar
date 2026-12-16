@@ -1,7 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Sparkles } from "lucide-react";
-import Lottie from "lottie-react";
 import ProductCard from "../shared/ProductCard";
 import {
   getBackgroundColorByValue,
@@ -9,7 +8,7 @@ import {
 } from "@/shared/constants/offerSectionOptions";
 import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
 
-const OfferSections = ({ sections, noServiceData }) => {
+const OfferSections = ({ sections }) => {
   if (!sections || sections.length === 0) return null;
 
   return (
@@ -30,6 +29,9 @@ const OfferSections = ({ sections, noServiceData }) => {
               weight: p.weight,
               deliveryTime: p.deliveryEta?.label || p.deliveryTime || "8-15 mins",
             }));
+
+          // Nothing deliverable to this location: show no card at all.
+          if (sectionProducts.length === 0) return null;
 
           return (
             <motion.div
@@ -101,21 +103,7 @@ const OfferSections = ({ sections, noServiceData }) => {
               </div>
               <div className="px-4 pt-4 md:px-5 md:pt-5 pb-1">
                 <div className="flex overflow-x-auto gap-3 md:gap-4 pb-0 no-scrollbar snap-x snap-mandatory">
-                  {sectionProducts.length === 0 ? (
-                    <div className="w-full py-10 flex flex-col items-center justify-center text-center">
-                      <div className="w-32 h-32 mb-3">
-                        {noServiceData ? (
-                          <Lottie animationData={noServiceData} loop={true} />
-                        ) : (
-                          <div className="w-32 h-32" />
-                        )}
-                      </div>
-                      <p className="text-sm md:text-base text-slate-400 font-bold">
-                        Looking for the best items in this category...
-                      </p>
-                    </div>
-                  ) : (
-                    sectionProducts.map((product) => (
+                  {sectionProducts.map((product) => (
                       <div key={product.id} className="w-[126px] sm:w-[136px] md:w-[148px] flex-shrink-0 snap-start">
                         <ProductCard
                           product={product}
@@ -123,8 +111,7 @@ const OfferSections = ({ sections, noServiceData }) => {
                           compact
                         />
                       </div>
-                    ))
-                  )}
+                    ))}
                 </div>
               </div>
             </motion.div>

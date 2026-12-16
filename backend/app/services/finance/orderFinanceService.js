@@ -106,6 +106,13 @@ function ensurePaymentBreakdownSnapshots(order) {
   };
 }
 
+// Cash or gateway money actually owed: the wallet part never passes through either.
+function payableAfterWallet(order) {
+  const total = order.paymentBreakdown?.grandTotal || order.pricing?.total || 0;
+  const wallet = order.pricing?.walletAmount || order.paymentBreakdown?.walletAmount || 0;
+  return roundCurrency(Math.max(0, total - wallet));
+}
+
 export function freezeFinancialSnapshot(order, breakdown) {
   if (!order || !breakdown) return order;
 
@@ -408,7 +415,7 @@ export async function handleOnlineOrderFinance(
       return settleDeferredDeliveredOrder(order, actorId);
     }
 
-    const grandTotal = roundCurrency(order.paymentBreakdown?.grandTotal || order.pricing?.total || 0);
+    const grandTotal = payableAfterWallet(order);
     const credit = await creditWallet({
       ownerType: OWNER_TYPE.ADMIN,
       ownerId: null,
@@ -545,7 +552,7 @@ export async function handleCodOrderFinance(
 
     const defaultAmount = isExtraCashOnlyCollection
       ? order.paymentBreakdown?.codPendingAmount || 0
-      : order.paymentBreakdown?.grandTotal || order.pricing?.total || 0;
+      : payableAfterWallet(order);
     const codAmountGross = roundCurrency(amount == null ? defaultAmount : amount);
     if (codAmountGross <= 0) {
       throw new Error("COD collection amount must be greater than 0");
@@ -1041,7 +1048,7 @@ export async function reverseOrderFinanceOnCancellation(
     let totalRefunded = 0;
 
     if (order.paymentMode === "ONLINE" && order.financeFlags?.onlinePaymentCaptured) {
-      const refundAmount = roundCurrency(order.paymentBreakdown?.grandTotal || 0);
+      const refundAmount = payableAfterWallet(order);
       if (refundAmount > 0) {
         totalRefunded += refundAmount;
         const debitResult = await debitWallet({

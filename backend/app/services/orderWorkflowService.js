@@ -324,6 +324,7 @@ function resolveCustomerCancellationMode(order) {
 
   if (
     workflowStatus === WORKFLOW_STATUS.SELLER_PENDING ||
+    workflowStatus === WORKFLOW_STATUS.PREORDER_HOLD ||
     rawStatus === "pending"
   ) {
     return "instant";
@@ -2037,7 +2038,7 @@ export async function customerCancelV2(customerId, orderId, reason) {
   }
 
   const ws = resolveWorkflowStatus(order);
-  if (ws !== WORKFLOW_STATUS.SELLER_PENDING) {
+  if (ws !== WORKFLOW_STATUS.SELLER_PENDING && ws !== WORKFLOW_STATUS.PREORDER_HOLD) {
     const err = new Error("Order cannot be cancelled after confirmation");
     err.statusCode = 400;
     throw err;
@@ -2047,7 +2048,7 @@ export async function customerCancelV2(customerId, orderId, reason) {
     {
       orderId,
       customer: customerId,
-      workflowStatus: WORKFLOW_STATUS.SELLER_PENDING,
+      workflowStatus: ws,
     },
     {
       $set: {

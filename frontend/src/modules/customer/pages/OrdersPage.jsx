@@ -39,7 +39,7 @@ const OrdersPage = () => {
             }
             if (addable.length > 0) {
                 toast.success(`${addable.length} item${addable.length === 1 ? '' : 's'} added to cart`);
-                navigate('/cart');
+                navigate('/checkout');
             }
             if (unavailable.length > 0) {
                 toast.message(`${unavailable.length} item${unavailable.length === 1 ? '' : 's'} couldn't be added`, {

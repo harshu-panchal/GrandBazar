@@ -14,7 +14,10 @@ import {
   PAYMENT_STATUS,
   canTransitionPaymentStatus,
 } from "../constants/payment.js";
-import { handleOnlineOrderFinance } from "./finance/orderFinanceService.js";
+import {
+  handleOnlineOrderFinance,
+  reverseOrderFinanceOnCancellation,
+} from "./finance/orderFinanceService.js";
 import { DEFAULT_SELLER_TIMEOUT_MS, WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
 import { afterPlaceOrderV2 } from "./orderWorkflowService.js";
 import { computeSellerPendingExpiry } from "./orderSchedulingService.js";
@@ -216,7 +219,8 @@ function getPayableAmountPaise(target) {
           order?.total ??
           order?.amount ??
           0,
-      ),
+      ) -
+      Number(order?.pricing?.walletAmount || 0),
     0,
   );
   if (!Number.isFinite(amountRupees) || amountRupees <= 0) {
@@ -298,12 +302,8 @@ export async function moveOrderToSellerPendingAfterPayment(orderId) {
   const order = await Order.findById(orderId).select("fulfillmentType schedule workflowStatus").lean();
   if (!order || order.workflowStatus !== WORKFLOW_STATUS.CREATED) return;
 
-  if (order.fulfillmentType === "preorder") {
-    return;
-  }
-
   const sellerPendingUntil =
-    order.fulfillmentType === "scheduled"
+    order.fulfillmentType === "scheduled" || order.fulfillmentType === "preorder"
       ? computeSellerPendingExpiry(order, now)
       : new Date(now.getTime() + DEFAULT_SELLER_TIMEOUT_MS());
 
@@ -456,6 +456,13 @@ async function handleOrderSideEffectsFromPaymentStatus(payment, nextStatus, reas
       throw error;
     } finally {
       session.endSession();
+    }
+    // Gives back any wallet money spent at checkout; safe to repeat.
+    for (const order of orders) {
+      const fresh = await Order.findById(order._id).select("workflowStatus pricing").lean();
+      if (fresh?.workflowStatus === WORKFLOW_STATUS.CANCELLED && fresh.pricing?.walletAmount > 0) {
+        await reverseOrderFinanceOnCancellation(order._id, { reason: reason || "Payment failed" });
+      }
     }
     await updateCheckoutGroupPaymentStatus(payment.checkoutGroupId, nextStatus);
     for (const order of orders) {

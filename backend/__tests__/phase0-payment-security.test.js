@@ -59,6 +59,7 @@ jest.unstable_mockModule("../app/models/paymentWebhookEvent.js", () => ({
 
 jest.unstable_mockModule("../app/services/finance/orderFinanceService.js", () => ({
   handleOnlineOrderFinance: mockHandleOnlineOrderFinance,
+  reverseOrderFinanceOnCancellation: jest.fn(),
   reconcileCodCash: jest.fn(),
 }));
 

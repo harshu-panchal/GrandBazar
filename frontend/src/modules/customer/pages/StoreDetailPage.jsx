@@ -10,6 +10,7 @@ import { useFavoriteStores } from "../context/FavoriteStoresContext";
 import { useAuth } from "@core/context/AuthContext";
 import { useToast } from "@shared/components/ui/Toast";
 import ProductDetailSheet from "../components/shared/ProductDetailSheet";
+import ProductCard from "../components/shared/ProductCard";
 import StorefrontProductSections from "../components/storefront/StorefrontProductSections";
 import MiniCart from "../components/shared/MiniCart";
 import { cn } from "@/lib/utils";
@@ -383,6 +384,8 @@ const StoreDetailPage = () => {
       return selectedCategory === "all" || catId === selectedCategory;
     });
   }, [products, searchResults, selectedCategory, searchQuery]);
+
+  const advanceBookingProducts = filteredProducts.filter((p) => p.advanceBooking);
 
   const initialLetter = String(seller?.shopName || seller?.name || "S").charAt(0).toUpperCase();
   const favorited = isFavoriteStore(sellerId);
@@ -867,6 +870,22 @@ const StoreDetailPage = () => {
                       : `Showing ${filteredProducts.length} of ${products.length} Products`}
                   </span>
                 </div>
+
+                {advanceBookingProducts.length > 0 && (
+                  <section aria-labelledby="advance-booking-heading" className="space-y-4">
+                    <div>
+                      <h2 id="advance-booking-heading" className="text-lg font-black tracking-tight text-slate-900 sm:text-xl">
+                        Advance Booking
+                      </h2>
+                      <p className="text-xs font-semibold text-slate-500">Order now for delivery on a later date</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 md:gap-5">
+                      {advanceBookingProducts.map((product) => (
+                        <ProductCard key={product.id} product={product} compact neutralBg />
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 <StorefrontProductSections
                   sections={storefrontSections}

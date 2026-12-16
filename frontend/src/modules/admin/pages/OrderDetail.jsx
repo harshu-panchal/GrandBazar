@@ -66,7 +66,7 @@ const PANEL_TITLE = "text-sm font-semibold text-slate-900 flex items-center gap-
 
 // Also rendered inside the Operations Console's order tabs, which pass the id
 // and a "back" that closes the tab instead of leaving the page.
-const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
+const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
     const params = useParams();
     const orderId = orderIdProp ?? params.orderId;
     const navigate = useNavigate();
@@ -410,6 +410,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
             await adminApi.addOrderNote(orderId, note.trim());
             showToast('Note added', 'success');
             refetchAuditLog();
+            onNoteAdded?.();
         } catch (error) {
             showToast(error?.response?.data?.message || 'Failed to add note', 'error');
         }
@@ -1208,6 +1209,22 @@ const OrderDetail = ({ orderId: orderIdProp, onBack }) => {
                                     </button>
                                 )}
                 </div>
+            )}
+
+            {auditLog.some((log) => log.type === 'internal_note') && (
+                <section aria-label="Operator notes" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                    <h3 className="text-sm font-semibold text-amber-900">Operator notes</h3>
+                    <ul className="mt-1 max-h-48 overflow-y-auto divide-y divide-amber-200">
+                        {auditLog.filter((log) => log.type === 'internal_note').reverse().map((log, idx) => (
+                            <li key={idx} className="py-1.5 text-sm text-slate-800">
+                                <p className="whitespace-pre-wrap break-words">{log.note}</p>
+                                <p className="text-xs text-amber-800">
+                                    {log.actor} · {new Date(log.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                </p>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">

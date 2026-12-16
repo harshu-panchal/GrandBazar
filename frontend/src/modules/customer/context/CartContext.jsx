@@ -87,7 +87,7 @@ export const CartProvider = ({ children }) => {
         unavailableReason: item.unavailableReason || (product?.isCurrentlyAvailable === false ? "Currently unavailable from store" : (product?.status === "inactive" || product?.isHidden ? "This item is no longer available" : "")),
         // Pre-order campaign association — resolved and persisted server-side
         // (backend/app/controller/cartController.js). Drives Cart/Checkout's
-        // Scheduling Page mode; see CartPage.jsx.
+        // Scheduling Page mode; see CheckoutPage.jsx.
         campaignId: item.campaignId || null,
         advanceBooking: item.advanceBooking || null,
       };
