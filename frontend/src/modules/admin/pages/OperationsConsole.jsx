@@ -813,6 +813,39 @@ const OperationsConsole = () => {
     </div>
   );
 
+  const orderTabBar = (
+    <div className="flex gap-1 overflow-x-auto">
+      <button
+        type="button"
+        onClick={() => setActiveTab("dash")}
+        className={`shrink-0 px-3 py-2 text-sm border-b-[3px] transition-colors ${
+          activeTab === "dash" ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
+        }`}
+      >
+        <HiOutlineSquares2X2 className="inline w-4 h-4 mr-1.5 -mt-0.5" />
+        Dashboard
+      </button>
+      {orderTabs.map((t) => (
+        <button
+          key={t.orderId}
+          type="button"
+          onClick={() => setActiveTab(t.orderId)}
+          className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-[3px] transition-colors ${
+            activeTab === t.orderId ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
+          }`}
+        >
+          #{t.label}
+          <HiOutlineXMark
+            className="w-4 h-4 opacity-60 hover:opacity-100"
+            role="button"
+            aria-label={`Close ${t.label}`}
+            onClick={(e) => { e.stopPropagation(); closeOrderTab(t.orderId); }}
+          />
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-6 pb-8">
       <PageHeader
@@ -821,43 +854,25 @@ const OperationsConsole = () => {
         badge={<Badge variant="info">Operations</Badge>}
       />
 
-      <div className="sticky top-14 md:top-16 z-30 -mx-4 md:-mx-6 px-4 md:px-6 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="flex gap-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("dash")}
-            className={`shrink-0 px-3 py-2 text-sm border-b-[3px] transition-colors ${
-              activeTab === "dash" ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            <HiOutlineSquares2X2 className="inline w-4 h-4 mr-1.5 -mt-0.5" />
-            Dashboard
-          </button>
-          {orderTabs.map((t) => (
-            <button
-              key={t.orderId}
-              type="button"
-              onClick={() => setActiveTab(t.orderId)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-[3px] transition-colors ${
-                activeTab === t.orderId ? "border-primary-600 text-primary-600 font-bold" : "border-transparent text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              #{t.label}
-              <HiOutlineXMark
-                className="w-4 h-4 opacity-60 hover:opacity-100"
-                role="button"
-                aria-label={`Close ${t.label}`}
-                onClick={(e) => { e.stopPropagation(); closeOrderTab(t.orderId); }}
-              />
-            </button>
-          ))}
+      {!ordersMaximized && (
+        <div className="sticky top-14 md:top-16 z-30 -mx-4 md:-mx-6 px-4 md:px-6 bg-white/95 backdrop-blur border-b border-slate-200">
+          {orderTabBar}
         </div>
-      </div>
+      )}
 
       {activeTab !== "dash" && (
-        <Suspense fallback={<div className="py-16 text-center text-slate-400 text-sm">Loading order…</div>}>
-          <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} />
-        </Suspense>
+        // Same element in both modes, so toggling full screen doesn't remount the order.
+        <div className={ordersMaximized ? "fixed inset-0 z-[300] overflow-y-auto bg-white px-4 md:px-6 pb-6" : undefined} data-lenis-prevent={ordersMaximized || undefined}>
+          {ordersMaximized && (
+            <div className="sticky top-0 z-30 -mx-4 md:-mx-6 mb-4 px-4 md:px-6 flex items-center gap-2 bg-white border-b border-slate-200">
+              <div className="min-w-0 flex-1">{orderTabBar}</div>
+              <MaximizeToggle on={ordersMaximized} onToggle={setOrdersMaximized} />
+            </div>
+          )}
+          <Suspense fallback={<div className="py-16 text-center text-slate-400 text-sm">Loading order…</div>}>
+            <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} />
+          </Suspense>
+        </div>
       )}
 
       {/* Kept mounted so switching back to the dashboard doesn't refetch it. */}
@@ -880,6 +895,9 @@ const OperationsConsole = () => {
 
       <div ref={ordersTableRef}>
       <Card className={ordersMaximized ? "ztable-max" : "border-none shadow-sm"} contentClassName={`p-0 sm:p-5 ${ordersMaximized ? "ztable-max-body" : ""}`}>
+        {ordersMaximized && orderTabs.length > 0 && (
+          <div className="shrink-0 px-4 border-b border-slate-200">{orderTabBar}</div>
+        )}
         <div className="p-4 border-b border-gray-100">
           <h3 className="font-semibold text-slate-800">Today's Operations</h3>
           <p className="text-xs text-slate-400 mt-1">Basic daily actions are one click on each row. Open Details for everything else.</p>
