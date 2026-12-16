@@ -139,8 +139,16 @@ function createApp() {
   
   app.set("trust proxy", parseTrustProxy(process.env.TRUST_PROXY));
 
+  const hasExplicitCors = Boolean(process.env.CORS_ALLOWED_ORIGINS || process.env.FRONTEND_URL);
+  const corsOrigin = hasExplicitCors
+    ? (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        return callback(null, false);
+      }
+    : true;
+
   const corsOptions = {
-    origin: true,
+    origin: corsOrigin,
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: [
@@ -167,7 +175,32 @@ function createApp() {
   }));
   app.use(helmet());
   app.use(cors(corsOptions));
-  app.use(globalApiRateLimiter);
+
+  // Public SEO & readiness routes (before API rate limiter and root JSON handler)
+  app.get("/ready", async (req, res) => {
+    try {
+      const { getReadinessStatus } = await import("./app/services/healthCheck.js");
+      const status = await getReadinessStatus();
+      if (status.ready) {
+        return res.status(200).json({ success: true, error: false, result: status });
+      }
+      return res.status(503).json({ success: false, error: true, result: status });
+    } catch (error) {
+      return res.status(503).json({
+        success: false,
+        error: true,
+        message: "Readiness check failed",
+        result: { message: error.message },
+      });
+    }
+  });
+
+  app.get("/robots.txt", getRobotsTxt);
+  app.get("/sitemap.xml", getSitemapIndex);
+  app.get("/sitemaps/:mapType-:page.xml", getSitemapChunk);
+  app.use(maybeServeSeoRender);
+
+  app.use("/api", globalApiRateLimiter);
 
   // Razorpay webhook needs raw body for signature verification
   app.use(
@@ -197,30 +230,7 @@ function createApp() {
     });
   });
 
-  app.get("/ready", async (req, res) => {
-    try {
-      const { getReadinessStatus } = await import("./app/services/healthCheck.js");
-      const status = await getReadinessStatus();
-      if (status.ready) {
-        return res.status(200).json({ success: true, error: false, result: status });
-      }
-      return res.status(503).json({ success: false, error: true, result: status });
-    } catch (error) {
-      return res.status(503).json({
-        success: false,
-        error: true,
-        message: "Readiness check failed",
-        result: { message: error.message },
-      });
-    }
-  });
-
-  app.get("/robots.txt", getRobotsTxt);
-  app.get("/sitemap.xml", getSitemapIndex);
-  app.get("/sitemaps/:mapType-:page.xml", getSitemapChunk);
   app.get("/api/seo/health", getSeoHealth);
-
-  app.use(maybeServeSeoRender);
 
   // Setup all routes (includes /health, /metrics, /api/*)
   setupRoutes(app);
@@ -241,9 +251,15 @@ async function startHttpServer() {
   
   // Initialize Socket.IO
   const allowedOrigins = parseAllowedOrigins();
+  const hasExplicitSocketCors = Boolean(process.env.CORS_ALLOWED_ORIGINS || process.env.FRONTEND_URL);
   const io = new Server(server, {
     cors: {
-      origin: true,
+      origin: hasExplicitSocketCors
+        ? (origin, callback) => {
+            if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+            return callback(null, false);
+          }
+        : true,
       methods: ["GET", "POST"],
       credentials: true,
     },

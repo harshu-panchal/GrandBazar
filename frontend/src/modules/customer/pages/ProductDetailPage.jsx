@@ -41,30 +41,41 @@ const ProductDetailPage = () => {
     const canonicalPath = product ? buildProductPath(product) : `/product/${slugAndId || ""}`;
     const canonicalUrl = `${window.location.origin}${canonicalPath}`;
 
-    const appName = settings?.appName || 'our store';
+    const appName = settings?.appName || 'Zinto';
+    const productPrice = Number(product?.customerSalePrice ?? product?.customerPrice ?? product?.salePrice ?? product?.price ?? 0);
+    const productImage = activeImage || product?.mainImage || "";
     useSeoMeta({
         title: product?.name ? `${product.name} | ${appName}` : `Product | ${appName}`,
         description: product?.description || `Browse product details, pricing, and delivery information on ${appName}.`,
         keywords: [product?.name, product?.brand, appName, "quick commerce"].filter(Boolean),
         canonicalUrl,
-        ogImage: activeImage || product?.mainImage || "",
+        ogImage: productImage,
         ogType: "product",
         jsonLdId: "product-page",
         jsonLd: product ? {
             "@context": "https://schema.org",
             "@type": "Product",
             name: product.name,
-            description: product.description || "",
-            image: [activeImage || product.mainImage || ""].filter(Boolean),
-            brand: product.brand || "",
-            sku: product.sku || "",
-            offers: {
-                "@type": "Offer",
-                priceCurrency: "INR",
-                price: Number(product.customerSalePrice ?? product.customerPrice ?? product.salePrice ?? product.price ?? 0),
-                availability: Number(product.stock || 0) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-                url: canonicalUrl,
-            },
+            ...(product.description ? { description: product.description } : {}),
+            ...(productImage ? { image: [productImage] } : {}),
+            ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
+            ...(product.sku ? { sku: product.sku } : {}),
+            ...(productPrice > 0 ? {
+                offers: {
+                    "@type": "Offer",
+                    priceCurrency: "INR",
+                    price: productPrice,
+                    availability: Number(product.stock || 0) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+                    url: canonicalUrl,
+                },
+            } : {}),
+            ...(Number(product.reviewCount || 0) > 0 ? {
+                aggregateRating: {
+                    "@type": "AggregateRating",
+                    ratingValue: Number(product.avgRating || 0),
+                    reviewCount: Number(product.reviewCount || 0),
+                },
+            } : {}),
         } : null,
     });
 

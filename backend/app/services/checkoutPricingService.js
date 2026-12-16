@@ -249,7 +249,10 @@ async function computeGlobalCategoryFeesForCheckout(hydratedItems = [], { sessio
   return {
     handlingFeeCharged: Number(handling.handlingFeeCharged || 0),
     handlingCategoryUsed: handling.handlingCategoryUsed || null,
-    packingFeeCharged: Number(packing.packingFeeCharged || 0),
+    // Category fee only: each seller's own product packaging is added back per seller below.
+    packingFeeCharged: round2(
+      Number(packing.packingFeeCharged || 0) - Number(packing.productPackagingFeeCharged || 0),
+    ),
     packingCategoryUsed: packing.packingCategoryUsed || null,
   };
 }
@@ -278,7 +281,7 @@ function pickSellerForCategoryFee(sellerBreakdownEntries = [], usedCategoryId = 
   return sellerBreakdownEntries[0]?.sellerId || null;
 }
 
-function applyGlobalCategoryFeesToSellerBreakdowns(
+export function applyGlobalCategoryFeesToSellerBreakdowns(
   sellerBreakdownEntries = [],
   globalFees = {
     handlingFeeCharged: 0,
@@ -318,10 +321,14 @@ function applyGlobalCategoryFeesToSellerBreakdowns(
       hasHandling && handlingSellerId && entry.sellerId === handlingSellerId
         ? handlingFee
         : 0;
-    const packingFeeCharged =
+    const categoryPackingFee =
       hasPacking && packingSellerId && entry.sellerId === packingSellerId
         ? packingFee
         : 0;
+    // Already in this seller's payout, so it is charged to the customer but is not platform earning.
+    const packingFeeCharged = round2(
+      categoryPackingFee + Number(breakdown.productPackagingChargeAmount || 0),
+    );
 
     breakdown.handlingFeeCharged = handlingFeeCharged;
     breakdown.packingFeeCharged = packingFeeCharged;
@@ -334,7 +341,7 @@ function applyGlobalCategoryFeesToSellerBreakdowns(
     breakdown.snapshots.handlingCategoryUsed =
       handlingFeeCharged > 0 ? globalFees.handlingCategoryUsed || {} : {};
     breakdown.snapshots.packingCategoryUsed =
-      packingFeeCharged > 0 ? globalFees.packingCategoryUsed || {} : {};
+      categoryPackingFee > 0 ? globalFees.packingCategoryUsed || {} : {};
 
     const productSubtotal = Number(breakdown.productSubtotal || 0);
     const deliveryFeeCharged = Number(breakdown.deliveryFeeCharged || 0);
@@ -357,19 +364,11 @@ function applyGlobalCategoryFeesToSellerBreakdowns(
         discountTotal +
         taxTotal,
     );
-    if (entry.fulfillmentMethod === "seller_delivery") {
-      // Seller self-delivers: delivery fee charged to customer belongs to seller
-      breakdown.sellerPayoutTotal = round2(
-        Number(breakdown.sellerPayoutTotal || 0) + deliveryFeeCharged,
-      );
-      breakdown.platformLogisticsMargin = round2(
-        handlingFeeCharged + packingFeeCharged - riderPayoutTotal,
-      );
-    } else {
-      breakdown.platformLogisticsMargin = round2(
-        deliveryFeeCharged + handlingFeeCharged + packingFeeCharged - riderPayoutTotal,
-      );
-    }
+    // Self-delivery: the delivery fee is already in sellerPayoutTotal, so it is not platform margin.
+    const platformDeliveryFee = entry.fulfillmentMethod === "seller_delivery" ? 0 : deliveryFeeCharged;
+    breakdown.platformLogisticsMargin = round2(
+      platformDeliveryFee + handlingFeeCharged + categoryPackingFee - riderPayoutTotal,
+    );
     breakdown.platformTotalEarning = round2(
       adminProductCommissionTotal +
         breakdown.platformLogisticsMargin +

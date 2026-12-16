@@ -1,5 +1,5 @@
 import React from "react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { cn } from "@/lib/utils";
 import { inr } from "@shared/components/dashboard/common";
 
@@ -17,16 +17,16 @@ const FinancialSummary = ({ financialSummary }) => {
   const f = financialSummary;
 
   return (
-    <Card title="Financial Summary" subtitle="This Month" contentClassName="p-4">
-      <div className="space-y-3.5">
+    <Card title="Financial Summary" subtitle="This Month">
+      <div className="space-y-1">
         <Row label="Total Revenue" value={f.totalRevenue} />
         <Row label="Platform Commission" value={f.platformCommission} negative />
         <Row label="Delivery Charges" value={f.deliveryCharges} negative />
         <Row label="Taxes" value={f.taxes} negative />
         <Row label="Other Charges" value={f.otherCharges} negative />
-        <div className="flex items-center justify-between pt-3.5 border-t border-slate-200">
-          <span className="text-sm font-bold text-slate-900">Net Profit</span>
-          <span className="text-base font-extrabold text-emerald-600">{inr(f.netProfit)}</span>
+        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+          <span className="text-sm font-semibold text-slate-900">Net Profit</span>
+          <span className="text-base font-semibold text-emerald-600">{inr(f.netProfit)}</span>
         </div>
       </div>
     </Card>

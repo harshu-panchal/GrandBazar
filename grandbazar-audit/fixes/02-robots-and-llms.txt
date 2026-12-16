@@ -1,0 +1,46 @@
+# robots.txt (update getRobotsTxt in backend/app/controller/seoInfraController.js)
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /seller
+Disallow: /delivery
+Disallow: /api/private
+Disallow: /login
+Disallow: /signup
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /profile
+Disallow: /wallet
+Disallow: /pay/
+Disallow: /track/
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+Sitemap: https://zinto.in/sitemap.xml
+
+# ---
+# llms.txt (serve at /llms.txt via frontend/public/llms.txt or backend route)
+# > Zinto
+#
+# Quick-commerce grocery and local store marketplace.
+#
+# ## Public Discovery
+# - [Home](https://zinto.in/): Storefront, featured categories, nearby stores
+# - [Categories](https://zinto.in/categories): Product categories
+# - [Stores](https://zinto.in/stores): Verified local stores
+# - [Offers](https://zinto.in/offers): Active deals and coupons
+# - [Become a Seller](https://zinto.in/become-a-seller): Merchant onboarding
+#
+# ## Policies
+# - [About](https://zinto.in/about)
+# - [Terms](https://zinto.in/terms)
+# - [Privacy](https://zinto.in/privacy)
+# - [Return Policy](https://zinto.in/return-policy)

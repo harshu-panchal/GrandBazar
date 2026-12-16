@@ -22,19 +22,19 @@ import AiRecommendations from "../components/dashboard/AiRecommendations";
 import RecentNotifications from "../components/dashboard/RecentNotifications";
 
 const DashboardSkeleton = () => (
-  <div className="ds-section-spacing">
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+  <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
       {Array.from({ length: 6 }, (_, i) => (
-        <Skeleton key={i} className="h-32" />
+        <Skeleton key={i} className="h-24" />
       ))}
     </div>
     <Skeleton className="h-56" />
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
       <Skeleton className="h-80" />
       <Skeleton className="h-80" />
       <Skeleton className="h-80" />
     </div>
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
       <Skeleton className="h-72" />
       <Skeleton className="h-72" />
       <Skeleton className="h-72" />
@@ -158,8 +158,8 @@ const Dashboard = () => {
 
   if (forbidden) {
     return (
-      <div className="ds-section-spacing">
-        <PageHeader title="Dashboard" description="Overview of your business performance" />
+      <div className="flex flex-col gap-3">
+        <PageHeader className="!mb-0" title="Dashboard" description="Overview of your business performance" />
         <div className="bg-white rounded-xl border border-slate-200 p-10 text-center">
           <p className="text-sm font-semibold text-slate-700">
             You don't have permission to view analytics.
@@ -177,14 +177,14 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="ds-section-spacing">
-      <PageHeader
+    <div className="flex flex-col gap-3">
+      <PageHeader className="!mb-0"
         title="Dashboard"
         description="Overview of your business performance"
         actions={
           <button
             onClick={handleDownloadReport}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-primary hover:text-primary transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-primary hover:text-primary transition-colors shadow-sm"
           >
             <Download className="h-3.5 w-3.5" />
             Download Report
@@ -221,7 +221,7 @@ const Dashboard = () => {
           )}
           <button
             onClick={() => navigate("/seller/choose-model")}
-            className={`shrink-0 px-4 py-2 rounded-xl text-white text-xs font-bold transition-colors ${
+            className={`shrink-0 px-4 py-2 rounded-xl text-white text-xs font-semibold transition-colors ${
               data.freeTierStatus.enforcementMode === "hard"
                 ? "bg-rose-600 hover:bg-rose-700"
                 : "bg-amber-600 hover:bg-amber-700"
@@ -241,7 +241,7 @@ const Dashboard = () => {
       <ShopPerformance shopPerformance={data?.shopPerformance} />
 
       {/* Sales overview / order status / top products */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <SalesOverviewChart
           salesOverview={data?.salesOverview}
           range={salesRange}
@@ -252,7 +252,7 @@ const Dashboard = () => {
       </div>
 
       {/* Revenue vs profit / customers / inventory */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <RevenueVsProfitChart
           revenueVsProfit={data?.revenueVsProfit}
           range={revenueRange}
@@ -263,14 +263,14 @@ const Dashboard = () => {
       </div>
 
       {/* Financials / marketing / assistants */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <FinancialSummary financialSummary={data?.financialSummary} />
         <MarketingRewards marketing={data?.marketing} />
         <AssistantPerformance assistants={data?.assistants} />
       </div>
 
       {/* Health score / recommendations / notifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <BusinessHealthScore healthScore={data?.healthScore} />
         <AiRecommendations recommendations={data?.recommendations} />
         <RecentNotifications />

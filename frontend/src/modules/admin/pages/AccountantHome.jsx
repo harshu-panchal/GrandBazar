@@ -118,32 +118,29 @@ const AccountantHome = () => {
               <p className={`text-base font-black uppercase tracking-wide ${isClean ? "text-emerald-700" : "text-amber-700"}`}>
                 {isClean ? "Ready for CA review" : "Not ready for CA review"}
               </p>
-              {!isClean && (
-                <span className="text-sm font-semibold text-amber-700">
-                  Difference {formatMoney(Math.abs(reconciliation.decompositionDiff) + Math.abs(reconciliation.walletDiff))}
-                </span>
-              )}
             </div>
             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               <div className="bg-white/70 rounded-lg p-3 border border-black/5">
                 <p className="text-slate-500 text-xs font-bold uppercase tracking-wide mb-1">
-                  1 · GMV = Seller payable + Revenue + Refunds
+                  1 · Charged + discounts = Seller + platform + rider + tax
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold">
-                    {formatMoney(gmv.gmv)} vs {formatMoney(gmv.sellerPayable + revenue.commission + revenue.subscriptionIncome + revenue.refunds)}
+                    {formatMoney(reconciliation.chargedTotal)} vs {formatMoney(reconciliation.splitTotal)}
                   </span>
                   <Badge variant={reconciliation.isGmvDecompositionClean ? "success" : "error"}>
-                    {reconciliation.isGmvDecompositionClean ? "Matches" : `${formatMoney(Math.abs(reconciliation.decompositionDiff))} off`}
+                    {reconciliation.isGmvDecompositionClean ? "Matches" : `${reconciliation.unbalancedOrderCount} orders don't add up`}
                   </Badge>
                 </div>
               </div>
               <div className="bg-white/70 rounded-lg p-3 border border-black/5">
                 <p className="text-slate-500 text-xs font-bold uppercase tracking-wide mb-1">
-                  2 · Wallet balance = Gateway collected − Payouts
+                  2 · Wallet balance = Ledger money in − money out (all time)
                 </p>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{formatMoney(gmv.gatewayCollected)}</span>
+                  <span className="font-semibold">
+                    {formatMoney(reconciliation.walletActual)} vs {formatMoney(reconciliation.walletExpected)}
+                  </span>
                   <Badge variant={reconciliation.isWalletReconciled ? "success" : "error"}>
                     {reconciliation.isWalletReconciled ? "Matches" : `${formatMoney(Math.abs(reconciliation.walletDiff))} off`}
                   </Badge>

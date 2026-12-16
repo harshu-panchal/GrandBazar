@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { GoogleMap, useJsApiLoader, Circle } from "@react-google-maps/api";
-import { Map } from "lucide-react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { inr, TrendChip } from "@shared/components/dashboard/common";
 import { getGoogleMapsJsApiLoaderOptions } from "@/core/services/googleMapsLoader";
 
@@ -19,7 +18,7 @@ const CITY_COLORS = [
   "#84cc16",
 ];
 
-const CityMapPanel = ({ rows, mapUnlocked, onUnlock }) => {
+const CityMapPanel = ({ rows }) => {
   const googleMapApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
   const { isLoaded, loadError } = useJsApiLoader(
     getGoogleMapsJsApiLoaderOptions(googleMapApiKey),
@@ -33,26 +32,6 @@ const CityMapPanel = ({ rows, mapUnlocked, onUnlock }) => {
     () => Math.max(...withCoords.map((r) => r.weekSales || r.sales || 0), 1),
     [withCoords],
   );
-
-  if (!mapUnlocked) {
-    return (
-      <div className="h-[280px] rounded-xl bg-gradient-to-br from-slate-100 to-slate-50 flex flex-col items-center justify-center gap-3 p-4 text-center">
-        <div className="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center">
-          <Map className="h-5 w-5" />
-        </div>
-        <p className="text-xs text-slate-600 max-w-xs">
-          Google Maps loads only when needed. Open the map to see city sales density.
-        </p>
-        <button
-          type="button"
-          onClick={onUnlock}
-          className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
-        >
-          Open Map
-        </button>
-      </div>
-    );
-  }
 
   if (!googleMapApiKey || loadError) {
     return (
@@ -106,57 +85,67 @@ const CityWiseSales = ({ cityWiseSales, period = "daily" }) => {
   return (
     <Card
       title="Sales Overview (City Wise)"
-      subtitle={`${PERIOD_LABEL[period] || "Today"} · circle size reflects weekly sales`}
+      subtitle={`${PERIOD_LABEL[period] || "Today"} · map circles reflect weekly sales`}
       headerAction={
-        rows.length > 6 ? (
+        <div className="flex shrink-0 items-center gap-3">
+          {rows.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              className="text-xs font-semibold text-primary hover:text-primary/80"
+            >
+              {showAll ? "Show Less" : "View All Cities"}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setShowAll((v) => !v)}
+            aria-pressed={mapUnlocked}
+            onClick={() => setMapUnlocked((v) => !v)}
             className="text-xs font-semibold text-primary hover:text-primary/80"
           >
-            {showAll ? "Show Less" : "View All Cities"}
+            {mapUnlocked ? "Hide Map" : "Show Map"}
           </button>
-        ) : null
+        </div>
       }
-      contentClassName="p-4"
+     
       className="h-full"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CityMapPanel rows={rows} mapUnlocked={mapUnlocked} onUnlock={() => setMapUnlocked(true)} />
+      <div className={mapUnlocked ? "grid grid-cols-1 lg:grid-cols-2 gap-3" : undefined}>
+        {mapUnlocked && <CityMapPanel rows={rows} />}
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
-              <tr className="text-[10px] font-bold text-slate-400 border-b border-slate-100">
-                <th className="pb-2">City</th>
-                <th className="pb-2 text-right">Sales (Today)</th>
-                <th className="pb-2 text-right">Orders</th>
-                <th className="pb-2 text-right">Growth</th>
+              <tr className="text-[10px] font-semibold text-slate-400 border-b border-slate-100">
+                <th className="pb-1">City</th>
+                <th className="pb-1 text-right">Sales (Today)</th>
+                <th className="pb-1 text-right">Orders</th>
+                <th className="pb-1 text-right">Growth</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
               {visible.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
+                  <td colSpan={4} className="py-4 text-center text-xs text-slate-400">
                     No city data yet
                   </td>
                 </tr>
               ) : (
                 visible.map((row) => (
                   <tr key={row.city}>
-                    <td className="py-2.5 text-sm font-semibold text-slate-800">{row.city}</td>
-                    <td className="py-2.5 text-sm font-bold text-slate-900 text-right">{inr(row.sales)}</td>
-                    <td className="py-2.5 text-sm text-slate-600 text-right">{row.orders}</td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-1.5 text-sm font-semibold text-slate-800">{row.city}</td>
+                    <td className="py-1.5 text-sm font-semibold text-slate-900 text-right">{inr(row.sales)}</td>
+                    <td className="py-1.5 text-sm text-slate-600 text-right">{row.orders}</td>
+                    <td className="py-1.5 text-right">
                       <TrendChip pct={row.growthPct} />
                     </td>
                   </tr>
                 ))
               )}
               {visible.length > 0 && (
-                <tr className="bg-slate-50/80 font-bold">
-                  <td className="py-2.5 text-sm text-slate-800">Total</td>
-                  <td className="py-2.5 text-sm text-right">{inr(totals.sales)}</td>
-                  <td className="py-2.5 text-sm text-right">{totals.orders}</td>
+                <tr className="bg-slate-50/80 font-semibold">
+                  <td className="py-1.5 text-sm text-slate-800">Total</td>
+                  <td className="py-1.5 text-sm text-right">{inr(totals.sales)}</td>
+                  <td className="py-1.5 text-sm text-right">{totals.orders}</td>
                   <td />
                 </tr>
               )}

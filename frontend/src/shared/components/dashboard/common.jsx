@@ -34,10 +34,59 @@ export const ViewAllLink = ({ onClick, label = "View All" }) => (
   </button>
 );
 
-/** Icon chip with soft background */
+/** Flat dashboard panel: one border, thin header, no nested surfaces */
+export const DashCard = ({ children, title, subtitle, headerAction, className, contentClassName }) => (
+  <section className={cn("flex h-full min-w-0 flex-col rounded-lg border border-slate-200 bg-white", className)}>
+    {(title || headerAction) && (
+      <header className="flex min-h-9 items-center justify-between gap-2 border-b border-slate-100 px-3 py-1.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+          {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}
+        </div>
+        {headerAction}
+      </header>
+    )}
+    <div className={cn("flex flex-1 flex-col px-3 py-2", contentClassName)}>{children}</div>
+  </section>
+);
+
+/** KPI cells separated by hairlines; give the grid a column count that divides the cell count */
+export const KpiGrid = ({ className, children }) => (
+  <div className={cn("grid gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200", className)}>
+    {children}
+  </div>
+);
+
+export const KpiCell = ({ icon: Icon, label, value, trendPct, footnote, warn, onClick }) => {
+  const Tag = onClick ? "button" : "div";
+  return (
+    <Tag
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={cn(
+        "flex min-w-0 flex-col bg-white px-3 py-2 text-left",
+        onClick && "cursor-pointer hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
+      )}
+    >
+      <span className="flex items-center justify-between gap-2 text-xs text-slate-500">
+        <span className="truncate">{label}</span>
+        <Icon className={cn("h-4 w-4 shrink-0", warn ? "text-amber-600" : "text-slate-400")} />
+      </span>
+      <span className="truncate text-xl font-semibold tabular-nums text-slate-900" title={value}>
+        {value}
+      </span>
+      <span className="flex min-h-4 flex-wrap items-center gap-x-1.5">
+        <TrendChip pct={trendPct} />
+        <span className={cn("text-xs", warn ? "font-medium text-amber-600" : "text-slate-500")}>{footnote}</span>
+      </span>
+    </Tag>
+  );
+};
+
+/** Row icon, no background tile */
 export const IconChip = ({ icon: Icon, className }) => (
-  <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center shrink-0", className)}>
-    <Icon className="h-4.5 w-4.5" />
+  <div className={cn("flex w-4 shrink-0 justify-center", className, "bg-transparent")}>
+    <Icon className="h-4 w-4" />
   </div>
 );
 

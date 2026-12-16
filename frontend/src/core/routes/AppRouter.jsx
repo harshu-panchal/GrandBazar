@@ -5,6 +5,7 @@ import RoleGuard from '../guards/RoleGuard';
 import { UserRole } from '../constants/roles';
 import RootErrorBoundary from '../../shared/components/RootErrorBoundary';
 import { lazyWithRetry as lazy } from '../utils/lazyWithRetry';
+import RouteMeta from '../seo/RouteMeta';
 
 // Providers for Customer Module
 import { WishlistProvider } from '../../modules/customer/context/WishlistContext';
@@ -99,7 +100,12 @@ const CustomerLayoutWrapper = () => (
 const router = createBrowserRouter([
         {
             path: '/',
-            element: <Outlet />,
+            element: (
+                <>
+                    <RouteMeta />
+                    <Outlet />
+                </>
+            ),
             errorElement: <RootErrorBoundary />,
             children: [
                 {

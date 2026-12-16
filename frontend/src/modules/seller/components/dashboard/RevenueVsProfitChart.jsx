@@ -9,7 +9,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { formatInr } from "@/shared/utils/sellerOrderMoney";
 import { inr, RangeSelect } from "@shared/components/dashboard/common";
 
@@ -29,10 +29,20 @@ const RevenueVsProfitChart = ({ revenueVsProfit, range, onRangeChange }) => {
           ]}
         />
       }
-      contentClassName="p-4"
+     
     >
-      <div className="flex flex-col lg:flex-row gap-4">
-        <div className="h-[240px] flex-1 min-w-0">
+      <div className="flex gap-6">
+        <div>
+          <p className="text-xs text-slate-500">Total Revenue</p>
+          <p className="text-lg font-semibold tabular-nums text-slate-900">{inr(revenueVsProfit?.totalRevenue)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-slate-500">Total Profit</p>
+          <p className="text-lg font-semibold tabular-nums text-emerald-600">{inr(revenueVsProfit?.totalProfit)}</p>
+        </div>
+      </div>
+      <div className="relative min-h-44 w-full flex-1">
+        <div className="absolute inset-0">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barGap={1}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -74,25 +84,6 @@ const RevenueVsProfitChart = ({ revenueVsProfit, range, onRangeChange }) => {
               <Bar dataKey="profit" fill="#10b981" radius={[3, 3, 0, 0]} maxBarSize={14} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
-
-        <div className="flex lg:flex-col gap-3 lg:w-40 shrink-0">
-          <div className="flex-1 lg:flex-none rounded-xl bg-slate-50 border border-slate-100 p-3">
-            <p className="text-[10px] font-semibold text-slate-500">
-              Total Revenue
-            </p>
-            <p className="text-lg font-bold text-slate-900 mt-0.5">
-              {inr(revenueVsProfit?.totalRevenue)}
-            </p>
-          </div>
-          <div className="flex-1 lg:flex-none rounded-xl bg-emerald-50 border border-emerald-100 p-3">
-            <p className="text-[10px] font-semibold text-emerald-600">
-              Total Profit
-            </p>
-            <p className="text-lg font-bold text-emerald-600 mt-0.5">
-              {inr(revenueVsProfit?.totalProfit)}
-            </p>
-          </div>
         </div>
       </div>
     </Card>

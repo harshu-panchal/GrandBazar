@@ -7,9 +7,7 @@ import User from "../../models/customer.js";
 import Delivery from "../../models/delivery.js";
 import Payout from "../../models/payout.js";
 import Review from "../../models/review.js";
-// Dispute is DEPRECATED (Phase 8 — superseded by Complaint, see
-// services/complaintService.js) but kept here so historical/legacy rows
-// still count toward these KPIs during the transition.
+// Dispute is DEPRECATED (superseded by Complaint); only the activity feed still reads its history.
 import Dispute from "../../models/dispute.js";
 import Complaint from "../../models/complaint.js";
 import { OPEN_COMPLAINT_STATUSES } from "../../constants/complaint.js";
@@ -34,6 +32,7 @@ import {
   checkQueueHealth,
 } from "../healthCheck.js";
 import { escapeRegExp } from "./shared/sellerAdminUtils.js";
+import { getSubscriptionIncome } from "../finance/subscriptionIncome.js";
 
 /* ---------------------------------------------------------------
    Helpers
@@ -482,7 +481,12 @@ async function fetchEntityCounts(windows) {
     Store.countDocuments({ applicationStatus: "approved", isActive: false }),
     Store.countDocuments({ applicationStatus: "approved" }),
     Delivery.countDocuments({ isVerified: true }),
-    Delivery.countDocuments({ isVerified: true, isOnline: true }),
+    // The isOnline switch stays on after the app is closed, so also require a fresh location.
+    Delivery.countDocuments({
+      isVerified: true,
+      isOnline: true,
+      lastLocationAt: { $gte: new Date(now.getTime() - 5 * 60 * 1000) },
+    }),
     Delivery.countDocuments({ isVerified: false }),
     User.countDocuments({ role: "user", createdAt: { $gte: todayStart } }),
     User.countDocuments({ role: "user", createdAt: { $gte: yesterdayStart, $lt: todayStart } }),
@@ -500,14 +504,8 @@ async function fetchEntityCounts(windows) {
       status: SUBSCRIPTION_STATUS.ACTIVE,
       currentPeriodEnd: { $gte: now, $lte: in7d },
     }),
-    // Counts BOTH systems during the Dispute -> Complaint transition (Phase
-    // 8): legacy Dispute rows not yet migrated, plus new open Complaint
-    // tickets. Field name stays `openDisputes` so existing consumers
-    // (dashboard KPI tile, alert banner) keep working unchanged.
-    Promise.all([
-      Dispute.countDocuments({ status: { $in: ["open", "under_review"] } }),
-      Complaint.countDocuments({ status: { $in: OPEN_COMPLAINT_STATUSES } }),
-    ]).then(([legacy, complaints]) => legacy + complaints),
+    // Complaints only, to match the Complaints page. Field name stays `openDisputes` for existing consumers.
+    Complaint.countDocuments({ status: { $in: OPEN_COMPLAINT_STATUSES } }),
     Transaction.countDocuments({ type: "Withdrawal", status: "Pending" }),
     Product.countDocuments({
       stock: { $gt: 0 },
@@ -579,30 +577,8 @@ async function fetchPayoutOverview() {
 }
 
 async function fetchSubscriptionRevenue(monthStart) {
-  const [gateway, manual] = await Promise.all([
-    SellerSubscriptionPayment.aggregate([
-      {
-        $match: {
-          status: PAYMENT_STATUS.CAPTURED,
-          createdAt: { $gte: monthStart },
-        },
-      },
-      { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } },
-    ]).then((r) => r[0] || { amount: 0, count: 0 }),
-    SubscriptionPaymentRequest.aggregate([
-      {
-        $match: {
-          status: PAYMENT_REQUEST_STATUS.APPROVED,
-          reviewedAt: { $gte: monthStart },
-        },
-      },
-      { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } },
-    ]).then((r) => r[0] || { amount: 0, count: 0 }),
-  ]);
-  return {
-    amount: Math.round(gateway.amount + manual.amount),
-    count: gateway.count + manual.count,
-  };
+  const { amount, count } = await getSubscriptionIncome({ $gte: monthStart });
+  return { amount: Math.round(amount), count };
 }
 
 /* ---------------------------------------------------------------
@@ -767,7 +743,7 @@ async function fetchAlerts(counts) {
     });
   }
   if (counts.openDisputes > 0) {
-    // counts.openDisputes is legacy Disputes + open Complaints combined.
+    // counts.openDisputes is the open Complaint count.
     computed.push({
       severity: "critical",
       message: `${counts.openDisputes} complaint${counts.openDisputes === 1 ? " is" : "s are"} open and need attention`,
@@ -863,7 +839,7 @@ async function fetchActivityFeed() {
     })),
     ...(payouts || []).map((p) => ({
       type: "payout",
-      message: `Payout of ₹${Math.round(p.amount).toLocaleString("en-IN")} completed (${p.payoutType === "SELLER" ? "seller" : "delivery partner"})`,
+      message: `Payout of ₹${Math.round(p.amount / 100).toLocaleString("en-IN")} completed (${p.payoutType === "SELLER" ? "seller" : "delivery partner"})`,
       at: p.processedAt,
     })),
     ...(subPayments || []).map((p) => ({

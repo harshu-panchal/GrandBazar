@@ -1,5 +1,5 @@
 import React from "react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import Badge from "@shared/components/ui/Badge";
 import { cn } from "@/lib/utils";
 
@@ -27,8 +27,8 @@ const SystemHealth = ({ systemHealth }) => {
   const load = systemHealth.serverLoadPct;
 
   return (
-    <Card title="System Health" subtitle={`Uptime ${systemHealth.uptime || "—"}`} contentClassName="p-4" className="h-full">
-      <ul className="space-y-2.5">
+    <Card title="System Health" subtitle={`Uptime ${systemHealth.uptime || "—"}`} className="h-full">
+      <ul className="space-y-1">
         {services.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
             <span className="text-xs text-slate-700 flex-1">{s.label}</span>
@@ -39,10 +39,10 @@ const SystemHealth = ({ systemHealth }) => {
           </li>
         ))}
       </ul>
-      <div className="mt-4 pt-3 border-t border-slate-100">
+      <div className="mt-2 pt-2 border-t border-slate-100">
         <div className="flex justify-between text-[11px] mb-1">
           <span className="text-slate-500">Server Load</span>
-          <span className="font-bold text-slate-700">{load == null ? "—" : `${load}%`}</span>
+          <span className="font-semibold text-slate-700">{load == null ? "—" : `${load}%`}</span>
         </div>
         <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
           <div

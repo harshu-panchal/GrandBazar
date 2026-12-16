@@ -194,11 +194,20 @@ export async function applyDeliveredSettlement(order, orderIdString) {
               ownerId: settled.seller,
               deltaAmount: -offsetAmount,
             });
-            await creditWallet({
+            const adminCredit = await creditWallet({
               ownerType: OWNER_TYPE.ADMIN,
               ownerId: null,
               amount: offsetAmount,
               bucket: "available",
+            });
+            await createLedgerEntry({
+              orderId: settled._id,
+              walletId: adminCredit?.wallet?._id,
+              actorType: OWNER_TYPE.ADMIN,
+              type: LEDGER_TRANSACTION_TYPE.SELLER_COD_COMMISSION_REMITTED,
+              direction: LEDGER_DIRECTION.CREDIT,
+              amount: offsetAmount,
+              description: "COD commission offset received from seller wallet",
             });
             await createLedgerEntry({
               orderId: settled._id,

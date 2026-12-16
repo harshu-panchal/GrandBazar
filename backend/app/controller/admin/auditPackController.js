@@ -52,10 +52,10 @@ function buildManifest({ month, from, to, overview, reportStatuses }) {
     `Reconciliation summary: ${isClean ? "READY FOR CA REVIEW" : "NOT READY — differences found"}`,
   ];
   if (!reconciliation.isGmvDecompositionClean) {
-    lines.push(`  - GMV vs. Seller payable + Revenue + Refunds off by ₹${Math.abs(reconciliation.decompositionDiff).toLocaleString("en-IN")}`);
+    lines.push(`  - Order split: ${reconciliation.unbalancedOrderCount} orders where the charge does not equal seller + platform + rider + tax`);
   }
   if (!reconciliation.isWalletReconciled) {
-    lines.push(`  - Wallet balance vs. Gateway collected − Payouts off by ₹${Math.abs(reconciliation.walletDiff).toLocaleString("en-IN")}`);
+    lines.push(`  - Wallet balance vs. ledger money in − money out off by ₹${Math.abs(reconciliation.walletDiff).toLocaleString("en-IN")}`);
   }
   for (const mismatch of reconciliation.mismatches) {
     lines.push(`  - ${mismatch.label}: ₹${mismatch.amount.toLocaleString("en-IN")}`);

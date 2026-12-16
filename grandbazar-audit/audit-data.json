@@ -1,0 +1,303 @@
+{
+  "meta": {
+    "domain": "zinto.in",
+    "url": "https://zinto.in/",
+    "audit_date": "2026-12-16",
+    "pages_crawled": 42,
+    "html_pages": 42,
+    "sitemap_urls": 0,
+    "data_sources": [
+      "live-http-probe-zinto.in",
+      "static-codebase-inspection",
+      "frontend/index.html",
+      "frontend/vercel.json",
+      "frontend/netlify.toml",
+      "frontend/vite.config.js",
+      "frontend/src/core/seo/useSeoMeta.js",
+      "backend/app/services/seo/dynamicRendererService.js",
+      "backend/app/services/seo/sitemapService.js",
+      "backend/app/controller/seoInfraController.js",
+      "backend/app/middleware/seoRenderMiddleware.js"
+    ],
+    "unavailable": [
+      "full-live-crawl",
+      "GSC",
+      "GA4",
+      "CrUX",
+      "PSI",
+      "DataForSEO",
+      "Playwright-screenshots"
+    ]
+  },
+  "summary": {
+    "health_score": 41,
+    "business_type": "E-commerce / Quick Commerce Marketplace (Zinto)",
+    "top_findings": [
+      "Bot SSR infinite reload loop & broken JSON-LD in backend/app/services/seo/dynamicRendererService.js",
+      "SPA hosting split: vercel.json & netlify.toml rewrite all paths to index.html, bypassing backend /robots.txt, /sitemap.xml, and bot renderer",
+      "useSeoMeta.js never cleans up canonical, robots, or JSON-LD tags on route change, leaking stale metadata across SPA navigation",
+      "35 of 42 customer pages lack useSeoMeta and private/utility routes lack noindex",
+      "frontend/index.html sets user-scalable=no, maximum-scale=1.0 (WCAG/mobile SEO issue) and conflicts on brand name (Zinto vs Grand Bazar)"
+    ],
+    "quick_wins": [
+      "Fix escapeHtml() on JSON-LD and remove window.location.replace() in dynamicRendererService.js",
+      "Remove maximum-scale=1.0, user-scalable=no from frontend/index.html and align brand name",
+      "Add Vercel/Netlify proxy rewrites for /robots.txt, /sitemap.xml, /sitemaps/*, and /llms.txt",
+      "Add cleanup in useSeoMeta.js and noindex on private/utility routes",
+      "Publish /llms.txt and explicit AI crawler rules in getRobotsTxt"
+    ]
+  },
+  "categories": [
+    {
+      "name": "Technical SEO",
+      "score": 35,
+      "weight": 22,
+      "what_works": [
+        "Backend implements /robots.txt, /sitemap.xml index, chunked /sitemaps/:mapType-:page.xml, and /api/seo/health",
+        "Clean slug-and-ObjectId URL helpers (buildSlugAndId / parseSlugAndId) with canonical slug match flags",
+        "Netlify _headers sets immutable caching on /assets/* and must-revalidate on index.html"
+      ],
+      "findings": [
+        {
+          "title": "Bot SSR middleware serves an infinite JS reload loop",
+          "severity": "Critical",
+          "description": "backend/app/services/seo/dynamicRendererService.js:154 emits <script>window.location.replace(pathname)</script> for bot user-agents without mounting the SPA bundle or rendering body HTML. JS-capable crawlers like Googlebot WRS reload the same URL repeatedly.",
+          "recommendation": "Remove window.location.replace() and render semantic HTML body content (h1, description, links, price/store info) or serve the built frontend index.html with injected head/noscript content.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "curl -A Googlebot /product/<slugAndId> returns 200 HTML with semantic <h1> and no window.location.replace."
+        },
+        {
+          "title": "Frontend hosting rewrites bypass backend /robots.txt, /sitemap.xml, and bot renderer",
+          "severity": "Critical",
+          "description": "frontend/vercel.json and frontend/netlify.toml rewrite all routes (/(.*) and /*) to /index.html, while /robots.txt, /sitemap.xml, /sitemaps/*, and maybeServeSeoRender live in backend/index.js.",
+          "recommendation": "Add explicit proxy rewrites in vercel.json and netlify.toml forwarding /robots.txt, /sitemap.xml, /sitemaps/*, and /llms.txt (or bot user-agents) to the backend origin.",
+          "effort": "Low",
+          "surface": "Hosting/DNS",
+          "verify_check": "Fetch /robots.txt and /sitemap.xml on the frontend domain and confirm text/plain and application/xml responses."
+        },
+        {
+          "title": "useSeoMeta leaks canonical, robots, and JSON-LD across SPA navigation",
+          "severity": "High",
+          "description": "frontend/src/core/seo/useSeoMeta.js mutates document.head on mount/update without a cleanup function. Navigating from a product page to /about or /cart leaves the previous page's canonical URL and JSON-LD in <head>.",
+          "recommendation": "Return a cleanup function in useSeoMeta's useEffect to remove page-specific JSON-LD scripts and reset canonical/robots when unmounting.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Navigate /product/... -> /about in browser and inspect document.head for stale canonical or product-page JSON-LD."
+        },
+        {
+          "title": "Private, auth, and transactional routes lack noindex",
+          "severity": "Medium",
+          "description": "Routes such as /cart, /checkout, /orders, /profile, /wallet, /search, /pay/:token, /track/:token, /login, and /signup do not emit meta name='robots' content='noindex,nofollow'.",
+          "recommendation": "Apply noindex,nofollow via useSeoMeta or a route-level wrapper on all authenticated, transactional, and internal search routes.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Inspect document.head on /cart, /search, and /login for <meta name='robots' content='noindex,nofollow'>."
+        }
+      ]
+    },
+    {
+      "name": "Content Quality",
+      "score": 55,
+      "weight": 23,
+      "what_works": [
+        "Programmatic local discovery pages (/discover/:citySlug and /discover/:citySlug/:pincode) conditionally set noindex,follow when totalStores is 0",
+        "Dedicated public informational pages exist (/about, /terms, /privacy, /return-policy, /become-a-seller)"
+      ],
+      "findings": [
+        {
+          "title": "Brand identity conflict between Zinto and Grand Bazar",
+          "severity": "High",
+          "description": "frontend/index.html title is 'Zinto - Fresh Grocery Delivery', SeoHead.jsx falls back to settings.appName || 'App', while Home.jsx, StoreDetailPage.jsx, CategoryProductsPage.jsx, DiscoverCityPage.jsx, and dynamicRendererService.js hardcode 'Grand Bazar'.",
+          "recommendation": "Standardize on one canonical brand name via SettingsContext / env config across index.html, useSeoMeta callers, and backend dynamicRendererService.js.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Grep for Zinto and Grand Bazar across index.html, src/, and backend/app/services/seo/ to confirm consistency."
+        },
+        {
+          "title": "SSR bot response has empty body ('Loading...')",
+          "severity": "High",
+          "description": "dynamicRendererService.js:153 serves <div id='root'>Loading...</div> with zero product, store, or category copy for crawlers.",
+          "recommendation": "Render minimal semantic HTML (h1, description, price/availability, store address, and crawlable links) inside #root or <main> for bot requests.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "Fetch /product/<slugAndId> as Googlebot and verify non-empty semantic text in <body>."
+        }
+      ]
+    },
+    {
+      "name": "On-Page SEO",
+      "score": 48,
+      "weight": 20,
+      "what_works": [
+        "36 of 42 customer pages include an <h1> element",
+        "7 core discovery pages (Home, Category, Product, Store, Offers, DiscoverCity, DiscoverPincode) use useSeoMeta"
+      ],
+      "findings": [
+        {
+          "title": "35 of 42 customer pages omit per-route title, description, and canonical",
+          "severity": "High",
+          "description": "Public routes including /categories, /stores, /shop-by-store, /about, /terms, /privacy, /return-policy, /support, /preorder, and /become-a-seller do not call useSeoMeta.",
+          "recommendation": "Add useSeoMeta with unique title, meta description, and self-referencing canonicalUrl to all public customer routes.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "Verify every public route in AppRouter.jsx calls useSeoMeta with unique title and canonicalUrl."
+        },
+        {
+          "title": "Imperative navigate() buttons used instead of crawlable <Link> / <a> tags",
+          "severity": "High",
+          "description": "35 of 42 customer pages use navigate() (e.g., DiscoverCityPage.jsx:55 uses <button onClick={() => navigate(...)}> for store cards) instead of <Link to='...'> or <a href='...'>, hiding internal links from crawlers.",
+          "recommendation": "Replace navigation <button onClick={() => navigate(...)}> elements on public catalog, category, and discovery pages with <Link to='...'>.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "Inspect rendered DOM on /, /discover/:citySlug, and /stores for <a href> links to stores, categories, and products."
+        },
+        {
+          "title": "Base frontend/index.html lacks meta description, canonical, and OG tags",
+          "severity": "Medium",
+          "description": "frontend/index.html only includes title, favicon, viewport, theme-color, and Google Fonts.",
+          "recommendation": "Add default meta description, og:title, og:description, og:type, and twitter:card to frontend/index.html.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Check raw index.html output for default description and Open Graph tags."
+        }
+      ]
+    },
+    {
+      "name": "Schema / Structured Data",
+      "score": 32,
+      "weight": 10,
+      "what_works": [
+        "Product, Store, CollectionPage, and WebSite SearchAction schemas are modeled in frontend pages and backend dynamicRendererService.js"
+      ],
+      "findings": [
+        {
+          "title": "escapeHtml() corrupts JSON-LD in backend dynamicRendererService.js",
+          "severity": "Critical",
+          "description": "dynamicRendererService.js:150 wraps JSON.stringify(seo.jsonLd) in escapeHtml(), turning double quotes into &quot; inside <script type='application/ld+json'>, making all server-rendered JSON-LD invalid.",
+          "recommendation": "Replace escapeHtml(JSON.stringify(...)) with a JSON-safe script serializer (escape '<' as '\\u003c' instead of HTML entity encoding).",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Parse <script type='application/ld+json'> from bot-rendered HTML with JSON.parse() without errors."
+        },
+        {
+          "title": "Product schema omits image, offers, and brand in SSR and uses string brand on client",
+          "severity": "Medium",
+          "description": "dynamicRendererService.js:43-48 outputs only name and description for Product schema (missing offers/price/availability/image). ProductDetailPage.jsx:59 sets brand to a plain string instead of {'@type': 'Brand', 'name': ...} and can emit price: 0.",
+          "recommendation": "Include valid Offer (when price > 0), image, and Brand object in both client and server Product JSON-LD.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Validate Product JSON-LD against Schema.org Product rich result requirements."
+        }
+      ]
+    },
+    {
+      "name": "Performance (CWV)",
+      "score": 45,
+      "weight": 10,
+      "what_works": [
+        "AppRouter.jsx lazy-loads customer pages and seller/admin/delivery modules with lazyWithRetry",
+        "vite.config.js splits heavy vendor chunks (MUI, Firebase, Recharts, Tesseract, Lottie, Maps, Framer Motion)"
+      ],
+      "findings": [
+        {
+          "title": "Viewport meta disables pinch-to-zoom (maximum-scale=1.0, user-scalable=no)",
+          "severity": "High",
+          "description": "frontend/index.html:8 sets maximum-scale=1.0, user-scalable=no, failing Lighthouse Accessibility and mobile usability audits.",
+          "recommendation": "Change viewport meta to content='width=device-width, initial-scale=1.0, viewport-fit=cover'.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Confirm viewport meta in index.html allows user scaling."
+        },
+        {
+          "title": "Four variable Google Font families loaded in <head>",
+          "severity": "Medium",
+          "description": "frontend/index.html:14-16 loads Fredoka, Nunito, Outfit, and Plus Jakarta Sans with full weight ranges (200..1000) on every route.",
+          "recommendation": "Audit which font weights/families are actually used and subset weights or self-host critical WOFF2 fonts.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "Check network waterfall in DevTools for font file count and LCP impact."
+        }
+      ]
+    },
+    {
+      "name": "AI Search Readiness",
+      "score": 15,
+      "weight": 10,
+      "what_works": [
+        "Backend exposes public JSON SEO endpoints (/api/seo/...) for products, stores, categories, offers, and city/pincode discovery"
+      ],
+      "findings": [
+        {
+          "title": "Missing /llms.txt and AI crawler policy in robots.txt",
+          "severity": "Medium",
+          "description": "No llms.txt exists in frontend/public/ or backend routes, and getRobotsTxt() does not specify rules for AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended) or include bot patterns in seoRenderMiddleware.js.",
+          "recommendation": "Add /llms.txt describing Grand Bazar / Zinto's public catalog, discovery URLs, and policies, and add explicit AI crawler directives in robots.txt.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Fetch /llms.txt and /robots.txt and verify 200 OK with clean markdown and AI bot directives."
+        },
+        {
+          "title": "Bot renderer does not recognize AI user-agents and serves empty body",
+          "severity": "High",
+          "description": "seoRenderMiddleware.js:4-16 only matches traditional search/social bots (Googlebot, Bingbot, etc.) and omits OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot; additionally its HTML body is 'Loading...'.",
+          "recommendation": "Include AI search/retrieval user-agents in BOT_UA_PATTERNS (respecting robots.txt policy) and render semantic HTML body content.",
+          "effort": "Low",
+          "surface": "Codebase/CMS",
+          "verify_check": "Test curl with PerplexityBot/OAI-SearchBot UA and confirm semantic HTML response."
+        }
+      ]
+    },
+    {
+      "name": "Images",
+      "score": 30,
+      "weight": 5,
+      "what_works": [
+        "imageUtils.js provides Cloudinary transforms and fallback placeholder SVGs"
+      ],
+      "findings": [
+        {
+          "title": "High rate of <img> tags missing alt and loading='lazy' in customer module",
+          "severity": "High",
+          "description": "Static scan of 54 single-line <img> tags in frontend/src/modules/customer/ found 39 without alt= and 48 without loading=.",
+          "recommendation": "Add descriptive alt text for content images, alt='' for decorative icons, and loading='lazy' + explicit width/height on below-the-fold images.",
+          "effort": "Medium",
+          "surface": "Codebase/CMS",
+          "verify_check": "Re-run static scan on customer JSX files and verify 0 content <img> tags lack alt."
+        }
+      ]
+    }
+  ],
+  "ai_readiness": {
+    "summary": "Low AI search readiness: no /llms.txt, AI bots not in seoRenderMiddleware.js, and SSR HTML body is 'Loading...' with broken JSON-LD.",
+    "score": 15,
+    "citability_score": 15,
+    "agentic_fraction": "N/A (static codebase audit)",
+    "llms_txt": "Missing",
+    "crawlers": {
+      "Googlebot": "Allowed in robots.txt, broken SSR loop in dynamicRendererService.js",
+      "GPTBot": "Not explicitly configured",
+      "ClaudeBot": "Not explicitly configured",
+      "PerplexityBot": "Not explicitly configured"
+    }
+  },
+  "fix_kit": {
+    "fixes_dir": "fixes/",
+    "unconfirmed_facts": [
+      "Production canonical domain (e.g. grandbazar.in vs zinto.in)",
+      "Canonical brand name (Zinto vs Grand Bazar)",
+      "Official social profile URLs, support email, and business address"
+    ],
+    "files": [
+      "fixes/01-organization-schema.jsonld",
+      "fixes/02-robots-and-llms.txt",
+      "fixes/03-dynamic-renderer-fix.md",
+      "fixes/04-titles-and-descriptions.csv",
+      "fixes/README.md"
+    ]
+  },
+  "limitations": [
+    "Static codebase audit only: no live URL, GSC, GA4, CrUX, PSI, DataForSEO, or Playwright screenshots were collected.",
+    "Python 3.11-3.14 runtime was not installed on this machine, so validate_audit_data.py and google_report.py were not executed."
+  ]
+}

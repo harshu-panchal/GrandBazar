@@ -19,7 +19,7 @@ import { useLocation as useAppLocation } from '../context/LocationContext';
 import { useSettings } from '@core/context/SettingsContext';
 import Lottie from 'lottie-react';
 import { useSeoMeta } from '@core/seo/useSeoMeta';
-import { buildCategoryPath } from '@core/seo/url';
+import { buildCategoryPath, extractObjectIdFromSlugAndId } from '@core/seo/url';
 
 const CategoryProductsPage = () => {
     const { categoryName: catId } = useParams();
@@ -45,10 +45,10 @@ const CategoryProductsPage = () => {
     const canonicalUrl = `${window.location.origin}${canonicalPath}`;
 
     useSeoMeta({
-        title: category?.name ? `${category.name} | Grand Bazar` : "Category | Grand Bazar",
-        description: category?.description || `Discover products in ${category?.name || "selected"} category.`,
+        title: category?.name ? `${category.name} | Zinto` : "Category | Zinto",
+        description: category?.description || `Discover products in ${category?.name || "selected"} category on Zinto.`,
         canonicalUrl,
-        keywords: [category?.name, "category", "Grand Bazar"].filter(Boolean),
+        keywords: [category?.name, "category", "Zinto"].filter(Boolean),
         ogImage: category?.image || "",
         jsonLdId: "category-page",
         jsonLd: category ? {
@@ -90,13 +90,14 @@ const CategoryProductsPage = () => {
                 if (cancelled || !catRes.data.success) return;
                 const tree = catRes.data.results || catRes.data.result || [];
                 const target = String(catId || "").trim().toLowerCase();
+                const targetId = String(extractObjectIdFromSlugAndId(target) || "").toLowerCase();
 
                 const isMatch = (item) => {
                     if (!item) return false;
                     const itemId = String(item._id || item.id || "").toLowerCase();
                     const itemSlug = String(item.slug || "").toLowerCase();
                     const itemName = String(item.name || "").toLowerCase();
-                    return itemId === target || itemSlug === target || itemName === target;
+                    return itemId === target || (targetId && itemId === targetId) || itemSlug === target || itemName === target;
                 };
 
                 let currentCat = null;

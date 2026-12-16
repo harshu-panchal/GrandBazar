@@ -13,9 +13,14 @@ const BOT_UA_PATTERNS = [
   /slackbot/i,
   /whatsapp/i,
   /telegrambot/i,
+  /oai-searchbot/i,
+  /chatgpt-user/i,
+  /claudebot/i,
+  /perplexitybot/i,
 ];
 
 const cache = new Map();
+const MAX_CACHE_ENTRIES = 500;
 const CACHE_TTL_MS = parseInt(process.env.SEO_RENDER_CACHE_TTL_MS || "120000", 10);
 const stats = {
   total: 0,
@@ -38,7 +43,9 @@ function isPublicSeoPath(pathname = "") {
   if (pathname.startsWith("/seller")) return false;
   if (pathname.startsWith("/delivery")) return false;
   if (pathname.startsWith("/assets")) return false;
-  return /^\/(product|store|category|offers|discover)/.test(pathname);
+  return /^\/(product|store|category|offers|discover|about|terms|privacy|return-policy|stores|categories|become-a-seller)/.test(
+    pathname,
+  );
 }
 
 function getCache(key) {
@@ -52,6 +59,10 @@ function getCache(key) {
 }
 
 function setCache(key, value) {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
   cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
 }
 
@@ -70,7 +81,7 @@ export async function maybeServeSeoRender(req, res, next) {
     stats.botRequests += 1;
 
     const origin = `${req.protocol}://${req.get("host") || ""}`;
-    const cacheKey = `${pathname}|${req.get("accept-language") || ""}`;
+    const cacheKey = pathname;
     const cached = getCache(cacheKey);
     if (cached) {
       stats.cacheHits += 1;

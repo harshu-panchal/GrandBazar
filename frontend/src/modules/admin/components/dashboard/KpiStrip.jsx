@@ -12,10 +12,9 @@ import {
   AlertTriangle,
   HeartPulse,
 } from "lucide-react";
-import Card from "@shared/components/ui/Card";
-import { cn } from "@/lib/utils";
-import { inr, TrendChip, IconChip } from "@shared/components/dashboard/common";
+import { inr, KpiGrid, KpiCell } from "@shared/components/dashboard/common";
 import { useAuth } from "@core/context/AuthContext";
+import { pendingTarget } from "./pendingTarget";
 
 // Labels/footnotes for the period-sensitive cards flip between these —
 // "Today"/"vs yesterday" for the default daily view, "This Week"/"vs last
@@ -118,7 +117,7 @@ const CARDS = [
   },
 ];
 
-const KpiStrip = ({ kpis, period = "daily" }) => {
+const KpiStrip = ({ kpis, approvalCenter, period = "daily" }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
   if (!kpis) return null;
@@ -134,8 +133,10 @@ const KpiStrip = ({ kpis, period = "daily" }) => {
     return user?.allowedPermissions?.includes(perm);
   };
 
+  const pending = pendingTarget(approvalCenter, canAccess);
+
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+    <KpiGrid className="grid-cols-2 lg:grid-cols-5">
       {CARDS.map((card) => {
         const kpi = kpis[card.key] || {};
         let value;
@@ -156,47 +157,24 @@ const KpiStrip = ({ kpis, period = "daily" }) => {
           footnote = kpi.label || "";
         }
 
-        const allowed = Boolean(card.path && canAccess(card.permission));
-        const handleCardClick = () => {
-          if (allowed) {
-            navigate(card.path);
-          }
-        };
-
+        const target = card.key === "pendingApprovals" && pending ? pending.link : null;
+        const allowed = Boolean(target || (card.path && canAccess(card.permission)));
         const isWarning = card.warnWhenPositive && Number(kpi.value) > 0;
 
         return (
-          <Card
+          <KpiCell
             key={card.key}
-            role={allowed ? "button" : "region"}
-            tabIndex={allowed ? 0 : -1}
-            onClick={handleCardClick}
-            onKeyDown={(e) => {
-              if (allowed && (e.key === "Enter" || e.key === " ")) {
-                e.preventDefault();
-                handleCardClick();
-              }
-            }}
-            contentClassName="p-3"
-            className={cn(
-              "border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-              isWarning ? "border-amber-200" : "border-slate-200",
-              allowed ? "cursor-pointer hover:border-slate-300" : "cursor-default opacity-95"
-            )}
-          >
-            <IconChip icon={card.icon} className={cn(isWarning ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-500", "h-7 w-7")} />
-            <p className="text-[10px] font-semibold text-slate-400 mt-2">{label}</p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5">{value}</p>
-            <div className="flex items-center gap-1.5 mt-1 min-h-4 flex-wrap">
-              <TrendChip pct={kpi.trendPct} />
-              <span className={cn("text-[11px] text-slate-500", isWarning && "text-amber-600 font-medium")}>
-                {footnote}
-              </span>
-            </div>
-          </Card>
+            icon={card.icon}
+            label={label}
+            value={value}
+            trendPct={kpi.trendPct}
+            footnote={footnote}
+            warn={isWarning}
+            onClick={allowed ? () => navigate(target || card.path) : undefined}
+          />
         );
       })}
-    </div>
+    </KpiGrid>
   );
 };
 

@@ -9,7 +9,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { TrendChip } from "@shared/components/dashboard/common";
 import { formatInr } from "@/shared/utils/sellerOrderMoney";
 
@@ -21,7 +21,7 @@ const formatAxis = (v) => {
 };
 
 const Chip = ({ label, pct }) => (
-  <div className="rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2">
+  <div className="flex flex-wrap items-center justify-between gap-x-2">
     <p className="text-[10px] font-semibold text-slate-500">{label}</p>
     <TrendChip pct={pct} suffix="WoW" />
   </div>
@@ -33,14 +33,15 @@ const BusinessGrowthChart = ({ businessGrowth, period = "daily" }) => {
   const subtitle = period === "monthly" ? "Last 30 days" : "Last 7 days";
 
   return (
-    <Card title="Business Growth" subtitle={subtitle} contentClassName="p-4" className="h-full">
-      <div className="grid grid-cols-2 gap-2 mb-4">
+    <Card title="Business Growth" subtitle={subtitle} className="h-full">
+      <div className="grid grid-cols-2 gap-x-4 border-b border-slate-100 pb-1 mb-1">
         <Chip label="GMV Growth" pct={summary.gmvGrowthPct} />
         <Chip label="Order Growth" pct={summary.orderGrowthPct} />
         <Chip label="Seller Growth" pct={summary.sellerGrowthPct} />
         <Chip label="Customer Growth" pct={summary.customerGrowthPct} />
       </div>
-      <div className="h-[220px] w-full">
+      <div className="relative min-h-40 w-full flex-1">
+        <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={series}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -66,6 +67,7 @@ const BusinessGrowthChart = ({ businessGrowth, period = "daily" }) => {
             <Line yAxisId="money" type="monotone" dataKey="revenue" name="Revenue" stroke="#ef4444" strokeWidth={2} dot={false} />
           </LineChart>
         </ResponsiveContainer>
+        </div>
       </div>
     </Card>
   );

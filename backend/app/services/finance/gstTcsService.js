@@ -1,8 +1,7 @@
 import Order from "../../models/order.js";
-import SellerSubscriptionPayment from "../../models/sellerSubscriptionPayment.js";
+import { getSubscriptionIncome } from "./subscriptionIncome.js";
 import Setting from "../../models/setting.js";
 import TaxFilingRecord from "../../models/taxFilingRecord.js";
-import { PAYMENT_STATUS } from "../../constants/payment.js";
 import { roundCurrency } from "../../utils/money.js";
 
 const DEFAULT_COMMISSION_SUBSCRIPTION_GST_RATE = 18; // standard GST slab for services in India
@@ -36,8 +35,6 @@ export async function getGstTcsSummary({ month, from, to } = {}) {
   const range = resolveRange({ month, from, to });
   const orderMatch = { status: { $ne: "cancelled" } };
   if (range) orderMatch.createdAt = range;
-  const subscriptionMatch = { status: PAYMENT_STATUS.CAPTURED };
-  if (range) subscriptionMatch.createdAt = range;
 
   const [orderTotals, subscriptionTotals, settings, filingRecords] = await Promise.all([
     Order.aggregate([
@@ -50,17 +47,14 @@ export async function getGstTcsSummary({ month, from, to } = {}) {
         },
       },
     ]),
-    SellerSubscriptionPayment.aggregate([
-      { $match: subscriptionMatch },
-      { $group: { _id: null, amount: { $sum: "$amount" } } },
-    ]),
+    getSubscriptionIncome(range),
     Setting.findOne({}).lean(),
     month ? TaxFilingRecord.find({ period: month }).sort({ type: 1 }).lean() : [],
   ]);
 
   const gmv = roundCurrency(orderTotals[0]?.gmv || 0);
   const commission = roundCurrency(orderTotals[0]?.commission || 0);
-  const subscriptionIncome = roundCurrency(subscriptionTotals[0]?.amount || 0);
+  const subscriptionIncome = subscriptionTotals.amount;
 
   const gstRatePercent = settings?.commissionSubscriptionGstRatePercent ?? DEFAULT_COMMISSION_SUBSCRIPTION_GST_RATE;
   const tcsRatePercent = settings?.tcsRatePercent ?? 1;

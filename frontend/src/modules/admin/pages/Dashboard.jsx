@@ -25,18 +25,18 @@ import ActivityFeed from "../components/dashboard/ActivityFeed";
 import NewSellerRequests from "../components/dashboard/NewSellerRequests";
 
 const DashboardSkeleton = () => (
-  <div className="ds-section-spacing">
-    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+  <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
       {Array.from({ length: 10 }, (_, i) => (
-        <Skeleton key={i} className="h-32" />
+        <Skeleton key={i} className="h-24" />
       ))}
     </div>
-    <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr_1fr] gap-3">
       <Skeleton className="h-96" />
       <Skeleton className="h-96" />
       <Skeleton className="h-96" />
     </div>
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
       {Array.from({ length: 4 }, (_, i) => (
         <Skeleton key={i} className="h-80" />
       ))}
@@ -141,8 +141,8 @@ const AdminDashboard = () => {
 
   if (loading && !data) {
     return (
-      <div className="ds-section-spacing">
-        <PageHeader title="Platform Overview" description="Complete business intelligence at a glance" />
+      <div className="flex flex-col gap-3">
+        <PageHeader className="!mb-0" title="Platform Overview" description="Complete business intelligence at a glance" />
         <DashboardSkeleton />
       </div>
     );
@@ -151,8 +151,8 @@ const AdminDashboard = () => {
   const cities = data?.cities || [];
 
   return (
-    <div className="ds-section-spacing">
-      <PageHeader
+    <div className="flex flex-col gap-3">
+      <PageHeader className="!mb-0"
         title="Platform Overview"
         description="Complete business intelligence at a glance"
         actions={
@@ -181,7 +181,7 @@ const AdminDashboard = () => {
             <button
               type="button"
               onClick={handleDownloadReport}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-primary hover:text-primary transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-primary hover:text-primary transition-colors shadow-sm"
             >
               <Download className="h-3.5 w-3.5" />
               Download Report
@@ -190,33 +190,33 @@ const AdminDashboard = () => {
         }
       />
 
-      <KpiStrip kpis={data?.kpis} period={period} />
+      <KpiStrip kpis={data?.kpis} approvalCenter={data?.approvalCenter} period={period} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-3">
         <CityWiseSales cityWiseSales={data?.cityWiseSales} period={period} />
         <BusinessGrowthChart businessGrowth={data?.businessGrowth} period={period} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <SellerShopOverview sellerShopOverview={data?.sellerShopOverview} />
         <ApprovalCenter approvalCenter={data?.approvalCenter} />
         <RecentAlerts alerts={data?.alerts} />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
         <OrderStatusDonut orderStatus={data?.orderStatus} />
         <LogisticsOverview logistics={data?.logistics} />
         <TopShops topShops={data?.topShops} />
         <TopCategories topCategories={data?.topCategories} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <FinancialSummary financialSummary={data?.financialSummary} />
         <SettlementOverview settlements={data?.settlements} />
         <CustomerOverview customerOverview={data?.customerOverview} />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-flow-col lg:auto-cols-fr gap-3">
         <SystemHealth systemHealth={data?.systemHealth} />
         <AiInsights aiInsights={data?.aiInsights} />
         <ActivityFeed activityFeed={data?.activityFeed} />

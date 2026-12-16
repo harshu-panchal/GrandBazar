@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { MapPin, Store } from "lucide-react";
 import { customerApi } from "../services/customerApi";
 import { useSeoMeta } from "@core/seo/useSeoMeta";
 
 export default function DiscoverPincodePage() {
   const { citySlug, pincode } = useParams();
-  const navigate = useNavigate();
   const [data, setData] = useState({ stores: [], categories: [], cityName: "" });
   const cityTitle = useMemo(
     () => (data.cityName || String(citySlug || "").replace(/-/g, " ")).trim(),
@@ -15,10 +14,10 @@ export default function DiscoverPincodePage() {
   const canonicalUrl = `${window.location.origin}/discover/${citySlug}/${pincode}`;
 
   useSeoMeta({
-    title: `Delivery in ${pincode} (${cityTitle}) | Grand Bazar`,
-    description: `Explore stores delivering to pincode ${pincode} in ${cityTitle}.`,
+    title: `Delivery in ${pincode} (${cityTitle}) | Zinto`,
+    description: `Explore stores delivering to pincode ${pincode} in ${cityTitle} on Zinto.`,
     canonicalUrl,
-    keywords: [cityTitle, pincode, "delivery", "Grand Bazar"],
+    keywords: [cityTitle, pincode, "delivery", "Zinto"],
     jsonLdId: "discover-pincode",
     jsonLd: {
       "@context": "https://schema.org",
@@ -47,10 +46,10 @@ export default function DiscoverPincodePage() {
       </p>
       <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-4">
         {(data.stores || []).map((store) => (
-          <button
+          <Link
             key={store._id}
-            onClick={() => navigate(store.canonicalPath || `/store/${store._id}`)}
-            className="text-left bg-white border border-slate-200 rounded-xl p-4 hover:shadow-sm"
+            to={store.canonicalPath || `/store/${store._id}`}
+            className="block text-left bg-white border border-slate-200 rounded-xl p-4 hover:shadow-sm"
           >
             <div className="flex items-center gap-2 text-slate-900 font-bold">
               <Store size={16} />
@@ -61,7 +60,7 @@ export default function DiscoverPincodePage() {
               <MapPin size={12} />
               {store.locality || store.city} {store.pincode ? `- ${store.pincode}` : ""}
             </p>
-          </button>
+          </Link>
         ))}
       </div>
     </div>

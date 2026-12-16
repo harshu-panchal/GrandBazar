@@ -1,6 +1,6 @@
 import React from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { inr } from "@shared/components/dashboard/common";
 
 const BREAKDOWN_COLORS = {
@@ -24,20 +24,20 @@ const FinancialSummary = ({ financialSummary }) => {
   const hasBreakdown = breakdown.length > 0;
 
   return (
-    <Card title="Financial Summary" subtitle="This month" contentClassName="p-4" className="h-full">
+    <Card title="Financial Summary" subtitle="This month" className="h-full">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="space-y-3">
+        <div className="space-y-1">
           <Row label="Platform Revenue" value={f.platformRevenue} />
           <Row label="Subscription Revenue" value={f.subscriptionRevenue} />
           <Row label="Commission Revenue" value={f.commissionRevenue} />
           <Row label="Other Income" value={f.otherIncome} />
-          <div className="flex items-center justify-between pt-3 border-t border-slate-200">
-            <span className="text-sm font-bold text-slate-900">Total Revenue</span>
-            <span className="text-base font-extrabold text-emerald-600">{inr(f.totalRevenue)}</span>
+          <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+            <span className="text-sm font-semibold text-slate-900">Total Revenue</span>
+            <span className="text-base font-semibold text-emerald-600">{inr(f.totalRevenue)}</span>
           </div>
         </div>
         <div>
-          <p className="text-[10px] font-bold text-slate-400 mb-2">Revenue Breakdown</p>
+          <p className="text-[10px] font-semibold text-slate-400 mb-2">Revenue Breakdown</p>
           <div className="relative h-[140px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>

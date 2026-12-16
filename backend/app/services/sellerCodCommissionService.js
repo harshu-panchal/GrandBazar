@@ -228,11 +228,19 @@ async function handleCommissionPaymentCaptured(payment) {
   });
 
   // 2. Credit Admin Wallet with received commission
-  await creditWallet({
+  const adminCredit = await creditWallet({
     ownerType: OWNER_TYPE.ADMIN,
     ownerId: null,
     amount: paidAmount,
     bucket: "available",
+  });
+  await createLedgerEntry({
+    walletId: adminCredit?.wallet?._id,
+    actorType: OWNER_TYPE.ADMIN,
+    type: LEDGER_TRANSACTION_TYPE.SELLER_COD_COMMISSION_REMITTED,
+    direction: LEDGER_DIRECTION.CREDIT,
+    amount: paidAmount,
+    description: "COD commission received from seller online",
   });
 
   // 3. Create Ledger Entries
@@ -322,11 +330,19 @@ export async function adminReconcileSellerCommission({ sellerId, amount, notes =
   });
 
   // 2. Credit Admin Wallet
-  await creditWallet({
+  const adminCredit = await creditWallet({
     ownerType: OWNER_TYPE.ADMIN,
     ownerId: null,
     amount: settleAmount,
     bucket: "available",
+  });
+  await createLedgerEntry({
+    walletId: adminCredit?.wallet?._id,
+    actorType: OWNER_TYPE.ADMIN,
+    type: LEDGER_TRANSACTION_TYPE.SELLER_COD_COMMISSION_REMITTED,
+    direction: LEDGER_DIRECTION.CREDIT,
+    amount: settleAmount,
+    description: "COD commission received from seller in cash",
   });
 
   // 3. Record in SellerCodCommissionPayment

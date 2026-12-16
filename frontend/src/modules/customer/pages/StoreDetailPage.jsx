@@ -112,14 +112,15 @@ const StoreDetailPage = () => {
   const canonicalPath = seller ? buildStorePath(seller) : `/store/${slugAndId || ""}`;
   const canonicalUrl = `${window.location.origin}${canonicalPath}`;
 
+  const storeBannersList = (seller?.banners || []).filter(Boolean);
   useSeoMeta({
-    title: seller?.shopName ? `${seller.shopName} | Grand Bazar` : "Store | Grand Bazar",
+    title: seller?.shopName ? `${seller.shopName} | Zinto` : "Store | Zinto",
     description:
       seller?.description ||
-      "Browse local store inventory, ratings, and delivery options on Grand Bazar.",
-    keywords: [seller?.shopName, seller?.category, seller?.city, "Grand Bazar"].filter(Boolean),
+      "Browse local store inventory, ratings, and delivery options on Zinto.",
+    keywords: [seller?.shopName, seller?.category, seller?.city, "Zinto"].filter(Boolean),
     canonicalUrl,
-    ogImage: seller?.banners?.[0] || "",
+    ogImage: storeBannersList[0] || "",
     ogType: "store",
     jsonLdId: "store-page",
     jsonLd: seller
@@ -127,13 +128,13 @@ const StoreDetailPage = () => {
           "@context": "https://schema.org",
           "@type": "Store",
           name: seller.shopName || seller.name || "",
-          description: seller.description || "",
-          image: (seller.banners || []).filter(Boolean),
+          ...(seller.description ? { description: seller.description } : {}),
+          ...(storeBannersList.length > 0 ? { image: storeBannersList } : {}),
           address: {
             "@type": "PostalAddress",
-            addressLocality: seller.locality || "",
-            addressRegion: seller.state || "",
-            postalCode: seller.pincode || "",
+            ...(seller.locality ? { addressLocality: seller.locality } : {}),
+            ...(seller.state ? { addressRegion: seller.state } : {}),
+            ...(seller.pincode ? { postalCode: seller.pincode } : {}),
             addressCountry: "IN",
           },
           aggregateRating:

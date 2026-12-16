@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertTriangle, Info, AlertCircle } from "lucide-react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { timeAgo } from "@shared/components/dashboard/common";
 import { cn } from "@/lib/utils";
 
@@ -20,18 +20,18 @@ const RecentAlerts = ({ alerts }) => {
   const list = alerts || [];
 
   return (
-    <Card title="Recent Alerts" contentClassName="p-4" className="h-full">
+    <Card title="Recent Alerts" className="h-full">
       {list.length === 0 ? (
         <p className="text-xs text-slate-400 text-center py-6">No alerts right now</p>
       ) : (
-        <ul className="space-y-3">
+        <ul tabIndex={0} className="max-h-72 space-y-1 overflow-y-auto">
           {list.map((alert, i) => {
             const Icon = SEVERITY_ICON[alert.severity] || Info;
             return (
               <li key={`${alert.message}-${i}`} className="flex items-start gap-2.5">
                 <div
                   className={cn(
-                    "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
+                    "flex w-4 shrink-0 justify-center !bg-transparent",
                     SEVERITY_CLASS[alert.severity] || SEVERITY_CLASS.info,
                   )}
                 >

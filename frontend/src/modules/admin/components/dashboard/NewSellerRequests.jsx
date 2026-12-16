@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, X, Eye } from "lucide-react";
 import { toast } from "sonner";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import Badge from "@shared/components/ui/Badge";
 import { adminApi } from "../../services/adminApi";
 
@@ -84,7 +84,7 @@ const NewSellerRequests = () => {
       <div className="overflow-x-auto">
         <table className="w-full text-left">
           <thead>
-            <tr className="text-[10px] font-bold text-slate-400 border-b border-slate-100 bg-slate-50/50">
+            <tr className="text-[10px] font-semibold text-slate-400 border-b border-slate-100 bg-slate-50/50">
               <th className="px-4 py-3">Seller</th>
               <th className="px-4 py-3">City</th>
               <th className="px-4 py-3">Requested</th>
@@ -98,13 +98,13 @@ const NewSellerRequests = () => {
           <tbody className="divide-y divide-slate-50">
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-400">
+                <td colSpan={8} className="px-4 py-4 text-center text-xs text-slate-400">
                   Loading…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-400">
+                <td colSpan={8} className="px-4 py-4 text-center text-xs text-slate-400">
                   No pending seller requests
                 </td>
               </tr>

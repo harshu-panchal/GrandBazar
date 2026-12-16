@@ -8,7 +8,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { formatInr } from "@/shared/utils/sellerOrderMoney";
 import { RangeSelect } from "@shared/components/dashboard/common";
 
@@ -18,7 +18,7 @@ const SalesTooltip = ({ active, payload }) => {
   return (
     <div className="bg-slate-900 text-white rounded-lg px-3 py-2 shadow-xl">
       <p className="text-[10px] font-semibold text-slate-300">{point.name}</p>
-      <p className="text-sm font-bold">Sales: ₹{formatInr(point.sales)}</p>
+      <p className="text-sm font-semibold">Sales: ₹{formatInr(point.sales)}</p>
     </div>
   );
 };
@@ -41,9 +41,10 @@ const SalesOverviewChart = ({ salesOverview, range, onRangeChange }) => {
           ]}
         />
       }
-      contentClassName="p-4"
+     
     >
-      <div className="h-[260px] w-full">
+      <div className="relative min-h-44 w-full flex-1">
+        <div className="absolute inset-0">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <defs>
@@ -81,6 +82,7 @@ const SalesOverviewChart = ({ salesOverview, range, onRangeChange }) => {
             />
           </AreaChart>
         </ResponsiveContainer>
+        </div>
       </div>
     </Card>
   );

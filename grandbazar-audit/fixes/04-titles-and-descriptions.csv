@@ -1,0 +1,14 @@
+route,title,meta_description,robots
+/,TO CONFIRM: Grand Bazar - Fresh Grocery Delivery,"Discover nearby stores, categories, offers, and fast doorstep delivery.",index,follow
+/categories,Categories | Grand Bazar,"Browse grocery and daily-essential product categories.",index,follow
+/stores,Local Stores | Grand Bazar,"Explore verified nearby stores for fast local delivery.",index,follow
+/offers,Offers & Deals | Grand Bazar,"Browse active coupons and discount offers.",index,follow
+/about,About Us | Grand Bazar,"Learn how Grand Bazar connects local stores with fast doorstep delivery.",index,follow
+/terms,Terms of Service | Grand Bazar,"Read the terms and conditions for using Grand Bazar.",index,follow
+/privacy,Privacy Policy | Grand Bazar,"Read how Grand Bazar collects, uses, and protects your data.",index,follow
+/return-policy,Return & Refund Policy | Grand Bazar,"Review return, replacement, and refund eligibility.",index,follow
+/become-a-seller,Become a Seller | Grand Bazar,"Partner with Grand Bazar to reach local customers online.",index,follow
+/cart,Cart | Grand Bazar,"Review items in your shopping cart.",noindex,nofollow
+/checkout,Checkout | Grand Bazar,"Complete your order checkout.",noindex,nofollow
+/search,Search | Grand Bazar,"Search products and stores.",noindex,nofollow
+/login,Sign In | Grand Bazar,"Sign in to your account.",noindex,nofollow

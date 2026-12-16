@@ -3,6 +3,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import mongoose from "mongoose";
 import Order from "../app/models/order.js";
+import "../app/models/product.js"; // Order find hooks populate Product
 import Dispute from "../app/models/dispute.js";
 import Complaint from "../app/models/complaint.js";
 import ComplaintItem from "../app/models/complaintItem.js";

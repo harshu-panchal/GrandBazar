@@ -1,6 +1,6 @@
 import React from "react";
 import { Sparkles, AlertTriangle, AlertCircle, Info } from "lucide-react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { cn } from "@/lib/utils";
 
 const SEVERITY_ICON = {
@@ -9,10 +9,10 @@ const SEVERITY_ICON = {
   info: Info,
 };
 
-const SEVERITY_BORDER = {
-  critical: "border-l-red-500",
-  warning: "border-l-amber-500",
-  info: "border-l-sky-500",
+const SEVERITY_TEXT = {
+  critical: "text-red-500",
+  warning: "text-amber-600",
+  info: "text-sky-600",
 };
 
 const AiInsights = ({ aiInsights }) => {
@@ -23,24 +23,21 @@ const AiInsights = ({ aiInsights }) => {
       title="AI Insights & Recommendations"
       subtitle="Rule-based suggestions"
       headerAction={<Sparkles className="h-4 w-4 text-primary" />}
-      contentClassName="p-4"
+     
       className="h-full"
     >
       {list.length === 0 ? (
         <p className="text-xs text-slate-400 text-center py-6">No insights yet</p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-1">
           {list.map((item, i) => {
             const Icon = SEVERITY_ICON[item.severity] || Info;
             return (
               <li
                 key={`${item.message}-${i}`}
-                className={cn(
-                  "flex items-start gap-2.5 pl-3 py-2 border-l-4 rounded-r-lg bg-slate-50/80",
-                  SEVERITY_BORDER[item.severity] || SEVERITY_BORDER.info,
-                )}
+                className="flex items-start gap-2"
               >
-                <Icon className="h-4 w-4 mt-0.5 shrink-0 text-slate-500" />
+                <Icon className={cn("h-4 w-4 mt-0.5 shrink-0", SEVERITY_TEXT[item.severity] || SEVERITY_TEXT.info)} />
                 <p className="text-xs text-slate-700 leading-snug">{item.message}</p>
               </li>
             );

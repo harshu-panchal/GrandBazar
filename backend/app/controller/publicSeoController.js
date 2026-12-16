@@ -63,7 +63,7 @@ export const getPublicProductSeo = async (req, res) => {
     if (!parsed.valid) return handleResponse(res, 400, "Invalid product slug format");
 
     const product = await Product.findById(parsed.id)
-      .select("name slug description mainImage updatedAt createdAt")
+      .select("name slug description mainImage price salePrice customerPrice customerSalePrice stock brand avgRating reviewCount sku updatedAt createdAt")
       .lean();
     if (!product) return handleResponse(res, 404, "Product not found");
     return handleResponse(res, 200, "Public product SEO payload", {
@@ -140,7 +140,8 @@ export const getPublicOfferSeo = async (req, res) => {
 export const getDiscoverCityData = async (req, res) => {
   try {
     const citySlug = String(req.params.citySlug || "").trim().toLowerCase();
-    const cityRegex = new RegExp(`^${citySlug.replace(/-/g, "[\\s-]*")}$`, "i");
+    const escapedCity = citySlug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/-/g, "[\\s-]*");
+    const cityRegex = new RegExp(`^${escapedCity}$`, "i");
     const stores = await Store.find({
       isActive: true,
       isVerified: true,

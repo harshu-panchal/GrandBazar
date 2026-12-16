@@ -31,6 +31,7 @@ import { isStoreOperationallyOpen } from "./deliveryOptionResolver.js";
 import { calculateDistance } from "../utils/helper.js";
 import { buildCheckoutPricingSnapshot } from "./checkoutPricingService.js";
 import { freezeFinancialSnapshot } from "./finance/orderFinanceService.js";
+import { keepSplitDeliveryFee } from "./finance/splitDeliveryFee.js";
 import { debitWallet, creditWallet } from "./finance/walletService.js";
 import { createLedgerEntry } from "./finance/ledgerService.js";
 import { issueCreditNoteAndRefund } from "./orderPriceAdjustmentService.js";
@@ -292,6 +293,7 @@ async function resolveAndRepriceForTargetStore(order, targetStoreId, { session =
   if (!sellerEntry) {
     throw httpError("Unable to price this order against the target store", 400);
   }
+  sellerEntry.breakdown = keepSplitDeliveryFee(order, sellerEntry.breakdown);
 
   const remappedItems = sellerEntry.items.map((item) => ({
     product: item.productId,

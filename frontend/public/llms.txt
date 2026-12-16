@@ -1,0 +1,16 @@
+# Zinto
+
+> Quick-commerce grocery and local store marketplace at https://zinto.in/.
+
+## Public Discovery
+- [Home](https://zinto.in/): Storefront, featured categories, nearby stores
+- [Categories](https://zinto.in/categories): Product categories
+- [Stores](https://zinto.in/stores): Verified local stores
+- [Offers](https://zinto.in/offers): Active deals and coupons
+- [Become a Seller](https://zinto.in/become-a-seller): Merchant onboarding
+
+## Policies
+- [About](https://zinto.in/about)
+- [Terms](https://zinto.in/terms)
+- [Privacy](https://zinto.in/privacy)
+- [Return Policy](https://zinto.in/return-policy)

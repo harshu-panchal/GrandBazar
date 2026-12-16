@@ -1,6 +1,6 @@
 import React from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { cn } from "@/lib/utils";
 import { Stars } from "@shared/components/dashboard/common";
 
@@ -30,7 +30,7 @@ const BusinessHealthScore = ({ healthScore }) => {
   ];
 
   return (
-    <Card title="Business Health Score" contentClassName="p-4">
+    <Card title="Business Health Score">
       <div className="flex items-center gap-5">
         <div className="relative h-[140px] w-[140px] shrink-0">
           <ResponsiveContainer width="100%" height="100%">
@@ -53,10 +53,10 @@ const BusinessHealthScore = ({ healthScore }) => {
             </PieChart>
           </ResponsiveContainer>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <p className="text-2xl font-extrabold" style={{ color }}>
+            <p className="text-2xl font-semibold" style={{ color }}>
               {score === null ? "—" : `${score}%`}
             </p>
-            <p className="text-[10px] font-bold text-slate-500">
+            <p className="text-[10px] font-semibold text-slate-500">
               {label}
             </p>
             <div className="mt-0.5">
@@ -65,11 +65,11 @@ const BusinessHealthScore = ({ healthScore }) => {
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 space-y-2">
+        <div className="flex-1 min-w-0 space-y-1">
           {metrics.map((m) => (
             <div key={m.key} className="flex items-center justify-between gap-2">
               <span className="text-xs text-slate-600 truncate">{m.label}</span>
-              <span className={cn("text-xs font-bold shrink-0", metricValueClass(m.score))}>
+              <span className={cn("text-xs font-semibold shrink-0", metricValueClass(m.score))}>
                 {m.display}
               </span>
             </div>

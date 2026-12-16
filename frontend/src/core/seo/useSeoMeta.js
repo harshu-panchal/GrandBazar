@@ -72,6 +72,21 @@ export function useSeoMeta({
     if (jsonLd) {
       upsertJsonLd(jsonLdId, jsonLd);
     }
+
+    return () => {
+      if (jsonLdId) {
+        const script = document.head.querySelector(`script[data-seo-jsonld="${jsonLdId}"]`);
+        if (script) script.remove();
+      }
+      if (canonicalUrl) {
+        const canonical = document.head.querySelector('link[rel="canonical"]');
+        if (canonical) canonical.remove();
+      }
+      if (robots != null) {
+        const robotsMeta = document.head.querySelector('meta[name="robots"]');
+        if (robotsMeta) robotsMeta.remove();
+      }
+    };
   }, [
     title,
     description,

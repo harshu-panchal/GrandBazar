@@ -182,16 +182,16 @@ const getCachedHomePageData = (location) => {
 const Home = () => {
   const canonicalUrl = `${window.location.origin}/`;
   useSeoMeta({
-    title: "Grand Bazar - Fresh Grocery Delivery",
+    title: "Zinto - Fresh Grocery Delivery",
     description:
-      "Discover nearby stores, categories, offers, and fast doorstep delivery with Grand Bazar.",
+      "Discover nearby stores, categories, offers, and fast doorstep delivery with Zinto.",
     canonicalUrl,
-    keywords: ["quick commerce", "grocery delivery", "nearby stores", "Grand Bazar"],
+    keywords: ["quick commerce", "grocery delivery", "nearby stores", "Zinto"],
     jsonLdId: "home-page",
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "WebSite",
-      name: "Grand Bazar",
+      name: "Zinto",
       url: canonicalUrl,
       potentialAction: {
         "@type": "SearchAction",
@@ -561,6 +561,7 @@ const Home = () => {
 
   return (
     <div className={`min-h-screen pt-[190px] md:pt-[250px] ${(needsLocationSetup || (!hasHydratedLocation || isLoading) || products.length === 0) ? "bg-white" : "bg-[#F5F7F8]"}`}>
+      <h1 className="sr-only">Zinto - Fresh Grocery Delivery</h1>
       <div className={cn("contents", isProductDetailOpen && "hidden md:contents")}>
         <MainLocationHeader categories={categories} activeCategory={activeCategory} onCategorySelect={setActiveCategory} />
       </div>

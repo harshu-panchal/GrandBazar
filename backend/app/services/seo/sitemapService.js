@@ -49,7 +49,14 @@ function toIsoDate(value) {
 
 export async function buildSitemapEntries(origin) {
   const [products, stores, categories] = await Promise.all([
-    Product.find({ status: "active" }).select("slug mainImage updatedAt").lean(),
+    Product.find({
+      status: "active",
+      approvalStatus: "approved",
+      isPublished: true,
+      isHidden: { $ne: true },
+    })
+      .select("slug mainImage updatedAt")
+      .lean(),
     Store.find({ isActive: true, isVerified: true, applicationStatus: "approved" })
       .select("slug banners updatedAt city pincode")
       .lean(),
@@ -75,7 +82,11 @@ export async function buildSitemapEntries(origin) {
   const citySet = new Set();
   const cityPincodeSet = new Set();
   for (const s of stores) {
-    const city = String(s.city || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const city = String(s.city || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
     const pincode = String(s.pincode || "").trim();
     if (!city) continue;
     citySet.add(city);
@@ -95,13 +106,32 @@ export async function buildSitemapEntries(origin) {
     };
   });
 
+  const staticPaths = [
+    "/",
+    "/categories",
+    "/stores",
+    "/offers",
+    "/about",
+    "/terms",
+    "/privacy",
+    "/return-policy",
+    "/become-a-seller",
+  ];
+  const staticEntries = staticPaths.map((p) => ({
+    loc: `${origin}${p}`,
+    lastmod: new Date().toISOString(),
+    image: "",
+  }));
+
   return {
+    pages: chunk(staticEntries),
     products: chunk(productEntries),
     stores: chunk(storeEntries),
     categories: chunk(categoryEntries),
     discoverCity: chunk(discoverCityEntries),
     discoverPincode: chunk(discoverPincodeEntries),
     counts: {
+      pages: staticEntries.length,
       products: productEntries.length,
       stores: storeEntries.length,
       categories: categoryEntries.length,

@@ -680,7 +680,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                     : "pl-72",
             )}>
                 <Topbar onMenuClick={() => setIsSidebarOpen(true)} sidebarMinimized={sidebarMinimized} />
-                <main className={cn("p-4 md:p-6 min-h-screen", (role === "admin" || role === "seller") ? "pt-20 md:pt-24 pb-24 md:pb-6" : "pt-20")}>
+                <main className={cn("p-4 md:p-6 min-h-screen", (role === "admin" || role === "seller") ? "pt-20 md:pt-24 pb-24 md:pb-6" : "pt-20", /^\/(admin|seller)\/?$/.test(location.pathname) && "pt-[68px] md:pt-[76px]")}>
                     <div className="w-full pb-12">
                         {showNotifyBanner && (
                             <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">

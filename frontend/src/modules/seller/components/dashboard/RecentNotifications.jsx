@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, ShoppingBag, CreditCard, AlertTriangle, Star, Info } from "lucide-react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import { cn } from "@/lib/utils";
 import { sellerApi } from "../../services/sellerApi";
 import { ViewAllLink, Skeleton } from "@shared/components/dashboard/common";
@@ -50,21 +50,21 @@ const RecentNotifications = () => {
     <Card
       title="Recent Notifications"
       headerAction={<ViewAllLink onClick={() => navigate("/seller/notifications")} />}
-      contentClassName="p-4"
+     
     >
       {notifications === null ? (
-        <div className="space-y-3">
+        <div className="space-y-1">
           {Array.from({ length: 4 }, (_, i) => (
             <Skeleton key={i} className="h-9" />
           ))}
         </div>
       ) : notifications.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-10 text-center">
+        <div className="flex flex-col items-center justify-center py-4 text-center">
           <Bell className="h-8 w-8 text-slate-300" />
           <p className="text-xs text-slate-500 mt-2">No notifications yet</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-1">
           {notifications.map((n, idx) => {
             const style = TYPE_STYLES[n.type] || TYPE_STYLES.default;
             const Icon = style.icon;
@@ -72,7 +72,7 @@ const RecentNotifications = () => {
               <div key={n._id || idx} className="flex items-start gap-3">
                 <div
                   className={cn(
-                    "h-8 w-8 rounded-lg flex items-center justify-center shrink-0",
+                    "flex w-4 shrink-0 justify-center !bg-transparent",
                     style.chip,
                   )}
                 >

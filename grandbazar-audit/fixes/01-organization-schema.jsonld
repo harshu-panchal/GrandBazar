@@ -1,0 +1,16 @@
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Zinto",
+  "url": "https://zinto.in/",
+  "logo": "https://zinto.in/favicon.png",
+  "sameAs": [
+    "TO CONFIRM: https://www.instagram.com/...",
+    "TO CONFIRM: https://www.linkedin.com/company/..."
+  ],
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "contactType": "customer support",
+    "email": "TO CONFIRM: support@zinto.in"
+  }
+}

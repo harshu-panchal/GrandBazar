@@ -80,7 +80,6 @@ const DeliveryLayout = () => {
   const acceptInFlightRef = useRef(false);
   const didInitialAvailableFetchRef = useRef(false);
   const didInitialNotificationsPollRef = useRef(false);
-  const didInitialLocationSendRef = useRef(false);
   const availableOrdersRequestRef = useRef({ inFlight: false, controller: null });
   const notificationsRequestRef = useRef({ inFlight: false, controller: null });
   const locationRequestRef = useRef({ inFlight: false, controller: null });
@@ -525,25 +524,25 @@ const DeliveryLayout = () => {
   // Real-time location while online — required for seller service-radius matching on new orders
   useEffect(() => {
     if (!user?.isOnline || typeof navigator === "undefined" || !navigator.geolocation) {
-      didInitialLocationSendRef.current = false;
       if (locationRequestRef.current.controller) {
         locationRequestRef.current.controller.abort();
       }
       return undefined;
     }
 
-    if (didInitialLocationSendRef.current) return undefined;
-    didInitialLocationSendRef.current = true;
-
-    navigator.geolocation.getCurrentPosition(
+    const send = () => navigator.geolocation.getCurrentPosition(
       (pos) => {
         postLocationOnce(pos.coords.latitude, pos.coords.longitude);
       },
       () => { },
       { enableHighAccuracy: false, maximumAge: 30000, timeout: 20000 },
     );
+    send();
+    // Heartbeat: a location older than 5 minutes counts as offline on the backend.
+    const intervalId = setInterval(send, 2 * 60 * 1000);
 
     return () => {
+      clearInterval(intervalId);
       if (locationRequestRef.current.controller) {
         locationRequestRef.current.controller.abort();
       }

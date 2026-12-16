@@ -1,6 +1,6 @@
 import React from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 
 const STATUS_COLORS = {
   new: "#8b5cf6",
@@ -18,7 +18,7 @@ const OrderStatusDonut = ({ orderStatus }) => {
   const hasData = chartData.length > 0;
 
   return (
-    <Card title="Order Status" subtitle="Today" contentClassName="p-4">
+    <Card title="Order Status" subtitle="Today">
       <div className="relative h-[170px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
@@ -55,11 +55,11 @@ const OrderStatusDonut = ({ orderStatus }) => {
         </ResponsiveContainer>
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <p className="text-[10px] font-semibold text-slate-500">Total Orders</p>
-          <p className="text-2xl font-bold text-slate-900">{total}</p>
+          <p className="text-2xl font-semibold text-slate-900">{total}</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-4">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 mt-2">
         {breakdown.map((b) => {
           const pct = total > 0 ? Math.round((b.count / total) * 100) : 0;
           return (
@@ -69,7 +69,7 @@ const OrderStatusDonut = ({ orderStatus }) => {
                 style={{ backgroundColor: STATUS_COLORS[b.key] }}
               />
               <span className="text-xs text-slate-600 truncate flex-1">{b.label}</span>
-              <span className="text-xs font-bold text-slate-900">
+              <span className="text-xs font-semibold text-slate-900">
                 {b.count} <span className="font-medium text-slate-400">({pct}%)</span>
               </span>
             </div>

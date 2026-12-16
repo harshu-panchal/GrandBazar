@@ -8,6 +8,8 @@ import { emitNotificationEvent } from "../modules/notifications/notification.emi
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import { validateScheduleSelection } from "./orderSchedulingService.js";
 import { FULFILLMENT_TYPE } from "../constants/orderWorkflow.js";
+import { roundCurrency } from "../utils/money.js";
+import { deliveryFeeFields, sumSplitDeliveryFees } from "./finance/splitDeliveryFee.js";
 
 function nextVersion(order) {
   return Number(order.modificationVersion || 0) + 1;
@@ -305,6 +307,15 @@ export async function createSplitDeliveries({
     });
   }
 
+  if (splits.some((split) => {
+    const fee = Number(split?.additionalDeliveryFee || 0);
+    return !Number.isFinite(fee) || fee < 0;
+  })) {
+    const err = new Error("Additional delivery fee must be zero or a positive amount");
+    err.statusCode = 400;
+    throw err;
+  }
+
   const used = new Set();
   const totalItems = order.items.length;
   const mapped = splits.map((split, idx) => {
@@ -334,7 +345,7 @@ export async function createSplitDeliveries({
       status: "pending",
       deliveryDate: split.deliveryDate || null,
       windowLabel: String(split.windowLabel || "").trim(),
-      additionalDeliveryFee: Number(split.additionalDeliveryFee || 0),
+      additionalDeliveryFee: roundCurrency(split.additionalDeliveryFee || 0),
       trackingLink: "",
     };
   });
@@ -344,26 +355,58 @@ export async function createSplitDeliveries({
     throw err;
   }
 
-  const extraDeliveryFee = mapped.reduce((sum, split) => sum + Number(split.additionalDeliveryFee || 0), 0);
-  const currentDeliveryFee = Number(order.pricing?.deliveryFee || order.paymentBreakdown?.deliveryFeeCharged || 0);
-  const currentGrandTotal = Number(order.paymentBreakdown?.grandTotal || order.pricing?.total || 0);
-  const nextGrandTotal = currentGrandTotal + extraDeliveryFee;
+  const extraDeliveryFee = sumSplitDeliveryFees(mapped);
+  // Only the change against an earlier split plan moves money, so saving again never charges twice.
+  const feeDelta = roundCurrency(extraDeliveryFee - sumSplitDeliveryFees(order.splitDeliveries));
+  const $set = { splitDeliveries: mapped, status: "partial_updated", orderStatus: "partial_updated" };
 
-  const updated = await Order.findOneAndUpdate(
-    { orderId },
-    {
-      $set: {
-        splitDeliveries: mapped,
-        status: "partial_updated",
-        orderStatus: "partial_updated",
-        "pricing.deliveryFee": currentDeliveryFee + extraDeliveryFee,
-        "pricing.total": nextGrandTotal,
-        "paymentBreakdown.deliveryFeeCharged": currentDeliveryFee + extraDeliveryFee,
-        "paymentBreakdown.grandTotal": nextGrandTotal,
+  if (feeDelta !== 0) {
+    let blocked = "";
+    if (order.paymentMode === "ONLINE") {
+      blocked = "This order was paid online, so an extra delivery fee cannot be charged";
+    } else if (
+      ["delivered", "cancelled"].includes(order.orderStatus) ||
+      order.financeFlags?.codMarkedCollected ||
+      order.financeFlags?.sellerPayoutQueued
+    ) {
+      blocked = "The delivery fee cannot be changed after the order is completed or settled";
+    } else if (
+      order.priceAdjustment?.status === "pending" ||
+      order.itemAdditionRequest?.status === "requested"
+    ) {
+      // Approving it would overwrite the totals with a breakdown priced before this fee.
+      blocked = "Resolve the pending order change before adding a delivery fee";
+    }
+    if (blocked) {
+      const err = new Error(blocked);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const breakdown = order.paymentBreakdown || {};
+    const fields = deliveryFeeFields(
+      order.fulfillmentMethod,
+      {
+        grandTotal: breakdown.grandTotal || order.pricing?.total,
+        deliveryFeeCharged: order.pricing?.deliveryFee || breakdown.deliveryFeeCharged,
+        sellerPayoutTotal: breakdown.sellerPayoutTotal,
+        platformLogisticsMargin: breakdown.platformLogisticsMargin,
+        platformTotalEarning: breakdown.platformTotalEarning,
       },
-    },
-    { new: true },
-  );
+      feeDelta,
+    );
+    for (const [key, value] of Object.entries(fields)) $set[`paymentBreakdown.${key}`] = value;
+    $set["pricing.deliveryFee"] = fields.deliveryFeeCharged;
+    $set["pricing.total"] = fields.grandTotal;
+    // Otherwise cash collection already reads grandTotal.
+    if (order.financeFlags?.hasExtraCashDue) {
+      $set["paymentBreakdown.codPendingAmount"] = roundCurrency(
+        Number(breakdown.codPendingAmount || 0) + feeDelta,
+      );
+    }
+  }
+
+  const updated = await Order.findOneAndUpdate({ orderId }, { $set }, { new: true });
 
   await pushTimeline(orderId, {
     type: "split_delivery_created",
@@ -385,8 +428,8 @@ export async function createSplitDeliveries({
  * Deliberately does NOT create a separate per-stage payout — the seller's
  * payout for the whole order is still created once, when the order itself
  * reaches "delivered" (see orderFinanceService.createPendingSellerPayout),
- * which already reflects the split's extra delivery fee via the grandTotal
- * adjustment createSplitDeliveries makes. Splitting the actual payout
+ * which already includes the split's extra delivery fee because
+ * createSplitDeliveries adds it to sellerPayoutTotal for self-delivery. Splitting the actual payout
  * per-stage is a real, separate change to the settlement engine's payment
  * timing that needs its own design pass (double-payment risk if done
  * without care) rather than being bolted on here — this function closes

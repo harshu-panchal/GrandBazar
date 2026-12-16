@@ -301,9 +301,9 @@ const StoresPage = () => {
               <Sparkles size={12} className="animate-pulse" />
               <span>Hyperlocal Shopping</span>
             </div>
-            <h1 className="text-3xl md:text-5xl font-[1000] tracking-tighter leading-none text-slate-900">
+            <h2 className="text-3xl md:text-5xl font-[1000] tracking-tighter leading-none text-slate-900">
               Discover Local <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-rose-500 to-violet-600">Artisans & Shops</span>
-            </h1>
+            </h2>
             <p className="text-slate-600 text-xs md:text-sm font-medium leading-relaxed max-w-2xl">
               Explore hand-picked, verified shops in your neighborhood. Directly browse their products, add to your cart, and support local business with super-fast doorstep deliveries.
             </p>

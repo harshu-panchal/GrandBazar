@@ -13,9 +13,10 @@ import {
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { buildCheckoutPricingSnapshot } from "./checkoutPricingService.js";
 import { freezeFinancialSnapshot } from "./finance/orderFinanceService.js";
+import { keepSplitDeliveryFee } from "./finance/splitDeliveryFee.js";
 import { debitWallet, creditWallet } from "./finance/walletService.js";
 import { createLedgerEntry } from "./finance/ledgerService.js";
-import { OWNER_TYPE, LEDGER_TRANSACTION_TYPE } from "../constants/finance.js";
+import { OWNER_TYPE, LEDGER_TRANSACTION_TYPE, LEDGER_DIRECTION } from "../constants/finance.js";
 import { roundCurrency } from "../utils/money.js";
 import { releaseReservedStockForOrder, reserveStockForItems } from "./stockService.js";
 import { resolveWorkflowStatus } from "./orderWorkflowService.js";
@@ -176,11 +177,20 @@ export async function issueCreditNoteAndRefund(order, deltaAmount, reason, actor
       // credited into at checkout — mirrors reverseOrderFinanceOnCancellation,
       // since this codebase refunds online payments to wallet rather than
       // back through the gateway (no reconciliation integration exists).
-      await debitWallet({
+      const adminDebit = await debitWallet({
         ownerType: OWNER_TYPE.ADMIN,
         ownerId: null,
         amount: refundableNow,
         bucket: "available",
+      });
+      await createLedgerEntry({
+        orderId: order._id,
+        walletId: adminDebit?.wallet?._id,
+        actorType: OWNER_TYPE.ADMIN,
+        type: LEDGER_TRANSACTION_TYPE.REFUND,
+        direction: LEDGER_DIRECTION.DEBIT,
+        amount: refundableNow,
+        description: "Online payment returned to customer wallet after price decrease",
       });
     }
 
@@ -277,6 +287,7 @@ export async function previewOrderPriceAdjustment({ orderId, items, sellerId = n
     err.statusCode = 400;
     throw err;
   }
+  sellerEntry.breakdown = keepSplitDeliveryFee(order, sellerEntry.breakdown);
 
   const newGrandTotal = Number(sellerEntry.breakdown?.grandTotal || 0);
   const delta = Math.round((newGrandTotal - previousGrandTotal) * 100) / 100;
@@ -340,6 +351,7 @@ export async function applyOrderPriceAdjustment({
     err.statusCode = 400;
     throw err;
   }
+  sellerEntry.breakdown = keepSplitDeliveryFee(order, sellerEntry.breakdown);
 
   const newGrandTotal = Number(sellerEntry.breakdown?.grandTotal || 0);
   const delta = Math.round((newGrandTotal - previousGrandTotal) * 100) / 100;
@@ -1000,6 +1012,7 @@ export async function addItemsToOrder({ customerId, orderId, items = [], reason 
     err.statusCode = 400;
     throw err;
   }
+  sellerEntry.breakdown = keepSplitDeliveryFee(order, sellerEntry.breakdown);
 
   const newGrandTotal = Number(sellerEntry.breakdown?.grandTotal || 0);
   const delta = roundCurrency(Math.max(newGrandTotal - previousGrandTotal, 0));

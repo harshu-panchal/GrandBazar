@@ -10,15 +10,15 @@ const OffersPage = () => {
   const canonicalUrl = `${window.location.origin}/offers`;
 
   useSeoMeta({
-    title: "Offers & Deals | Grand Bazar",
-    description: "Explore active coupons, discount codes, and special offers on Grand Bazar.",
+    title: "Offers & Deals | Zinto",
+    description: "Explore active coupons, discount codes, and special offers on Zinto.",
     canonicalUrl,
-    keywords: ["offers", "coupons", "discounts", "Grand Bazar"],
+    keywords: ["offers", "coupons", "discounts", "Zinto"],
     jsonLdId: "offers-page",
     jsonLd: {
       "@context": "https://schema.org",
       "@type": "CollectionPage",
-      name: "Grand Bazar Offers",
+      name: "Zinto Offers",
       url: canonicalUrl,
     },
   });

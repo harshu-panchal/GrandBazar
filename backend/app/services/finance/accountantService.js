@@ -2,7 +2,8 @@ import Order from "../../models/order.js";
 import Payment from "../../models/payment.js";
 import Refund from "../../models/refund.js";
 import Payout from "../../models/payout.js";
-import SellerSubscriptionPayment from "../../models/sellerSubscriptionPayment.js";
+import { getSubscriptionIncome } from "./subscriptionIncome.js";
+import { getOrderSplitCheck, getAdminWalletCheck } from "./reconciliationChecks.js";
 import { getOrCreateWallet } from "./walletService.js";
 import { PAYMENT_STATUS } from "../../constants/payment.js";
 import { PAYOUT_STATUS, PAYOUT_TYPE, OWNER_TYPE, REFUND_MODE } from "../../constants/finance.js";
@@ -48,9 +49,6 @@ export async function getAccountantOverview({ from, to } = {}) {
   const payoutMatch = { status: PAYOUT_STATUS.COMPLETED };
   if (createdAt) payoutMatch.createdAt = createdAt;
 
-  const subscriptionMatch = { status: PAYMENT_STATUS.CAPTURED };
-  if (createdAt) subscriptionMatch.createdAt = createdAt;
-
   const [
     orderTotals,
     orderCount,
@@ -62,6 +60,7 @@ export async function getAccountantOverview({ from, to } = {}) {
     riderPaidTotals,
     subscriptionTotals,
     adminWallet,
+    orderSplit,
   ] = await Promise.all([
     Order.aggregate([
       { $match: orderMatch },
@@ -129,11 +128,9 @@ export async function getAccountantOverview({ from, to } = {}) {
       { $match: { ...payoutMatch, payoutType: PAYOUT_TYPE.DELIVERY_PARTNER } },
       { $group: { _id: null, amount: { $sum: "$amount" } } },
     ]),
-    SellerSubscriptionPayment.aggregate([
-      { $match: subscriptionMatch },
-      { $group: { _id: null, amount: { $sum: "$amount" }, count: { $sum: 1 } } },
-    ]),
+    getSubscriptionIncome(createdAt),
     getOrCreateWallet(OWNER_TYPE.ADMIN, null),
+    getOrderSplitCheck(orderMatch),
   ]);
 
   const orders = orderTotals[0] || {};
@@ -142,33 +139,27 @@ export async function getAccountantOverview({ from, to } = {}) {
   const platformEarning = roundCurrency(orders.platformEarning || 0);
   const commission = roundCurrency(orders.commission || 0);
   const gstCollected = roundCurrency(orders.gstCollected || 0);
-  const subscriptionIncome = roundCurrency(subscriptionTotals[0]?.amount || 0);
-  const gatewayCollected = roundCurrency(gatewayTotals[0]?.amount || 0);
+  const subscriptionIncome = subscriptionTotals.amount;
+  const gatewayCollected = roundCurrency((gatewayTotals[0]?.amount || 0) / 100); // Payment.amount is paise
   const totalRefunds = roundCurrency(refundTotals[0]?.amount || 0);
   const sellerPaid = roundCurrency(sellerPaidTotals[0]?.amount || 0);
   const riderPaid = roundCurrency(riderPaidTotals[0]?.amount || 0);
 
-  // Equation 1 (mock: "Orders = Gateway = Sellers + Revenue + Refunds").
-  // COD orders never appear in `gatewayCollected`, so GMV vs. gateway is
-  // reported as a fact, not forced into a false "match" — only the
-  // seller+revenue+refunds decomposition of GMV is a real identity check.
-  const decomposed = roundCurrency(sellerPayable + platformEarning + totalRefunds);
-  const decompositionDiff = roundCurrency(gmv - decomposed);
-
-  // Equation 2 (mock: "Bank = Settlements − Payouts − Expenses"). There is
-  // no external bank-statement import in this codebase, so "bank" here is
-  // the platform's own admin wallet balance — the closest real number we
-  // have. Expenses (Phase 3) are netted in once that module exists.
-  const expectedWalletBalance = roundCurrency(gatewayCollected - sellerPaid - riderPaid);
-  const actualWalletBalance = roundCurrency(adminWallet.availableBalance || 0);
-  const walletDiff = roundCurrency(actualWalletBalance - expectedWalletBalance);
+  // Check 1 covers the selected period. Check 2 is always all-time: a balance has no date range.
+  const walletCheck = await getAdminWalletCheck(adminWallet);
 
   const mismatches = [];
+  if (orderSplit.unbalancedOrders) {
+    mismatches.push({
+      label: `${orderSplit.unbalancedOrders} order${orderSplit.unbalancedOrders === 1 ? "" : "s"} where seller, platform, rider and tax don't add up to the charge (net difference)`,
+      amount: Math.abs(orderSplit.diff),
+    });
+  }
   const unmatched = unmatchedPayments[0];
   if (unmatched?.count) {
     mismatches.push({
       label: `${unmatched.count} payment${unmatched.count === 1 ? "" : "s"} with no matching order`,
-      amount: roundCurrency(unmatched.amount || 0),
+      amount: roundCurrency((unmatched.amount || 0) / 100),
     });
   }
   const missingRef = refundsMissingRef[0];
@@ -199,10 +190,15 @@ export async function getAccountantOverview({ from, to } = {}) {
       gstCollected,
     },
     reconciliation: {
-      decompositionDiff,
-      isGmvDecompositionClean: Math.abs(decompositionDiff) < 1,
-      walletDiff,
-      isWalletReconciled: Math.abs(walletDiff) < 1,
+      chargedTotal: orderSplit.charged,
+      splitTotal: orderSplit.split,
+      decompositionDiff: orderSplit.diff,
+      unbalancedOrderCount: orderSplit.unbalancedOrders,
+      isGmvDecompositionClean: orderSplit.unbalancedOrders === 0,
+      walletExpected: walletCheck.expected,
+      walletActual: walletCheck.actual,
+      walletDiff: walletCheck.diff,
+      isWalletReconciled: Math.abs(walletCheck.diff) < 1,
       mismatches,
     },
   };

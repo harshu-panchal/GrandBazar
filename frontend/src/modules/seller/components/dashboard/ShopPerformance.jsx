@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Trophy, TrendingUp, TrendingDown } from "lucide-react";
-import Card from "@shared/components/ui/Card";
+import { DashCard as Card } from "@shared/components/dashboard/common";
 import Badge from "@shared/components/ui/Badge";
 import { cn } from "@/lib/utils";
 import { inr, TrendChip, Stars, ViewAllLink } from "@shared/components/dashboard/common";
@@ -9,20 +9,20 @@ import { inr, TrendChip, Stars, ViewAllLink } from "@shared/components/dashboard
 const StatCell = ({ label, children }) => (
   <div>
     <p className="text-[10px] font-semibold text-slate-400">{label}</p>
-    <div className="text-sm font-bold text-slate-900 mt-0.5">{children}</div>
+    <div className="text-sm font-semibold text-slate-900 mt-0.5">{children}</div>
   </div>
 );
 
 const StoreCard = ({ store }) => (
   <div
     className={cn(
-      "rounded-xl border p-4 bg-white transition-shadow hover:shadow-md",
-      store.isCurrent ? "border-primary/40 ring-1 ring-primary/20" : "border-slate-200",
+      "p-3",
+      store.isCurrent && "bg-primary/5",
     )}
   >
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <p className="text-sm font-bold text-slate-900 truncate">{store.name}</p>
+        <p className="text-sm font-semibold text-slate-900 truncate">{store.name}</p>
         {store.locality && (
           <p className="text-[11px] text-slate-500 truncate">{store.locality}</p>
         )}
@@ -32,14 +32,14 @@ const StoreCard = ({ store }) => (
       </Badge>
     </div>
 
-    <div className="grid grid-cols-3 gap-3 mt-4">
+    <div className="grid grid-cols-3 gap-3 mt-2">
       <StatCell label="Sales (Today)">{inr(store.salesToday)}</StatCell>
       <StatCell label="Orders">{store.ordersToday}</StatCell>
       <StatCell label="Pending">
         <span className={cn(store.pending > 0 && "text-amber-600")}>{store.pending}</span>
       </StatCell>
     </div>
-    <div className="grid grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+    <div className="grid grid-cols-3 gap-3 mt-2 pt-2 border-t border-slate-100">
       <StatCell label="Rating">
         {store.rating !== null ? (
           <span className="inline-flex items-center gap-1">
@@ -65,7 +65,7 @@ const HighlightRow = ({ icon: Icon, iconClass, label, value }) => (
     </div>
     <div className="min-w-0">
       <p className="text-[11px] font-semibold text-slate-600">{label}</p>
-      <p className="text-xs font-bold text-slate-900 truncate">{value || "—"}</p>
+      <p className="text-xs font-semibold text-slate-900 truncate">{value || "—"}</p>
     </div>
   </div>
 );
@@ -79,14 +79,15 @@ const ShopPerformance = ({ shopPerformance }) => {
   return (
     <Card
       title={`Shop Performance ${stores.length > 1 ? "(All Stores)" : ""}`}
+      contentClassName="p-0"
       headerAction={<ViewAllLink label="View All Stores" onClick={() => navigate("/seller/stores")} />}
-      contentClassName="p-4"
+     
     >
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 divide-y divide-slate-100 md:grid-cols-2 xl:grid-flow-col xl:grid-cols-none xl:auto-cols-fr xl:divide-x xl:divide-y-0">
         {stores.slice(0, 3).map((store) => (
           <StoreCard key={store.id} store={store} />
         ))}
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+        <div className="space-y-1 p-3">
           <HighlightRow
             icon={Trophy}
             iconClass="bg-amber-100 text-amber-600"
