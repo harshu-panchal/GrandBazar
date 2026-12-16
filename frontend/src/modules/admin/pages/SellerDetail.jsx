@@ -4,6 +4,8 @@ import Card from '@shared/components/ui/Card';
 import Badge from '@shared/components/ui/Badge';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi, unwrapList } from '../services/adminApi';
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import { getLegacyStatusFromOrder, getOrderStatusLabel, getStatusVariant } from '@/shared/utils/orderStatus';
 import {
     ChevronLeft,
@@ -26,8 +28,8 @@ import {
     CheckCircle2,
     XCircle,
     RotateCw,
-    Search,
     Download,
+    Search,
     Plus,
     Trash2,
     Video,
@@ -70,6 +72,7 @@ const SellerDetail = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [orders, setOrders] = useState([]);
+    const { isExporting, exportCsv } = useCsvExport();
     const [sellerProductsList, setSellerProductsList] = useState([]);
     const [isLoadingSellerProducts, setIsLoadingSellerProducts] = useState(false);
     const [sellerProductsPage, setSellerProductsPage] = useState(1);
@@ -245,7 +248,7 @@ const SellerDetail = () => {
             const [detailRes, bmRes, ordersRes] = await Promise.all([
                 adminApi.getActiveSellerById(id),
                 adminApi.getSellerBusinessModel(id).catch(() => null),
-                adminApi.getOrders({ limit: 50 }).catch(() => null),
+                adminApi.getOrders({ sellerId: id, limit: 10 }).catch(() => null),
             ]);
 
             const detail = detailRes?.data?.result;
@@ -347,18 +350,22 @@ const SellerDetail = () => {
             const orderItems = Array.isArray(orderPayload.items)
                 ? orderPayload.items
                 : unwrapList(ordersRes);
-            const storeId = detail?.id || id;
-            setOrders(
-                orderItems
-                    .filter((order) => String(order.seller?._id || order.seller) === String(storeId))
-                    .slice(0, 10),
-            );
+            setOrders(orderItems);
         } catch {
             showToast('Failed to load seller details', 'error');
         } finally {
             setIsLoading(false);
         }
     }, [id, showToast]);
+
+    // Every order of this shop, not only the few listed on the page.
+    const handleExportOrders = () => exportCsv(`shop-orders-${String(id).slice(-6)}`, [
+        ['Order ID', (o) => o.orderId || o._id],
+        ['Date', (o) => exportDate(o.createdAt)],
+        ['Customer', (o) => o.customer?.name],
+        ['Status', (o) => getOrderStatusLabel(o)],
+        ['Amount', (o) => Number(o.pricing?.total || o.paymentBreakdown?.grandTotal || 0)],
+    ], () => fetchAllPages((page, limit) => adminApi.getOrders({ sellerId: id, page, limit })));
 
     useEffect(() => {
         loadSellerData();
@@ -832,7 +839,13 @@ const SellerDetail = () => {
                                                 className="pl-9 pr-4 py-2 bg-slate-50 border-none rounded-xl text-xs font-bold w-40 outline-none ring-1 ring-transparent focus:ring-primary/20"
                                             />
                                         </div>
-                                        <button className="p-2 bg-slate-50 rounded-xl text-slate-400 hover:text-primary transition-colors">
+                                        <button
+                                            onClick={handleExportOrders}
+                                            disabled={isExporting}
+                                            aria-label="Export all orders of this shop"
+                                            title="Export all orders of this shop"
+                                            className="p-2 bg-slate-50 rounded-xl text-slate-400 hover:text-primary transition-colors disabled:opacity-50"
+                                        >
                                             <Download className="h-4 w-4" />
                                         </button>
                                     </div>

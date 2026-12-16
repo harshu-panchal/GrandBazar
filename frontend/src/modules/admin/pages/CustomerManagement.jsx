@@ -5,15 +5,14 @@ import PageHeader from '@shared/components/ui/PageHeader';
 import StatCard from '@shared/components/ui/StatCard';
 import {
     Users,
-    Search,
     Download,
+    Search,
     Eye,
     Edit,
     Phone,
     ShoppingBag,
     MoreVertical,
     UserPlus,
-    RotateCw,
     Activity,
     Loader2
 } from 'lucide-react';
@@ -21,17 +20,19 @@ import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import { toast } from 'sonner';
 
 const CustomerManagement = () => {
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
-    const [isExporting, setIsExporting] = useState(false);
     const [customers, setCustomers] = useState([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [total, setTotal] = useState(0);
+    const { isExporting, exportCsv } = useCsvExport();
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -84,24 +85,29 @@ const CustomerManagement = () => {
         };
     }, [customers, total]);
 
-    const filteredCustomers = useMemo(() => {
-        const safeCustomers = Array.isArray(customers) ? customers : [];
-        return safeCustomers.filter(c => {
-            const matchesSearch = (c.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (c.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (c.phone || '').includes(searchTerm);
-            const matchesStatus = filterStatus === 'all' || c.status === filterStatus;
-            return matchesSearch && matchesStatus;
-        });
-    }, [customers, searchTerm, filterStatus]);
-
-    const handleExport = () => {
-        setIsExporting(true);
-        setTimeout(() => {
-            setIsExporting(false);
-            toast.success('Customer database exported successfully!');
-        }, 1500);
+    const matchesView = (c) => {
+        const matchesSearch = (c.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (c.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (c.phone || '').includes(searchTerm);
+        const matchesStatus = filterStatus === 'all' || c.status === filterStatus;
+        return matchesSearch && matchesStatus;
     };
+
+    const filteredCustomers = useMemo(
+        () => (Array.isArray(customers) ? customers : []).filter(matchesView),
+        [customers, searchTerm, filterStatus],
+    );
+
+    const handleExport = () => exportCsv('customers', [
+        ['Name', (c) => c.name],
+        ['Email', (c) => c.email],
+        ['Phone', (c) => c.phone],
+        ['Status', (c) => c.status],
+        ['Total Orders', (c) => c.totalOrders],
+        ['Total Spent', (c) => c.totalSpent],
+        ['Joined', (c) => exportDate(c.joinedDate)],
+        ['Last Order', (c) => exportDate(c.lastOrderDate)],
+    ], async () => (await fetchAllPages((page, limit) => adminApi.getUsers({ page, limit }))).filter(matchesView));
 
     const getTimeAgo = (date) => {
         if (!date) return 'Never';
@@ -133,7 +139,7 @@ const CustomerManagement = () => {
                             disabled={isExporting}
                             className="ds-btn ds-btn-md bg-white ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50"
                         >
-                            {isExporting ? <RotateCw className="ds-icon-sm animate-spin" /> : <Download className="ds-icon-sm" />}
+                            <Download className="ds-icon-sm" />
                             {isExporting ? 'EXPORTING...' : 'EXPORT'}
                         </button>
                         <button className="ds-btn ds-btn-md bg-primary text-primary-foreground shadow-lg shadow-primary/20">

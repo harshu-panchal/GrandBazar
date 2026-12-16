@@ -87,7 +87,7 @@ export async function getLedgerEntries({
   paymentMode,
   fromDate,
   toDate,
-} = {}) {
+} = {}, { all = false } = {}) {
   const safePage = Math.max(parseInt(page, 10) || 1, 1);
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 25, 1), 200);
   const skip = (safePage - 1) * safeLimit;
@@ -109,14 +109,10 @@ export async function getLedgerEntries({
     }
   }
 
-  const [items, total] = await Promise.all([
-    LedgerEntry.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(safeLimit)
-      .lean(),
-    LedgerEntry.countDocuments(query),
-  ]);
+  const find = LedgerEntry.find(query).sort({ createdAt: -1 });
+  // `all` is for statement exports; it is a separate argument so a query string can't set it.
+  if (!all) find.skip(skip).limit(safeLimit);
+  const [items, total] = await Promise.all([find.lean(), LedgerEntry.countDocuments(query)]);
 
   return {
     items,

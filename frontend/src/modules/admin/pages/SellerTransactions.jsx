@@ -5,6 +5,8 @@ import Badge from '@shared/components/ui/Badge';
 import Modal from '@shared/components/ui/Modal';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import {
@@ -26,7 +28,6 @@ import {
     Wallet,
     Banknote,
     Info,
-    RotateCw,
     ExternalLink,
     ShoppingBag,
     Landmark,
@@ -42,12 +43,12 @@ const SellerTransactions = () => {
     const [filterType, setFilterType] = useState('all');
     const [selectedSeller, setSelectedSeller] = useState('all');
     const [selectedTxn, setSelectedTxn] = useState(null);
-    const [isExporting, setIsExporting] = useState(false);
     const [transactions, setTransactions] = useState([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
+    const { isExporting, exportCsv } = useCsvExport();
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -56,6 +57,48 @@ const SellerTransactions = () => {
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pageSize, searchTerm, filterStatus, filterType, selectedSeller]);
+
+    const mapTransaction = (t) => ({
+        id: t.reference || t._id,
+        orderId: t.order?.orderId || null,
+        date: new Date(t.createdAt).toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        }),
+        seller: t.user?.shopName || t.user?.ownerId?.name || 'Unknown',
+        type: t.type === 'Seller Earning' ? 'sale' :
+            (t.type === 'Withdrawal' || t.type === 'Payout') ? 'payout' :
+                t.type.toLowerCase(),
+        amount: t.amount,
+        commissionRate: t.order?.paymentBreakdown?.lineItems?.[0]?.appliedCommissionValue
+            || t.order?.pricingSnapshot?.categoryCommissionSettings?.[0]?.adminCommissionValue
+            || 0,
+        commissionAmount: t.order?.paymentBreakdown?.adminProductCommissionTotal
+            || t.order?.paymentBreakdown?.lineItems?.reduce?.(
+              (sum, line) => sum + Number(line?.adminProductCommission || 0),
+              0,
+            )
+            || 0,
+        // NOTE: was reading `pricing.tax`, a field that doesn't exist on Order
+        // (the legacy mirror field is `pricing.gst`) — always evaluated to 0.
+        taxAmount: t.order?.paymentBreakdown?.taxTotal || t.order?.pricing?.gst || 0,
+        packagingAmount: t.order?.paymentBreakdown?.packagingChargeAmount || 0,
+        isBulkOrder: Boolean(t.order?.isBulkOrder || t.order?.paymentBreakdown?.isBulkOrder),
+        netPayable: t.amount,
+        status: t.status.toLowerCase(),
+        paymentMethod: t.paymentMethod || 'Wallet',
+        bankDetails: t.user?.accountNumber
+            ? `${t.user.bankName || 'Bank'} · ${t.user.accountNumber} (${t.user.ifsc || 'IFSC N/A'})`
+            : 'N/A',
+        items: t.order?.items?.map(item => ({
+            name: item.product?.name || 'Unknown Item',
+            qty: item.quantity,
+            price: item.price
+        })) || []
+    });
 
     const fetchTransactions = async (requestedPage = 1) => {
         try {
@@ -70,47 +113,7 @@ const SellerTransactions = () => {
             if (res.data.success) {
                 const payload = res.data.result || {};
                 const data = Array.isArray(payload.items) ? payload.items : (res.data.results || []);
-                const mapped = data.map(t => ({
-                    id: t.reference || t._id,
-                    orderId: t.order?.orderId || null,
-                    date: new Date(t.createdAt).toLocaleString('en-IN', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    }),
-                    seller: t.user?.shopName || t.user?.ownerId?.name || 'Unknown',
-                    type: t.type === 'Seller Earning' ? 'sale' :
-                        (t.type === 'Withdrawal' || t.type === 'Payout') ? 'payout' :
-                            t.type.toLowerCase(),
-                    amount: t.amount,
-                    commissionRate: t.order?.paymentBreakdown?.lineItems?.[0]?.appliedCommissionValue
-                        || t.order?.pricingSnapshot?.categoryCommissionSettings?.[0]?.adminCommissionValue
-                        || 0,
-                    commissionAmount: t.order?.paymentBreakdown?.adminProductCommissionTotal
-                        || t.order?.paymentBreakdown?.lineItems?.reduce?.(
-                          (sum, line) => sum + Number(line?.adminProductCommission || 0),
-                          0,
-                        )
-                        || 0,
-                    // NOTE: was reading `pricing.tax`, a field that doesn't exist on Order
-                    // (the legacy mirror field is `pricing.gst`) — always evaluated to 0.
-                    taxAmount: t.order?.paymentBreakdown?.taxTotal || t.order?.pricing?.gst || 0,
-                    packagingAmount: t.order?.paymentBreakdown?.packagingChargeAmount || 0,
-                    isBulkOrder: Boolean(t.order?.isBulkOrder || t.order?.paymentBreakdown?.isBulkOrder),
-                    netPayable: t.amount,
-                    status: t.status.toLowerCase(),
-                    paymentMethod: t.paymentMethod || 'Wallet',
-                    bankDetails: t.user?.accountNumber
-                        ? `${t.user.bankName || 'Bank'} · ${t.user.accountNumber} (${t.user.ifsc || 'IFSC N/A'})`
-                        : 'N/A',
-                    items: t.order?.items?.map(item => ({
-                        name: item.product?.name || 'Unknown Item',
-                        qty: item.quantity,
-                        price: item.price
-                    })) || []
-                }));
+                const mapped = data.map(mapTransaction);
                 setTransactions(mapped);
                 setTotal(typeof payload.total === 'number' ? payload.total : mapped.length);
                 setPage(typeof payload.page === 'number' ? payload.page : requestedPage);
@@ -137,26 +140,38 @@ const SellerTransactions = () => {
         };
     }, [transactions]);
 
-    const filteredTransactions = useMemo(() => {
-        return transactions.filter(t => {
-            const matchesSearch = t.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                (t.orderId && t.orderId.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                t.seller.toLowerCase().includes(searchTerm.toLowerCase());
-            const matchesStatus = filterStatus === 'all' || t.status === filterStatus;
-            const matchesType = filterType === 'all' || t.type === filterType;
-            const matchesSeller = selectedSeller === 'all' || t.seller === selectedSeller;
+    const matchesView = (t) => {
+        const matchesSearch = t.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (t.orderId && t.orderId.toLowerCase().includes(searchTerm.toLowerCase())) ||
+            t.seller.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesStatus = filterStatus === 'all' || t.status === filterStatus;
+        const matchesType = filterType === 'all' || t.type === filterType;
+        const matchesSeller = selectedSeller === 'all' || t.seller === selectedSeller;
 
-            return matchesSearch && matchesStatus && matchesType && matchesSeller;
-        });
-    }, [transactions, searchTerm, filterStatus, filterType, selectedSeller]);
-
-    const handleExport = () => {
-        setIsExporting(true);
-        setTimeout(() => {
-            setIsExporting(false);
-            alert('Financial ledger exported successfully.');
-        }, 1500);
+        return matchesSearch && matchesStatus && matchesType && matchesSeller;
     };
+
+    const filteredTransactions = useMemo(
+        () => transactions.filter(matchesView),
+        [transactions, searchTerm, filterStatus, filterType, selectedSeller],
+    );
+
+    const handleExport = () => exportCsv('shop-transactions', [
+        ['Transaction ID', (t) => t.id],
+        ['Order ID', (t) => t.orderId],
+        ['Date', (t) => t.date],
+        ['Shop', (t) => t.seller],
+        ['Type', (t) => t.type],
+        ['Amount', (t) => t.amount],
+        ['Commission', (t) => t.commissionAmount],
+        ['Tax', (t) => t.taxAmount],
+        ['Packaging', (t) => t.packagingAmount],
+        ['Status', (t) => t.status],
+        ['Payment Method', (t) => t.paymentMethod],
+        ['Bank Details', (t) => t.bankDetails],
+    ], async () => (await fetchAllPages((page, limit) => adminApi.getSellerTransactions({ page, limit })))
+        .map(mapTransaction)
+        .filter(matchesView));
 
     if (loading) {
         return (
@@ -191,7 +206,7 @@ const SellerTransactions = () => {
                         disabled={isExporting}
                         className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm disabled:opacity-50"
                     >
-                        {isExporting ? <RotateCw className="h-4 w-4 animate-spin text-orange-500" /> : <Download className="h-4 w-4" />}
+                        <Download className="h-4 w-4" />
                         {isExporting ? 'Generating Report...' : 'Download Master Ledger'}
                     </button>
                     <button className="flex items-center gap-2 px-5 py-3 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800 transition-all shadow-lg active:scale-95 group">

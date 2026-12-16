@@ -175,9 +175,15 @@ export function buildSellerOrdersQuery({
   startDate,
   endDate,
   storeIds = [],
+  sellerId,
+  customerId,
 }) {
   let base = {};
-  if (role !== "admin") {
+  // Narrowing filters for admins only; everyone else is already scoped to their own stores.
+  if (role === "admin") {
+    if (sellerId) base.seller = toObjectId(sellerId) || sellerId;
+    if (customerId) base.customer = toObjectId(customerId) || customerId;
+  } else {
     if (Array.isArray(storeIds) && storeIds.length > 0) {
       const objectIds = storeIds.map(toObjectId).filter(Boolean);
       base = { seller: objectIds.length === 1 ? objectIds[0] : { $in: objectIds } };
@@ -201,6 +207,8 @@ export async function fetchSellerOrdersPage({
   endDate,
   skip,
   limit,
+  sellerId,
+  customerId,
 }) {
   let storeIds = [];
   if (role !== "admin") {
@@ -233,6 +241,8 @@ export async function fetchSellerOrdersPage({
     startDate,
     endDate,
     storeIds,
+    sellerId,
+    customerId,
   });
 
   const [ordersRaw, total, summaryRows] = await Promise.all([

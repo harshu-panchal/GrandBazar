@@ -5,6 +5,7 @@ import Card from '@shared/components/ui/Card';
 import Badge from '@shared/components/ui/Badge';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
+import { downloadCsvText, fetchAllPages, toCsv } from '@/lib/exportUtils';
 import {
     Search,
     Filter,
@@ -66,77 +67,54 @@ const OrdersList = () => {
     const [reviewingCancelOrderId, setReviewingCancelOrderId] = useState('');
     const [updatingOrderId, setUpdatingOrderId] = useState('');
 
-    const handleCSVExport = () => {
-        setIsExporting(true);
-        try {
-            const headers = ["Order ID", "Customer", "Seller", "Status", "Amount", "Date", "Payment"];
-            const rows = orders.map(o => [
-                o.id,
-                o.customer,
-                o.seller,
-                o.status.toUpperCase(),
-                `₹${o.amount}`,
-                o.date,
-                o.payment
-            ]);
-
-            const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.setAttribute("href", url);
-            link.setAttribute("download", `orders_${status}_${new Date().toISOString().split('T')[0]}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            showToast("CSV Exported successfully", "success");
-        } catch (error) {
-            showToast("Export failed", "error");
-        } finally {
-            setIsExporting(false);
+    const listParams = () => {
+        const params = {};
+        if (status !== 'all') params.status = status;
+        if (searchTerm.trim()) params.search = searchTerm.trim();
+        if (dateRange !== 'All Time') {
+            params.dateFilter = dateRange.toLowerCase().replace(/ /g, '_');
         }
+        return params;
     };
+
+    const formatOrder = (o) => ({
+        id: o.orderId || 'UNSET',
+        shortId: formatOrderId(o),
+        _id: o._id,
+        customer: o.customer?.name || 'Unknown',
+        seller: o.seller?.shopName || 'Unknown',
+        items: o.items?.length || 0,
+        amount: o.pricing?.total || 0,
+        status: getLegacyStatusFromOrder(o),
+        workflowStatus: o.workflowStatus,
+        workflowVersion: o.workflowVersion,
+        cancellationRequestStatus: o.cancellationRequest?.status || 'none',
+        cancellationRequestReason: o.cancellationRequest?.reason || '',
+        returnStatus: o.returnStatus,
+        fulfillmentType: o.fulfillmentType || 'instant',
+        logisticsMode: o.logisticsMode || null,
+        fulfillmentMethod: resolveFulfillmentMethod(o),
+        schedule: o.schedule || null,
+        storeReassignment: getOrderStoreReassignment(o),
+        createdAt: o.createdAt,
+        date: new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+        // payment.method's actual enum is "cash"/"online"/"wallet" (never
+        // the string "cod"), so this check against 'cod' never matched and
+        // every order — COD included — showed as "Digital". paymentMode is
+        // the dedicated top-level "COD"/"ONLINE" field; payment.method is
+        // kept as a fallback for any record missing it.
+        payment: (o.paymentMode === 'COD' || o.payment?.method === 'cash') ? 'COD' : 'Digital',
+    });
 
     const fetchOrders = async (requestedPage = 1) => {
         setIsLoading(true);
         try {
-            const params = { page: requestedPage, limit: pageSize };
-            if (status !== 'all') params.status = status;
-            if (searchTerm.trim()) params.search = searchTerm.trim();
-            if (dateRange !== 'All Time') {
-                params.dateFilter = dateRange.toLowerCase().replace(/ /g, '_');
-            }
+            const params = { ...listParams(), page: requestedPage, limit: pageSize };
             const response = await adminApi.getOrders(params);
             if (response.data.success) {
                 const payload = response.data.result || {};
                 const dbOrders = Array.isArray(payload.items) ? payload.items : (response.data.results || []);
-                const formatted = dbOrders.map(o => ({
-                    id: o.orderId || 'UNSET',
-                    shortId: formatOrderId(o),
-                    _id: o._id,
-                    customer: o.customer?.name || 'Unknown',
-                    seller: o.seller?.shopName || 'Unknown',
-                    items: o.items?.length || 0,
-                    amount: o.pricing?.total || 0,
-                    status: getLegacyStatusFromOrder(o),
-                    workflowStatus: o.workflowStatus,
-                    workflowVersion: o.workflowVersion,
-                    cancellationRequestStatus: o.cancellationRequest?.status || 'none',
-                    cancellationRequestReason: o.cancellationRequest?.reason || '',
-                    returnStatus: o.returnStatus,
-                    fulfillmentType: o.fulfillmentType || 'instant',
-                    logisticsMode: o.logisticsMode || null,
-                    fulfillmentMethod: resolveFulfillmentMethod(o),
-                    schedule: o.schedule || null,
-                    storeReassignment: getOrderStoreReassignment(o),
-                    date: new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
-                    // payment.method's actual enum is "cash"/"online"/"wallet" (never
-                    // the string "cod"), so this check against 'cod' never matched and
-                    // every order — COD included — showed as "Digital". paymentMode is
-                    // the dedicated top-level "COD"/"ONLINE" field; payment.method is
-                    // kept as a fallback for any record missing it.
-                    payment: (o.paymentMode === 'COD' || o.payment?.method === 'cash') ? 'COD' : 'Digital',
-                }));
+                const formatted = dbOrders.map(formatOrder);
                 setOrders(formatted);
                 setSummary({
                     totalOrders: Number(payload.summary?.totalOrders || payload.total || formatted.length || 0),
@@ -285,21 +263,22 @@ const OrdersList = () => {
         ];
     }, [summary]);
 
-    const filteredOrders = useMemo(() => {
-        return safeOrders.filter(order => {
-            const safeLower = (value) => String(value || '').toLowerCase();
-            const query = safeLower(searchTerm);
-            const matchesSearch =
-                safeLower(order.id).includes(query) ||
-                safeLower(order.shortId).includes(query) ||
-                safeLower(order.customer).includes(query) ||
-                safeLower(order.seller).includes(query);
+    const matchesView = (order) => {
+        const safeLower = (value) => String(value || '').toLowerCase();
+        const query = safeLower(searchTerm);
+        const matchesSearch =
+            safeLower(order.id).includes(query) ||
+            safeLower(order.shortId).includes(query) ||
+            safeLower(order.customer).includes(query) ||
+            safeLower(order.seller).includes(query);
 
-            const matchesStatus = adminRouteMatchesOrder(status, order);
+        return matchesSearch && adminRouteMatchesOrder(status, order);
+    };
 
-            return matchesSearch && matchesStatus;
-        });
-    }, [safeOrders, searchTerm, status]);
+    const filteredOrders = useMemo(
+        () => safeOrders.filter(matchesView),
+        [safeOrders, searchTerm, status],
+    );
 
     const getStatusStyles = (status) => {
         switch (String(status || '').toLowerCase()) {
@@ -315,38 +294,28 @@ const OrdersList = () => {
         }
     };
 
-    const handleExport = () => {
-        if (safeOrders.length === 0) {
-            showToast('No data to export', 'warning');
-            return;
+    const handleExport = async () => {
+        setIsExporting(true);
+        try {
+            const raw = await fetchAllPages((page, limit) => adminApi.getOrders({ ...listParams(), page, limit }));
+            const rows = raw.map(formatOrder).filter(matchesView);
+            if (rows.length === 0) {
+                showToast('No data to export', 'warning');
+                return;
+            }
+            const headers = ['Order ID', 'Date', 'Customer', 'Seller', 'Items', 'Amount', 'Status', 'Payment'];
+            const csv = toCsv([
+                headers,
+                ...rows.map((o) => [o.id, new Date(o.createdAt).toLocaleString('en-IN'), o.customer, o.seller, o.items, o.amount, o.status, o.payment]),
+            ]);
+            downloadCsvText(csv, `orders-${status}-${new Date().toISOString().split('T')[0]}.csv`);
+            showToast(`Exported ${rows.length} order(s)`, 'success');
+        } catch (error) {
+            console.error('Order export failed:', error);
+            showToast('Export failed', 'error');
+        } finally {
+            setIsExporting(false);
         }
-
-        const headers = ['Order ID', 'Date', 'Customer', 'Seller', 'Items', 'Amount', 'Status', 'Payment'];
-        const csvContent = [
-            headers.join(','),
-            ...safeOrders.map(o => [
-                String(o.id || ''),
-                String(o.date || '').replace(/,/g, ''),
-                String(o.customer || '').replace(/,/g, ''),
-                String(o.seller || '').replace(/,/g, ''),
-                o.items,
-                o.amount,
-                o.status,
-                o.payment
-            ].join(','))
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        const url = URL.createObjectURL(blob);
-        link.setAttribute('href', url);
-        link.setAttribute('download', `orders-${status}-${new Date().toISOString().split('T')[0]}.csv`);
-        link.style.visibility = 'hidden';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        showToast('Order ledger exported successfully', 'success');
     };
 
     const pageTitle = status === 'all' ? 'All Orders' : status.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -381,6 +350,7 @@ const OrdersList = () => {
                     </button>
                     <button
                         onClick={handleExport}
+                        disabled={isExporting}
                         className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm"
                     >
                         <Download className="h-4 w-4 text-brand-500" />
@@ -467,7 +437,7 @@ const OrdersList = () => {
                     <div className="flex items-center gap-3">
                         {status === 'processed' && (
                             <button
-                                onClick={handleCSVExport}
+                                onClick={handleExport}
                                 disabled={isExporting}
                                 className="flex items-center gap-2 px-4 py-2.5 bg-fuchsia-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-fuchsia-700 transition-all shadow-lg shadow-fuchsia-100 disabled:opacity-50"
                             >

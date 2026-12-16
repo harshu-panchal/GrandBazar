@@ -97,6 +97,14 @@ const ORDERS_GMV_COLUMNS = [
   { header: "Net", key: "net", width: 12 },
 ];
 
+// `requested` is the column picker's "key,key,…", in screen order. It can only
+// narrow `allowed`, so it can't reach a column this role may not see.
+export const pickColumns = (requested, allowed) => {
+  const byKey = new Map(allowed.map((c) => [c.key, c]));
+  const picked = String(requested || "").split(",").map((key) => byKey.get(key)).filter(Boolean);
+  return picked.length ? picked : allowed;
+};
+
 export const exportOrdersGmvController = async (req, res) => {
   try {
     const admin = isOwner(req);
@@ -113,7 +121,7 @@ export const exportOrdersGmvController = async (req, res) => {
     }));
     const buffer = await buildExcelBuffer({
       sheetName: "Orders-GMV",
-      columns: admin ? [...ORDERS_GMV_COLUMNS, ...ADMIN_GMV_COLUMNS] : ORDERS_GMV_COLUMNS,
+      columns: pickColumns(req.query.columns, admin ? [...ORDERS_GMV_COLUMNS, ...ADMIN_GMV_COLUMNS] : ORDERS_GMV_COLUMNS),
       rows,
     });
 

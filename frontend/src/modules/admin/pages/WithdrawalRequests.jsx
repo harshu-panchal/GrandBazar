@@ -16,17 +16,19 @@ import {
     ArrowUpRight,
     CreditCard,
     MoreVertical,
-    Download,
     Eye,
     CheckCircle,
     FileText,
     AlertCircle,
+    Download,
     RotateCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from "../services/adminApi";
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import { toast } from "sonner";
 
 const WithdrawalRequests = () => {
@@ -44,6 +46,7 @@ const WithdrawalRequests = () => {
     const [pageSize, setPageSize] = useState(25);
     const [sellerTotal, setSellerTotal] = useState(0);
     const [deliveryTotal, setDeliveryTotal] = useState(0);
+    const { isExporting, exportCsv } = useCsvExport();
 
     const fetchData = async (sellerPageNum = 1, deliveryPageNum = 1) => {
         try {
@@ -125,6 +128,31 @@ const WithdrawalRequests = () => {
         });
     }, [activeTab, sellerRequests, deliveryRequests, searchTerm, filterStatus]);
 
+    // Every shop and delivery request, whatever tab or filter is on screen.
+    const handleExport = () => exportCsv('withdrawal-requests', [
+        ['Requester Type', (r) => r.requesterType],
+        ['Name', (r) => r.user?.shopName || r.user?.name],
+        ['Phone', (r) => r.user?.ownerId?.phone || r.user?.phone],
+        ['Amount', (r) => Math.abs(Number(r.amount) || 0)],
+        ['Status', (r) => r.status],
+        ['Requested On', (r) => exportDate(r.createdAt)],
+        ['Reference', (r) => r.reference || r._id],
+        ['Account Holder', (r) => r.user?.accountHolder],
+        // One labelled text cell, so Excel keeps every digit of the account number.
+        ['Bank Details', (r) => (r.user?.accountNumber
+            ? `${r.user.bankName || 'Bank'} A/c ${r.user.accountNumber} (${r.user.ifsc || 'IFSC N/A'})`
+            : '')],
+    ], async () => {
+        const [shops, riders] = await Promise.all(
+            [adminApi.getSellerWithdrawals, adminApi.getDeliveryWithdrawals]
+                .map((fetcher) => fetchAllPages((page, limit) => fetcher({ page, limit }))),
+        );
+        return [
+            ...shops.map((r) => ({ ...r, requesterType: 'Shop' })),
+            ...riders.map((r) => ({ ...r, requesterType: 'Delivery Partner' })),
+        ];
+    });
+
     const handleAction = (type, request) => {
         setActionModal({ isOpen: true, type, request });
     };
@@ -164,9 +192,13 @@ const WithdrawalRequests = () => {
                     >
                         <RotateCw className={cn("h-4 w-4", loading && "animate-spin")} />
                     </button>
-                    <button className="flex items-center gap-2 px-4 py-2.5 bg-white ring-1 ring-slate-200 text-slate-600 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm">
+                    <button
+                        onClick={handleExport}
+                        disabled={isExporting}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-white ring-1 ring-slate-200 text-slate-600 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm disabled:opacity-50"
+                    >
                         <Download className="h-4 w-4" />
-                        EXPORT ALL
+                        {isExporting ? 'EXPORTING...' : 'EXPORT ALL'}
                     </button>
                 </div>
             </div>

@@ -22,6 +22,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BlurFade } from "@/components/ui/blur-fade";
 import { sellerApi } from "../services/sellerApi";
 import { toast } from "sonner";
+import { downloadCsvText, toCsv } from "@/lib/exportUtils";
 import { useSellerEarnings } from "../context/SellerEarningsContext";
 import Pagination from "@shared/components/ui/Pagination";
 
@@ -68,25 +69,17 @@ const Withdrawals = () => {
 
     const handleDownloadReceipt = (item) => {
         const id = item.id || item.ref || item.reference || 'withdrawal';
-        const lines = [];
-        lines.push('Withdrawal Receipt');
-        lines.push(`ID,${id}`);
-        lines.push(`Status,${item.status ?? ''}`);
-        lines.push(`Date,${item.date ?? ''}`);
-        lines.push(`Time,${item.time ?? ''}`);
-        lines.push(`Amount,₹${Math.abs(item.amount ?? 0).toLocaleString()}`);
-        lines.push(`Method,${item.customer ?? 'Bank Transfer'}`);
-        if (item.reason) {
-            lines.push(`Reason,${item.reason}`);
-        }
-        const csvContent = lines.join('\n');
-        const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `withdrawal-receipt-${id}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
+        const lines = [
+            ['Withdrawal Receipt'],
+            ['ID', id],
+            ['Status', item.status],
+            ['Date', item.date],
+            ['Time', item.time],
+            ['Amount', `₹${Math.abs(item.amount ?? 0).toLocaleString()}`],
+            ['Method', item.customer ?? 'Bank Transfer'],
+        ];
+        if (item.reason) lines.push(['Reason', item.reason]);
+        downloadCsvText(toCsv(lines), `withdrawal-receipt-${id}.csv`);
         toast.success('Receipt downloaded');
     };
 

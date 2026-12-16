@@ -2,8 +2,13 @@ import { getLedgerEntries } from "./ledgerService.js";
 
 function escapeCsv(value) {
   if (value == null) return "";
-  const text = String(value).replace(/"/g, "\"\"");
-  if (text.includes(",") || text.includes("\n") || text.includes("\"")) {
+  let text = String(value);
+  // Text starting like a formula is prefixed with ' so Excel does not run it.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text) && !/^[+-]?\d+(\.\d+)?%?$/.test(text)) {
+    text = `'${text}`;
+  }
+  text = text.replace(/"/g, "\"\"");
+  if (/[",\n\r]/.test(text)) {
     return `"${text}"`;
   }
   return text;
@@ -48,11 +53,8 @@ export function buildLedgerCsv(entries = []) {
 }
 
 export async function exportFinanceStatement(filters = {}) {
-  const ledger = await getLedgerEntries({
-    ...filters,
-    page: 1,
-    limit: Math.min(Number(filters.limit) || 1000, 10000),
-  });
+  // A statement must hold every matching entry: a capped one looks complete and isn't.
+  const ledger = await getLedgerEntries(filters, { all: true });
 
   return {
     fileName: `finance_statement_${new Date().toISOString().slice(0, 10)}.csv`,

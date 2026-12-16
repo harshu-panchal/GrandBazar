@@ -55,6 +55,17 @@ describe("orderQueryService", () => {
     jest.clearAllMocks();
   });
 
+  test("buildSellerOrdersQuery narrows by shop and customer for admins only", () => {
+    const shop = "507f1f77bcf86cd799439011";
+    const customer = "507f1f77bcf86cd799439012";
+    const admin = buildSellerOrdersQuery({ role: "admin", sellerId: shop, customerId: customer });
+    expect(String(admin.seller)).toBe(shop);
+    expect(String(admin.customer)).toBe(customer);
+
+    const seller = buildSellerOrdersQuery({ role: "seller", storeIds: [customer], sellerId: shop });
+    expect(String(seller.seller)).toBe(customer);
+  });
+
   test("buildSellerOrdersQuery maps sidebar status values and date range", () => {
     const query = buildSellerOrdersQuery({
       role: "seller",

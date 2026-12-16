@@ -45,6 +45,7 @@ import ShimmerButton from "@/components/ui/shimmer-button";
 import Modal from "@shared/components/ui/Modal";
 import { sellerApi } from "../services/sellerApi";
 import { toast } from "sonner";
+import { csvCell, downloadCsvText } from "@/lib/exportUtils";
 
 
 const Analytics = () => {
@@ -206,10 +207,6 @@ const Analytics = () => {
     if (isExporting) return;
     setIsExporting(true);
     try {
-      const escapeCsv = (v) => {
-        const s = String(v ?? "").replace(/"/g, '""');
-        return /[",\n\r]/.test(s) ? `"${s}"` : s;
-      };
       const lines = [];
       lines.push("Analytics Report");
       lines.push(`Generated,${new Date().toISOString()}`);
@@ -227,7 +224,7 @@ const Analytics = () => {
         ["New Customers", "newCustomers"],
         ["Returning Customers", "returningCustomers"],
       ].forEach(([label, key]) => {
-        lines.push(`${escapeCsv(label)},${escapeCsv(ov[key] ?? "—")}`);
+        lines.push(`${csvCell(label)},${csvCell(ov[key] ?? "—")}`);
       });
       lines.push("");
 
@@ -236,7 +233,7 @@ const Analytics = () => {
         lines.push("Sales Trend");
         lines.push("Period,Sales,Orders,Customers");
         trend.forEach((d) => {
-          lines.push(`${escapeCsv(d.name)},${escapeCsv(d.sales)},${escapeCsv(d.orders)},${escapeCsv(d.customers)}`);
+          lines.push(`${csvCell(d.name)},${csvCell(d.sales)},${csvCell(d.orders)},${csvCell(d.customers)}`);
         });
         lines.push("");
       }
@@ -246,7 +243,7 @@ const Analytics = () => {
         lines.push("Top Products");
         lines.push("Product,Sales,Revenue,Trend %");
         top.forEach((p) => {
-          lines.push(`${escapeCsv(p.name)},${escapeCsv(p.sales)},${escapeCsv(p.revenue)},${escapeCsv(p.trend)}`);
+          lines.push(`${csvCell(p.name)},${csvCell(p.sales)},${csvCell(p.revenue)},${csvCell(p.trend)}`);
         });
         lines.push("");
       }
@@ -256,7 +253,7 @@ const Analytics = () => {
         lines.push("Category Mix");
         lines.push("Category,Volume");
         cat.forEach((c) => {
-          lines.push(`${escapeCsv(c.subject)},${escapeCsv(c.A)}`);
+          lines.push(`${csvCell(c.subject)},${csvCell(c.A)}`);
         });
         lines.push("");
       }
@@ -266,18 +263,11 @@ const Analytics = () => {
         lines.push("Traffic Sources");
         lines.push("Source,Value");
         traffic.forEach((t) => {
-          lines.push(`${escapeCsv(t.name)},${escapeCsv(t.value)}`);
+          lines.push(`${csvCell(t.name)},${csvCell(t.value)}`);
         });
       }
 
-      const csvContent = lines.join("\n");
-      const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `analytics-report-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadCsvText(lines.join("\n"), `analytics-report-${new Date().toISOString().slice(0, 10)}.csv`);
       toast.success("Report downloaded successfully!");
     } catch (e) {
       console.error(e);

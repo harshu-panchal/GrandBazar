@@ -223,7 +223,7 @@ const OrdersGmv = () => {
 
   const handleExport = () => {
     exportBlob(
-      () => adminApi.exportOrdersGmv({ ...filters, tab }),
+      () => adminApi.exportOrdersGmv({ ...filters, tab, columns: visible.map((c) => c.key).join(",") }),
       `orders-gmv_${new Date().toISOString().slice(0, 10)}.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );

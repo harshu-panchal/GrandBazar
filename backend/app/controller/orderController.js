@@ -2866,6 +2866,8 @@ export const getSellerOrders = async (req, res) => {
       endDate,
       skip,
       limit,
+      sellerId: req.query.sellerId,
+      customerId: req.query.customerId,
     });
 
 

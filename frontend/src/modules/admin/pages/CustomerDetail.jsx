@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { adminApi } from '../services/adminApi';
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import Card from '@shared/components/ui/Card';
 import Badge from '@shared/components/ui/Badge';
 import {
@@ -52,6 +54,7 @@ const CustomerDetail = () => {
     const [customer, setCustomer] = useState(null);
     const [loading, setLoading] = useState(true);
     const [orders, setOrders] = useState([]);
+    const { isExporting, exportCsv } = useCsvExport();
 
     const [editForm, setEditForm] = useState({ name: '', email: '', phone: '' });
 
@@ -151,10 +154,6 @@ const CustomerDetail = () => {
         showToast('Internal CRM notes updated', 'info');
     };
 
-    const handleExportCSV = () => {
-        showToast('Archive export initiated. CSV will be ready shortly.', 'info');
-    };
-
 
     const safeOrders = useMemo(
         () => (Array.isArray(orders) ? orders : []),
@@ -167,6 +166,19 @@ const CustomerDetail = () => {
             (o.status || '').toLowerCase().includes(orderSearch.toLowerCase())
         ).slice(0, visibleOrders);
     }, [safeOrders, orderSearch, visibleOrders]);
+
+    const handleExportCSV = () => exportCsv(`customer-orders-${String(id).slice(-6)}`, [
+        ['Order ID', (o) => o.orderId],
+        ['Date', (o) => exportDate(o.createdAt)],
+        ['Shop', (o) => o.seller?.shopName],
+        ['Items', (o) => o.items?.length || 0],
+        ['Amount', (o) => o.pricing?.total || 0],
+        ['Status', (o) => o.status],
+    ], async () => {
+        const all = await fetchAllPages((page, limit) => adminApi.getOrders({ customerId: id, page, limit }));
+        const term = orderSearch.toLowerCase();
+        return all.filter((o) => `${o.orderId} ${o.status}`.toLowerCase().includes(term));
+    });
 
     if (loading) {
         return (
@@ -370,9 +382,10 @@ const CustomerDetail = () => {
                                 </div>
                                 <button
                                     onClick={handleExportCSV}
-                                    className="text-[10px] font-black text-brand-600 uppercase hover:underline"
+                                    disabled={isExporting}
+                                    className="text-[10px] font-black text-brand-600 uppercase hover:underline disabled:opacity-50"
                                 >
-                                    Export CSV
+                                    {isExporting ? 'Exporting...' : 'Export CSV'}
                                 </button>
                             </div>
                         </div>

@@ -127,6 +127,38 @@ const DeliveryFunds = () => {
         }
     };
 
+    const downloadReceipt = async (txn) => {
+        try {
+            const { default: jsPDF } = await import('jspdf');
+            const doc = new jsPDF();
+            doc.setFontSize(18);
+            doc.text('Delivery Transaction Receipt', 20, 24);
+            doc.setFontSize(10);
+            let y = 40;
+            [
+                ['Reference', txn.referenceId || txn._id],
+                ['Delivery Partner', `${txn.riderName} (${txn.riderId})`],
+                ['Type', txn.type],
+                // The built-in PDF font has no rupee sign.
+                ['Amount', `Rs. ${txn.amount.toLocaleString('en-IN')}`],
+                ['Status', txn.status.toUpperCase()],
+                ['Date', txn.dateTime],
+                ['Payment Method', txn.paymentMethod],
+                ['Account', txn.accountInfo],
+            ].forEach(([label, value]) => {
+                // Some locales put a narrow no-break space in times, which the font cannot draw.
+                const lines = doc.splitTextToSize(String(value || '-').replace(/\u202f/g, ' '), 120);
+                doc.text(`${label}:`, 20, y);
+                doc.text(lines, 70, y);
+                y += 8 * lines.length;
+            });
+            doc.save(`delivery-receipt-${String(txn.referenceId || txn._id).replace(/[^\w-]/g, '-')}.pdf`);
+        } catch (error) {
+            console.error('Receipt generation failed:', error);
+            toast.error('Failed to download receipt');
+        }
+    };
+
     const filteredTransfers = useMemo(() => {
         return transfers.filter(tx => {
             const matchesSearch = tx.riderName.toLowerCase().includes(searchTerm.toLowerCase()) || tx.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -434,7 +466,10 @@ const DeliveryFunds = () => {
                                 </div>
 
                                 <div className="mt-10 flex gap-4">
-                                    <button className="flex-1 py-4.5 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95 transition-all">
+                                    <button
+                                        onClick={() => downloadReceipt(viewingTxn)}
+                                        className="flex-1 py-4.5 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl active:scale-95 transition-all"
+                                    >
                                         Download Receipt
                                     </button>
                                     <button className="p-4.5 bg-slate-100 text-slate-600 rounded-2xl hover:bg-slate-200 transition-all">

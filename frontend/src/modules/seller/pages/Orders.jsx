@@ -44,6 +44,7 @@ import { onSellerOrderNew, onOrderStatusUpdate } from "@core/services/orderSocke
 import { getProductImageUrl, handleProductImageError } from "@/core/utils/imageUtils";
 import { optimizeProofImage } from "@/core/utils/imageCompression";
 import { formatOrderId } from "@/shared/utils/orderId";
+import { downloadCsvText, fetchAllPages, toCsv } from "@/lib/exportUtils";
 import { useSearchParams } from "react-router-dom";
 import OrderReviewsPanel from '@shared/components/reviews/OrderReviewsPanel';
 import GuestCourierAssignmentPanel from '../components/GuestCourierAssignmentPanel';
@@ -449,6 +450,7 @@ const Orders = () => {
     const { showToast } = useToast();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(20);
+    const [isExporting, setIsExporting] = useState(false);
     const [total, setTotal] = useState(0);
     const hasMountedRef = useRef(false);
 
@@ -495,16 +497,21 @@ const Orders = () => {
         'Cancelled': 'cancelled',
     };
 
+    const listParams = () => {
+        const params = {};
+        if (startDate) params.startDate = startDate;
+        if (endDate) params.endDate = endDate;
+        const backendStatus = TAB_TO_BACKEND_STATUS[activeTab];
+        if (backendStatus) params.status = backendStatus;
+        return params;
+    };
+
     const fetchOrders = async (requestedPage = 1, showPageLoader = false) => {
         try {
             if (showPageLoader) {
                 setLoading(true);
             }
-            const params = { page: requestedPage };
-            if (startDate) params.startDate = startDate;
-            if (endDate) params.endDate = endDate;
-            const backendStatus = TAB_TO_BACKEND_STATUS[activeTab];
-            if (backendStatus) params.status = backendStatus;
+            const params = { ...listParams(), page: requestedPage };
 
             const response = await sellerApi.getOrders(params);
 
@@ -652,19 +659,22 @@ const Orders = () => {
         [orders]
     );
 
-    const filteredOrders = useMemo(() => {
-        return safeOrders.filter(order => {
-            const matchesSearch = order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                order.customer.name.toLowerCase().includes(searchTerm.toLowerCase());
-            const statusToMatch = activeTab === 'Out for Delivery'
-                ? 'out_for_delivery'
-                : activeTab === 'Handed over to logistics'
-                    ? 'handed_over_to_logistics'
-                : activeTab.toLowerCase();
-            const matchesTab = activeTab === 'All' || order.status.toLowerCase() === statusToMatch;
-            return matchesSearch && matchesTab;
-        });
-    }, [safeOrders, searchTerm, activeTab]);
+    const matchesView = (order) => {
+        const matchesSearch = order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            order.customer.name.toLowerCase().includes(searchTerm.toLowerCase());
+        const statusToMatch = activeTab === 'Out for Delivery'
+            ? 'out_for_delivery'
+            : activeTab === 'Handed over to logistics'
+                ? 'handed_over_to_logistics'
+            : activeTab.toLowerCase();
+        const matchesTab = activeTab === 'All' || order.status.toLowerCase() === statusToMatch;
+        return matchesSearch && matchesTab;
+    };
+
+    const filteredOrders = useMemo(
+        () => safeOrders.filter(matchesView),
+        [safeOrders, searchTerm, activeTab],
+    );
 
     const visiblePendingOrderIds = useMemo(() => {
         return filteredOrders
@@ -1670,40 +1680,35 @@ const Orders = () => {
         }
     };
 
-    const exportOrders = () => {
-        const data = filteredOrders;
-        if (!data.length) {
-            showToast("No orders to export", "warning");
-            return;
+    const exportOrders = async () => {
+        setIsExporting(true);
+        try {
+            const raw = await fetchAllPages((page, limit) => sellerApi.getOrders({ ...listParams(), page, limit }));
+            const data = raw.map(formatSellerOrder).filter(matchesView);
+            if (!data.length) {
+                showToast("No orders to export", "warning");
+                return;
+            }
+            const headers = ["Order ID", "Customer", "Phone", "Date", "Time", "Your Earnings (₹)", "Status", "Address", "Payment"];
+            const rows = data.map((o) => [
+                o.id,
+                o.customer?.name,
+                o.customer?.phone,
+                o.date,
+                o.time,
+                o.total,
+                o.status,
+                o.address,
+                o.payment,
+            ]);
+            downloadCsvText(toCsv([headers, ...rows]), `orders-export-${new Date().toISOString().slice(0, 10)}.csv`);
+            showToast(`Exported ${data.length} order(s) as CSV`, "success");
+        } catch (error) {
+            console.error("Order export failed:", error);
+            showToast("Failed to export orders", "error");
+        } finally {
+            setIsExporting(false);
         }
-        const escapeCsv = (v) => {
-            const s = String(v ?? "").replace(/"/g, '""');
-            return /[",\n\r]/.test(s) ? `"${s}"` : s;
-        };
-        const headers = ["Order ID", "Customer", "Phone", "Date", "Time", "Your Earnings (₹)", "Status", "Address", "Payment"];
-        const rows = data.map((o) => [
-            o.id,
-            o.customer?.name ?? "",
-            o.customer?.phone ?? "",
-            o.date,
-            o.time,
-            o.total,
-            o.status,
-            o.address ?? "",
-            o.payment ?? "",
-        ]);
-        const csvContent = [
-            headers.map(escapeCsv).join(","),
-            ...rows.map((row) => row.map(escapeCsv).join(",")),
-        ].join("\n");
-        const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `orders-export-${new Date().toISOString().slice(0, 10)}.csv`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast(`Exported ${data.length} order(s) as CSV`, "success");
     };
 
     return (
@@ -1721,11 +1726,12 @@ const Orders = () => {
                     <div className="flex gap-2 flex-shrink-0">
                         <Button
                             onClick={exportOrders}
+                            disabled={isExporting}
                             variant="outline"
                             className="flex items-center space-x-1.5 sm:space-x-2 px-3 py-2 sm:px-5 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold text-slate-600 bg-white hover:bg-slate-50 border-slate-200"
                         >
                             <HiOutlinePrinter className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                            <span className="hidden sm:inline">EXPORT ALL</span>
+                            <span className="hidden sm:inline">{isExporting ? "EXPORTING..." : "EXPORT ALL"}</span>
                         </Button>
                         <ShimmerButton
                             onClick={() => setIsQuickViewModalOpen(true)}

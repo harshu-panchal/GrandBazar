@@ -23,6 +23,7 @@ import { BlurFade } from "@/components/ui/blur-fade";
 import ShimmerButton from "@/components/ui/shimmer-button";
 import { toast } from "sonner";
 import { exportToCSV } from "@/lib/exportUtils";
+import { earningAmount } from "../utils/earningAmount";
 import { useSellerEarnings } from "../context/SellerEarningsContext";
 import { useStoreContext } from "../context/StoreContext";
 import { sellerApi } from "../services/sellerApi";
@@ -274,7 +275,6 @@ const Earnings = () => {
                   return;
                 }
                 const exportData = filteredLedger.map((txn) => {
-                  const earningVal = Number(txn.sellerPayout || txn.orderTotal || txn.amount || 0);
                   return {
                     date: txn.date ?? "",
                     time: txn.time ?? "",
@@ -283,7 +283,7 @@ const Earnings = () => {
                     phone: txn.customerPhone || "",
                     email: txn.customerEmail || "",
                     items: txn.itemsSummary || "",
-                    earning: earningVal,
+                    earning: earningAmount(txn),
                     isBulkOrder: txn.isBulkOrder ? "Yes" : "No",
                     type: txn.type ?? "",
                     status: txn.status ?? "",
@@ -561,21 +561,15 @@ const Earnings = () => {
                         )}
                       </td>
                       <td className="px-4 py-4 sm:px-6 whitespace-nowrap align-top sm:text-left text-right" data-label="Your Earning">
-                        {row.orderId ? (
-                          <p className="text-sm font-black text-emerald-600">
-                            +{formatMoney(row.sellerPayout > 0 ? row.sellerPayout : (row.orderTotal > 0 ? row.orderTotal : Math.abs(Number(row.amount || 0))))}
-                          </p>
-                        ) : (
-                          <p
-                            className={cn(
-                              "text-sm font-black",
-                              Number(row.amount) < 0 ? "text-rose-600" : "text-emerald-600",
-                            )}
-                          >
-                            {Number(row.amount) < 0 ? "-" : "+"}
-                            {formatMoney(Math.abs(Number(row.amount || 0)))}
-                          </p>
-                        )}
+                        <p
+                          className={cn(
+                            "text-sm font-black",
+                            earningAmount(row) < 0 ? "text-rose-600" : "text-emerald-600",
+                          )}
+                        >
+                          {earningAmount(row) < 0 ? "-" : "+"}
+                          {formatMoney(Math.abs(earningAmount(row)))}
+                        </p>
                       </td>
                       <td className="px-4 py-4 sm:px-6 whitespace-nowrap align-top sm:text-left text-right" data-label="Payment">
                         <p className="text-xs font-bold text-slate-700 capitalize">

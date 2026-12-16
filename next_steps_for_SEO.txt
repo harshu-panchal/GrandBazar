@@ -1,0 +1,41 @@
+Here is the exact order of what to do next:
+
+  1. Trigger Indexing Today (15 mins)
+
+  • Google Search Console (search.google.com/search-console):
+      1. Verify domain property zinto.in (DNS TXT record).
+      2. Submit https://zinto.in/sitemap.xml under Sitemaps.
+      3. Run URL Inspection -> Request Indexing on https://zinto.in/, /stores, /categories, /about, and 2–3 key store/city
+      pages.
+  • Bing Webmaster Tools: Import from GSC or submit https://zinto.in/sitemap.xml (Bing also feeds ChatGPT Search / Copilot).
+
+  2. Establish Your Brand Entity (Organization + Google Business Profile)
+
+  • Notice Zinto Labs has the Knowledge Panel on the right in your screenshot because of a Google Business Profile and off-
+  site entity links.
+  • Create/verify a Google Business Profile for Zinto linking to https://zinto.in/.
+  • Link https://zinto.in/ from your Google Play Store listing (if applicable) and official LinkedIn, Instagram, X, YouTube,
+  and Crunchbase profiles.
+  • Add Organization JSON-LD to Home.jsx (using grandbazar-audit/fixes/01-organization-schema.jsonld) with sameAs pointing to
+  those profiles so Google connects zinto.in as a distinct grocery/quick-commerce entity.
+
+  3. Target Winnable Searches While "zinto" Builds Authority
+
+  • Single-word "zinto" will take weeks/months of backlinks and brand searches to outrank zinto.io.
+  • Focus first on local/commercial intent using your /discover/:citySlug and /discover/:citySlug/:pincode pages (e.g.,
+  "grocery delivery in <city>", "online kirana / local stores in <city>", "zinto.in").
+  • Optionally, we can also enable bot-UA proxying in /etc/nginx/sites-available/zinto.conf so Googlebot receives instant SSR
+  HTML from dynamicRendererService.js instead of waiting for client-side React hydration.
+
+  4. Verify Progress in 14–30 Days
+
+  • Search site:zinto.in on Google in 3–7 days to confirm indexed pages, and track impressions/clicks in Google Search Console
+  over weeks 2–4.
+
+  No files were modified in this step; tell me if you want me to add Organization JSON-LD to Home.jsx or enable bot-UA SSR
+  routing in Nginx.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                 auto · Gemini 4 Hydrogen · medium

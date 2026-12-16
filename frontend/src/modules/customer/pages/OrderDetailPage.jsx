@@ -1172,7 +1172,8 @@ const OrderDetailPage = () => {
             track, or estimate an arrival time for — the customer travels to
             the store, not the other way around. */}
         {!isAwaitingOnlinePayment && !isDeliveredOrder && status !== "cancelled"
-          && order.logisticsMode !== "external" && !order.externalTrackingLink
+          // A seller-assigned guest courier is "external" logistics but does send live GPS.
+          && (order.logisticsMode !== "external" || order.deliveryAssigneeType === "guest") && !order.externalTrackingLink
           && order.fulfillmentMethod !== "customer_pickup" && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}

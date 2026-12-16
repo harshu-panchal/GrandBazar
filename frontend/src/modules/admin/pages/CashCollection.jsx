@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
+import useCsvExport, { exportDate } from '@shared/hooks/useCsvExport';
+import { fetchAllPages } from '@/lib/exportUtils';
 import { toast } from 'sonner';
 import Card from '@shared/components/ui/Card';
 import StatCard from '@shared/components/ui/StatCard';
@@ -14,13 +16,13 @@ import {
     CheckCircle2,
     AlertTriangle,
     History,
-    Download,
     Eye,
     Wallet,
     Bell,
     ArrowDownLeft,
     FileText,
     Percent,
+    Download,
     RotateCw
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -45,6 +47,7 @@ const CashCollection = () => {
     const [historyTotal, setHistoryTotal] = useState(0);
     const [loading, setLoading] = useState(true);
     const [detailsLoading, setDetailsLoading] = useState(false);
+    const { isExporting, exportCsv } = useCsvExport();
 
     const fetchData = async (cashPage = 1, histPage = 1) => {
         try {
@@ -140,6 +143,45 @@ const CashCollection = () => {
         (h.id || "").toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+    // Exports the tab on screen.
+    const handleExport = () => {
+        const term = searchTerm.toLowerCase();
+        const matches = (...values) => values.some((v) => String(v || '').toLowerCase().includes(term));
+        const all = (fetcher) => fetchAllPages((page, limit) => fetcher({ page, limit }));
+
+        if (activeTab === 'history') {
+            return exportCsv('cash-settlements', [
+                ['Settlement ID', (h) => h.id],
+                ['Partner', (h) => h.rider],
+                ['Amount Settled', (h) => h.amount],
+                ['Unallocated', (h) => h.unappliedAmount],
+                ['Method', (h) => h.method],
+                ['Date', (h) => exportDate(h.date)],
+            ], async () => (await all(adminApi.getCashSettlementHistory)).filter((h) => matches(h.rider, h.id)));
+        }
+        if (activeTab === 'guest_balances') {
+            return exportCsv('courier-cod-balances', [
+                ['Courier', (e) => e.courier?.name || e.assignment?.courier?.name],
+                ['Phone', (e) => e.courier?.phone || e.assignment?.courier?.phone],
+                ['Order ID', (e) => e.orderId],
+                ['Collected', (e) => e.grossCollected || 0],
+                ['Remitted', (e) => e.amountRemitted || 0],
+                ['Pending', (e) => e.pendingAmount || 0],
+            ], () => all(adminApi.getGuestCodSettlements));
+        }
+        return exportCsv('rider-cash-balances', [
+            ['Rider ID', (r) => r.id],
+            ['Name', (r) => r.name],
+            ['Phone', (r) => r.phone],
+            ['Cash In Hand', (r) => r.currentCash || 0],
+            ['Limit', (r) => r.limit],
+            ['Safety Status', (r) => r.status],
+            ['Pending COD Orders', (r) => r.pendingOrders],
+            ['Delivered Orders', (r) => r.totalOrders],
+            ['Last Settlement', (r) => (r.lastSettlement === 'Never' ? 'Never' : exportDate(r.lastSettlement))],
+        ], async () => (await all(adminApi.getDeliveryCashBalances)).filter((r) => matches(r.name, r.id)));
+    };
+
     const handleSettlement = (rider) => {
         setSettlementData({ rider, amount: rider.currentCash });
         setIsSettleModalOpen(true);
@@ -195,9 +237,13 @@ const CashCollection = () => {
                     <p className="ds-description mt-1">Manage physical cash collected by delivery partners and track settlements.</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm">
+                    <button
+                        onClick={handleExport}
+                        disabled={isExporting}
+                        className="flex items-center gap-2 px-5 py-3 bg-white ring-1 ring-slate-200 text-slate-700 rounded-2xl text-xs font-bold hover:bg-slate-50 transition-all shadow-sm disabled:opacity-50"
+                    >
                         <Download className="h-4 w-4" />
-                        EXPORT LEDGER
+                        {isExporting ? 'EXPORTING...' : 'EXPORT LEDGER'}
                     </button>
                     <button className="flex items-center gap-2 px-5 py-3 bg-slate-900 text-white rounded-2xl text-xs font-bold hover:bg-slate-800 transition-all shadow-lg active:scale-95 shadow-slate-200">
                         <CheckCircle2 className="h-4 w-4 text-slate-100" />
