@@ -14,6 +14,7 @@ import OrderLifecycleActions from "../components/order/OrderLifecycleActions";
 import RateOrderItems from "../components/order/RateOrderItems";
 import ReturnProgressTracker from "../components/order/ReturnProgressTracker";
 import OrderProgressTracker from "../components/order/OrderProgressTracker";
+import { formatRemaining } from "../components/order/DeliveryCountdown";
 import ComplaintStatusTracker from "../components/order/ComplaintStatusTracker";
 import CancelOrderModal from "../components/order/CancelOrderModal";
 import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
@@ -713,6 +714,19 @@ const OrderDetailPage = () => {
       return {
         arrivalTimeText: "Arrived",
         arrivingInText: "Delivered",
+      };
+    }
+
+    // Admin-configured delivery deadline wins over the distance-based guess.
+    const deadlineMs = order?.deliveryTimer?.deadlineAt
+      ? new Date(order.deliveryTimer.deadlineAt).getTime()
+      : null;
+    if (deadlineMs) {
+      return {
+        arrivalTimeText: formatArrivalTime(deadlineMs),
+        arrivingInText:
+          deadlineMs > clockTick ? formatRemaining(deadlineMs - clockTick) : "Delayed",
+        totalDistanceText: "—",
       };
     }
 

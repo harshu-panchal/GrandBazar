@@ -17,6 +17,7 @@ import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.const
 import { resolveWorkflowStatus } from "./orderWorkflowService.js";
 import { isPastCutoff } from "../utils/scheduleDateUtils.js";
 import { resolveSiblingStoreIds } from "./storeService.js";
+import { rescheduleTimerSet } from "./deliveryTimerService.js";
 
 function canReschedule(order) {
   if (!order) return { allowed: false, reason: "Order not found" };
@@ -72,6 +73,7 @@ async function applyReschedule(order, scheduleMeta, actor, note = "") {
     "reschedule.status": "approved",
     "reschedule.reviewedAt": new Date(),
     "reschedule.reviewNote": note,
+    ...(await rescheduleTimerSet(order, scheduleMeta)),
   };
 
   const ws = resolveWorkflowStatus(order);

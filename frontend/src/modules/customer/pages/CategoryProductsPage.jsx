@@ -412,7 +412,7 @@ const CategoryProductsPage = () => {
                                 </button>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+                            <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-3">
                                 {filteredProducts.map((product) => (
                                     <ProductCard key={product.id} product={product} compact={true} />
                                 ))}

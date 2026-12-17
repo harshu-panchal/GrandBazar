@@ -174,10 +174,13 @@ export async function sendGuestCourierAssignmentEmail({
 
   try {
     const info = await getTransporter().sendMail({
-      from: `${appName} Platform <${fromEmail}>`,
+      from: `${process.env.MAIL_FROM_NAME || appName} <${fromEmail}>`,
       to: email,
       subject,
       html,
+      // Spam filters penalise HTML-only mail; a plain-text twin is standard for transactional mail.
+      text: `Hello ${name},\n\nYou have been assigned ${isReturn ? "a return pickup" : "an order delivery"} for ${orderId}.\n\nOpen your delivery task: ${taskUrl}\n\nThis private link is valid while the task is active. Do not forward it.\n\n${appName}`,
+      ...(process.env.SUPPORT_EMAIL ? { replyTo: process.env.SUPPORT_EMAIL } : {}),
     });
     return { success: true, messageId: info.messageId };
   } catch (error) {

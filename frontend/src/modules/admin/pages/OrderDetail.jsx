@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import DeliveryTimerEditor from "@/shared/components/order/DeliveryTimerEditor";
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { useSettings } from '@core/context/SettingsContext';
@@ -1049,6 +1050,12 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
     const canSplitOrReplace = !isOrderReturn && canSellerSplitOrReplace(order);
     const canShowReplacement = canSplitOrReplace && hasPermission('orders.replacement');
     const canShowSplitDelivery = canSplitOrReplace && order.items.length >= 2 && hasPermission('orders.split_delivery');
+    const canEditDeliveryTimer =
+        Boolean(order.deliveryTimer?.limitHours)
+        && !['delivered', 'cancelled', 'returned'].includes(legacyStatus);
+    // Exact keys (not hasPermission's parent fallback) so the button matches what the server enforces.
+    const canChangeDeliveryTimer = isSuperAdminOrAdmin
+        || ['orders.reschedule', 'operations.intervene'].some((k) => (user?.allowedPermissions || []).includes(k));
     const canShowReschedule =
         !['delivered', 'cancelled', 'returned'].includes(legacyStatus)
         && !isOrderReturn
@@ -1230,6 +1237,16 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
                 {/* Left Column */}
                 <div className="lg:col-span-2 space-y-4 min-w-0">
+                    {canEditDeliveryTimer && (
+                                    <DeliveryTimerEditor
+                                        order={order}
+                                        onSubmit={!canChangeDeliveryTimer ? undefined : async (payload) => {
+                                            await adminApi.updateDeliveryTimer(order.orderId, payload);
+                                            showToast("Delivery time updated", "success");
+                                            fetchDetail();
+                                        }}
+                                    />
+                                )}
                     {/* Items Section */}
                     <Card className={PANEL} contentClassName="p-0">
                         <div className={PANEL_HEADER}>

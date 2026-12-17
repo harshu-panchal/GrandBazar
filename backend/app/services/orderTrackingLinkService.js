@@ -54,7 +54,7 @@ export async function getPublicTracking(token) {
   }
 
   const order = await Order.findOne({ orderId })
-    .select("orderId status workflowStatus deliveryAssigneeType deliveryBoy guestCourierAssignment guestCourierLiveLocation address.location seller")
+    .select("orderId status workflowStatus deliveryAssigneeType deliveryBoy guestCourierAssignment guestCourierLiveLocation address.location seller fulfillmentMethod deliveryTimer.limitHours deliveryTimer.startAt deliveryTimer.deadlineAt")
     .lean();
   if (!order) throw Object.assign(new Error("Order not found"), { statusCode: 404 });
 
@@ -81,5 +81,7 @@ export async function getPublicTracking(token) {
     riderLocation,
     sellerLocation: point(store?.location?.coordinates),
     destinationLocation: order.address?.location || null,
+    fulfillmentMethod: order.fulfillmentMethod || null,
+    deliveryTimer: order.deliveryTimer || null,
   };
 }

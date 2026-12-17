@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle, Circle, Clock, PackageCheck, Bike, Truck, Home, ClipboardList, Wallet, XCircle } from "lucide-react";
 import { getLegacyStatusFromOrder, getOrderTrackerStep } from "@/shared/utils/orderStatus";
 import VerticalOrderStatusTimeline from "@/shared/components/order/VerticalOrderStatusTimeline";
+import DeliveryCountdown from "./DeliveryCountdown";
 
 const OrderProgressTracker = ({
   order,
@@ -89,8 +90,11 @@ const OrderProgressTracker = ({
       />
 
       {/* ETA Display — not applicable to self-pickup orders or delivered/disputed orders */}
-      {!isDeliveredOrDisputed && !isCustomerPickup && (
+      {!isDeliveredOrDisputed && (!isCustomerPickup || (order?.deliveryTimer?.limitHours && order?.workflowStatus !== "CUSTOMER_PICKUP_READY")) && (
         <div className="mt-6 pt-5 border-t border-slate-100">
+          {order?.deliveryTimer?.limitHours ? (
+            <DeliveryCountdown timer={order.deliveryTimer} />
+          ) : (
           <div className="flex items-center justify-between bg-amber-50 rounded-2xl p-4 gap-4">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 bg-amber-100 rounded-xl flex items-center justify-center">
@@ -113,6 +117,7 @@ const OrderProgressTracker = ({
               </div>
             </div>
           </div>
+          )}
         </div>
       )}
     </div>

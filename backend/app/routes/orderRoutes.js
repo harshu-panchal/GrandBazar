@@ -95,6 +95,7 @@ import {
   rejectReschedule,
   adminRescheduleOrder,
   sellerRescheduleOrder,
+  updateDeliveryTimer,
   adjustOrder,
   previewAdjustOrder,
   partialCancelOrder,
@@ -569,6 +570,24 @@ router.put(
   "/reschedule/:orderId/seller",
   ...sellerSchedulingWriteChain,
   sellerRescheduleOrder,
+);
+
+// Manual override of one order's delivery start time / limit (seller own orders, admin any)
+router.put(
+  "/:orderId/delivery-timer",
+  verifyToken,
+  allowRoles("seller", "admin"),
+  requireApprovedSeller,
+  // Staff (e.g. operators) need either permission; root admins and sellers pass through.
+  (req, res, next) => {
+    const u = req.user || {};
+    if (u.scope !== "admin" || u.role === "admin" || u.role === "superadmin") return next();
+    const allowed = u.allowedPermissions || [];
+    if (allowed.includes("orders.reschedule") || allowed.includes("operations.intervene")) return next();
+    return handleResponse(res, 403, "Access denied. Missing permission: operations.intervene");
+  },
+  checkSubSellerPermission("scheduling", "write"),
+  updateDeliveryTimer,
 );
 
 // Price adjustments

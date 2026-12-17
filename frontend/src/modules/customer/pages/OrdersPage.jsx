@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Package, ChevronRight, Clock, CheckCircle, Loader2, ChevronLeft, RotateCcw } from 'lucide-react';
+import { DeliveryCountdownChip } from '../components/order/DeliveryCountdown';
 import { toast } from 'sonner';
 import { customerApi } from '../services/customerApi';
 import { useCart } from '../context/CartContext';
@@ -228,6 +229,13 @@ const OrdersPage = () => {
                                     <ChevronRight size={16} className="text-slate-300" />
                                 </div>
                             </div>
+
+                            {legacy !== 'delivered' && legacy !== 'cancelled' && !(order.fulfillmentMethod === 'customer_pickup' && String(order.workflowStatus).toUpperCase() === 'CUSTOMER_PICKUP_READY') && order.deliveryTimer?.limitHours && (
+                                <div className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5">
+                                    <Clock size={12} className="text-amber-600" />
+                                    <DeliveryCountdownChip timer={order.deliveryTimer} />
+                                </div>
+                            )}
 
                             {legacy === 'delivered' && (
                                 <button

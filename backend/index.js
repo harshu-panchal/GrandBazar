@@ -68,6 +68,10 @@ import {
   getExceptionQueueJobInterval,
 } from "./app/jobs/exceptionQueueJob.js";
 import {
+  getDeliveryTimerJobHandler,
+  getDeliveryTimerJobInterval,
+} from "./app/jobs/deliveryTimerJob.js";
+import {
   getSettlementReadyJobHandler,
   getSettlementReadyJobInterval,
 } from "./app/jobs/settlementReadyJob.js";
@@ -394,6 +398,13 @@ async function startScheduler() {
     'exceptionQueueJob',
     getExceptionQueueJobInterval(),
     getExceptionQueueJobHandler()
+  );
+
+  // Flag orders past their delivery deadline (seller alert + operator exception).
+  registerScheduledJob(
+    'deliveryTimerJob',
+    getDeliveryTimerJobInterval(),
+    getDeliveryTimerJobHandler()
   );
 
   // Settlement READY sweep: mark orders READY when the 4 checks turn green.

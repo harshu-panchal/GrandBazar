@@ -879,7 +879,7 @@ const StoreDetailPage = () => {
                       </h2>
                       <p className="text-xs font-semibold text-slate-500">Order now for delivery on a later date</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 md:gap-5">
+                    <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 md:gap-5">
                       {advanceBookingProducts.map((product) => (
                         <ProductCard key={product.id} product={product} compact neutralBg />
                       ))}

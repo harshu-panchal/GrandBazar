@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { initialTimerForOrder } from "./deliveryTimerService.js";
 import Cart from "../models/cart.js";
 import CheckoutGroup from "../models/checkoutGroup.js";
 import Order from "../models/order.js";
@@ -691,6 +692,11 @@ function httpError(message, statusCode = 400) {
     // that don't match the customer's actual cart) is actually caught,
     // instead of every item being forced onto the same campaignId first.
     await assertCartPreorderRules(orderItemsInput);
+    const campaignLineKeys = new Set(
+      orderItemsInput
+        .filter((i) => i.campaignId)
+        .map((i) => cartLineKey(i.product || i.productId, i.variantSku)),
+    );
 
     for (let index = 0; index < pricingSnapshot.sellerBreakdownEntries.length; index += 1) {
       const entry = pricingSnapshot.sellerBreakdownEntries[index];
@@ -716,16 +722,26 @@ function httpError(message, statusCode = 400) {
           paymentMode === "COD" ? WORKFLOW_STATUS.SELLER_PENDING : WORKFLOW_STATUS.CREATED;
       } else if (fulfillmentType === FULFILLMENT_TYPE.PREORDER) {
         const campaignId = normalizedPayload.campaignId || normalizedPayload.preOrderCampaignId;
+        // Regular items ride along in the pre-order window; only the
+        // campaign lines are validated against / reserve campaign allocation.
+        const campaignItems = entry.items.filter((i) =>
+          campaignLineKeys.has(cartLineKey(i.productId, i.variantSku)),
+        );
+        if (campaignItems.length === 0) {
+          throw httpError(
+            "A pre-order can only be combined with regular items from the same store. Please check out other stores' items separately.",
+          );
+        }
         const { campaign, scheduleMeta } = await validatePreorderPlacement({
           campaignId,
           sellerId: entry.sellerId,
-          items: entry.items,
+          items: campaignItems,
           deliveryDate: normalizedPayload.deliveryDate,
           windowLabel: normalizedPayload.windowLabel,
         });
         preOrderCampaignRef = campaign._id;
         scheduleFields = scheduleMeta;
-        for (const item of entry.items) {
+        for (const item of campaignItems) {
           await reserveCampaignAllocation(campaign.campaignId, item.productId, item.quantity, session);
         }
         // Orders only exist once the sale is open, so there is nothing to hold for.
@@ -822,6 +838,7 @@ function httpError(message, statusCode = 400) {
             : normalizedPayload.timeSlot || "now",
         fulfillmentType,
         schedule: scheduleFields.deliveryDate ? scheduleFields : undefined,
+        deliveryTimer: await initialTimerForOrder(fulfillmentType, scheduleFields),
         preOrderCampaign: preOrderCampaignRef,
         workflowVersion: 2,
         workflowStatus: initialWorkflow,

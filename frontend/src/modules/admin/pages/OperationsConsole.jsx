@@ -1,4 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import DeliveryTimerEditor from "@/shared/components/order/DeliveryTimerEditor";
+import OrderTimerChip from "@/shared/components/order/OrderTimerChip";
 import { Link } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
@@ -174,8 +176,18 @@ function renderOpsCell(key, o) {
       return `#${formatOrderId({ shortOrderId: o.shortOrderId, orderId: o.orderId })}`;
     case "placedAt":
       return formatDateTime(o.placedAt);
-    case "deliveredAt":
-      return formatDateTime(o.deliveredAt);
+    case "deliveredAt": {
+      // Delivered: the actual time. Otherwise the promised deadline + live countdown.
+      if (o.deliveredAt) return formatDateTime(o.deliveredAt);
+      const t = o.deliveryTimer;
+      if (!t?.limitHours || o.workflowStatus === "CANCELLED") return "—";
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span>{t.deadlineAt ? formatDateTime(t.deadlineAt) : "Starts on seller accept"}</span>
+          <OrderTimerChip order={o} />
+        </div>
+      );
+    }
     case "value":
       return formatMoney(o.value);
     case "distanceKm":
@@ -360,7 +372,7 @@ const OperationsConsole = () => {
     try {
       await adminApi.logOrderCall(order.orderId, { party, outcome: connected ? "connected" : "no_answer", callType, note: note.trim() });
       toast.success(callType === "completion" ? "Completion call logged" : "Call logged");
-      fetchOrdersOverview(ordersTab);
+      fetchOrdersOverview(ordersTab, undefined, true);
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to log the call");
     }
@@ -416,7 +428,7 @@ const OperationsConsole = () => {
         });
         toast.success(res.data?.message || "Rider assigned");
         setRiderModalOrder(null);
-        fetchOrdersOverview(ordersTab);
+        fetchOrdersOverview(ordersTab, undefined, true);
       } catch (error) {
         toast.error(error.response?.data?.message || "Failed to assign the manually entered rider");
       } finally {
@@ -437,7 +449,7 @@ const OperationsConsole = () => {
       await adminApi.assignOrderToRider(riderModalOrder.orderId, selectedRiderId, riderReason.trim());
       toast.success("Delivery partner assigned");
       setRiderModalOrder(null);
-      fetchOrdersOverview(ordersTab);
+      fetchOrdersOverview(ordersTab, undefined, true);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to assign delivery partner");
     } finally {
@@ -475,7 +487,7 @@ const OperationsConsole = () => {
     try {
       await adminApi.updateOrderStatus(order.orderId, { status: step.next });
       toast.success(`Order marked ${step.label}`);
-      fetchOrdersOverview(ordersTab);
+      fetchOrdersOverview(ordersTab, undefined, true);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update status");
     }
@@ -559,8 +571,9 @@ const OperationsConsole = () => {
   // alone, without re-triggering every other panel's network calls.
   // `p` defaults to the page being viewed, so a refresh after a row action
   // stays where the operator was instead of jumping back to page 1.
-  const fetchOrdersOverview = useCallback(async (tab, p = ordersPage) => {
-    setOrdersLoading(true);
+  const fetchOrdersOverview = useCallback(async (tab, p = ordersPage, silent = false) => {
+    // silent: refresh after a row action — keep the rows on screen instead of blanking the table.
+    if (!silent) setOrdersLoading(true);
     try {
       const res = await adminApi.getOperationsOrdersOverview({ ...ordersFilters, tab, page: p, limit: ordersPageSize });
       if (res?.data?.success) setOrdersOverview(res.data.result || { items: [], counts: {}, total: 0 });
@@ -593,7 +606,7 @@ const OperationsConsole = () => {
   const handleAcknowledgeOrder = async (orderId) => {
     try {
       await adminApi.acknowledgeOrderDashboard(orderId);
-      fetchOrdersOverview(ordersTab);
+      fetchOrdersOverview(ordersTab, undefined, true);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to acknowledge order");
     }
@@ -773,7 +786,7 @@ const OperationsConsole = () => {
       markNotesSeen(noteRow._id, (noteRow.notes?.length || 0) + 1); // your own note isn't "new"
       toast.success("Note added");
       setNoteOrder(null);
-      fetchOrdersOverview(ordersTab);
+      fetchOrdersOverview(ordersTab, undefined, true);
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to add note");
     } finally {
@@ -854,6 +867,27 @@ const OperationsConsole = () => {
         <HiOutlinePhoneArrowUpRight className={ROW_ICON} />
         Completion call
       </ActionButton>
+      {canIntervene && o.deliveryTimer?.limitHours && !["DELIVERED", "CANCELLED", "DISPUTED"].includes(o.workflowStatus) ? (
+        <DeliveryTimerEditor
+          order={o}
+          variant="button"
+          buttonClassName={ROW_BUTTON}
+          onSubmit={async (payload) => {
+            await adminApi.updateDeliveryTimer(o.orderId, payload);
+            toast.success("Delivery time updated");
+            fetchOrdersOverview(ordersTab, undefined, true);
+          }}
+        />
+      ) : (
+        <ActionButton
+          enabled={false}
+          disabledReason={!canIntervene ? NO_PERMISSION_REASON : "No active delivery timer for this order"}
+          className={ROW_BUTTON}
+        >
+          <HiOutlineClock className={ROW_ICON} />
+          Edit time
+        </ActionButton>
+      )}
       <ActionButton
         enabled={can("operations.monitor") && Boolean(NEXT_STATUS_STEP[o.status])}
         disabledReason={!can("operations.monitor") ? NO_PERMISSION_REASON : "No further status change available"}
@@ -955,7 +989,7 @@ const OperationsConsole = () => {
             </div>
           )}
           <Suspense fallback={<div className="py-16 text-center text-slate-400 text-sm">Loading order…</div>}>
-            <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} onNoteAdded={() => fetchOrdersOverview(ordersTab)} />
+            <OrderDetail orderId={activeTab} onBack={() => closeOrderTab(activeTab)} onNoteAdded={() => fetchOrdersOverview(ordersTab, undefined, true)} />
           </Suspense>
         </div>
       )}

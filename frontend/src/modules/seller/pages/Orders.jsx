@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import OrderTimerChip from "@/shared/components/order/OrderTimerChip";
+import DeliveryTimerEditor from "@/shared/components/order/DeliveryTimerEditor";
 import Card from '@shared/components/ui/Card';
 import Button from '@shared/components/ui/Button';
 import Badge from '@shared/components/ui/Badge';
@@ -108,6 +110,7 @@ function formatSellerOrder(order) {
         fulfillmentMethod: resolveFulfillmentMethod(order),
         schedule: order.schedule || null,
         reschedule: order.reschedule || null,
+        deliveryTimer: order.deliveryTimer || null,
         itemAdditionRequest: order.itemAdditionRequest || null,
         priceAdjustment: order.priceAdjustment || null,
         replacementRequests: order.replacementRequests || [],
@@ -1938,6 +1941,7 @@ const Orders = () => {
                                                                     </Badge>
                                                                 </div>
                                                                 <span className="text-[10px] font-semibold text-slate-500">{fulfillment.detail}</span>
+                                                                <OrderTimerChip order={order} className="w-fit" />
                                                             </div>
                                                         );
                                                     })()}
@@ -2091,6 +2095,7 @@ const Orders = () => {
                                                                             </Badge>
                                                                         </div>
                                                                         <span className="text-[10px] font-semibold text-slate-500">{fulfillment.detail}</span>
+                                                                        <OrderTimerChip order={order} className="w-fit" />
                                                                     </div>
                                                                 );
                                                             })()}
@@ -3446,6 +3451,17 @@ const Orders = () => {
                                                     <span className="text-[11px] text-slate-500 italic">"{selectedOrder.itemAdditionRequest.reviewNote}"</span>
                                                 )}
                                             </div>
+                                        )}
+                                        {selectedOrder.deliveryTimer?.limitHours
+                                            && !['delivered', 'cancelled', 'returned'].includes((selectedOrder.status || '').toLowerCase()) && (
+                                            <DeliveryTimerEditor
+                                                order={selectedOrder}
+                                                onSubmit={async (payload) => {
+                                                    const res = await sellerApi.updateDeliveryTimer(selectedOrder._id || selectedOrder.id, payload);
+                                                    setSelectedOrder({ ...selectedOrder, deliveryTimer: res.data?.result?.deliveryTimer });
+                                                    showToast("Delivery time updated", "success");
+                                                }}
+                                            />
                                         )}
                                         {!['delivered', 'cancelled', 'returned'].includes((selectedOrder.status || '').toLowerCase())
                                             && (!selectedOrder.returnStatus || selectedOrder.returnStatus === 'none')

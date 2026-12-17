@@ -391,6 +391,7 @@ export const adminApi = {
     payBulkSettlement: (data) => axiosInstance.post('/settlements/bulk/pay', data),
     listBulkSettlementsBRD: (params) => axiosInstance.get('/settlements/bulk', { params }),
     getBulkSettlementBRD: (refNo) => axiosInstance.get(`/settlements/bulk/${refNo}`),
+    updateDeliveryTimer: (orderId, data) => axiosInstance.put(`/orders/${orderId}/delivery-timer`, data),
     adminRescheduleOrder: (orderId, data) => axiosInstance.put(`/orders/reschedule/${orderId}/admin`, data),
     adjustOrder: (orderId, data) => axiosInstance.put(`/orders/${orderId}/adjust`, data),
     previewAdjustOrder: (orderId, data) => axiosInstance.post(`/orders/${orderId}/adjust-preview`, data),

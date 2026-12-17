@@ -52,6 +52,7 @@ import {
 import { markOrderReadyForCustomerPickup } from "./customerPickupService.js";
 import { buildKey, invalidate } from "./cacheService.js";
 import { logOrderEvent } from "./orderTimelineService.js";
+import { instantAcceptTimerSet } from "./deliveryTimerService.js";
 
 const DELIVERY_SEARCH_MAX_ATTEMPTS = () =>
   parseInt(process.env.DELIVERY_SEARCH_MAX_ATTEMPTS || "3", 10);
@@ -672,6 +673,7 @@ export async function sellerAcceptAtomic(sellerId, orderId) {
     sellerAcceptedAt: now,
     fulfillmentMethod,
     logisticsMode,
+    ...(await instantAcceptTimerSet(existingOrder, now)),
   };
 
   if (acceptResolution.autoSwitched) {

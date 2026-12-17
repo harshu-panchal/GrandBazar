@@ -1,4 +1,5 @@
 // Comprehensive Order Management System
+import OrderTimerChip from "@/shared/components/order/OrderTimerChip";
 import React, { useState, useMemo, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Card from '@shared/components/ui/Card';
@@ -95,6 +96,7 @@ const OrdersList = () => {
         logisticsMode: o.logisticsMode || null,
         fulfillmentMethod: resolveFulfillmentMethod(o),
         schedule: o.schedule || null,
+        deliveryTimer: o.deliveryTimer || null,
         storeReassignment: getOrderStoreReassignment(o),
         createdAt: o.createdAt,
         date: new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
@@ -502,6 +504,7 @@ const OrdersList = () => {
                                                             <Badge className={cn('text-[8px] font-black uppercase border', fulfillment.methodBadgeClassName)}>
                                                                 {fulfillment.methodLabel}
                                                             </Badge>
+                                                            <OrderTimerChip order={order} />
                                                         </div>
                                                     );
                                                 })()}

@@ -570,6 +570,23 @@ function eventDefinition(eventType) {
             payload.note ? " Reason: " + payload.note : ""
           }`,
       };
+    case NOTIFICATION_EVENTS.DELIVERY_TIMER_CHANGED:
+      return {
+        role: NOTIFICATION_ROLES.CUSTOMER,
+        recipientIds: (payload) => normalizeIdList(payload.userId || payload.customerId),
+        title: () => "Delivery time updated",
+        body: (payload) => `The delivery time for order #${payload.orderId || ""} was updated.`,
+      };
+    case NOTIFICATION_EVENTS.DELIVERY_DELAYED:
+      return {
+        role: NOTIFICATION_ROLES.SELLER,
+        recipientIds: (payload) => normalizeIdList(payload.sellerId),
+        title: (payload) => (payload.pickup ? "Pickup time exceeded" : "Delivery time exceeded"),
+        body: (payload) =>
+          payload.pickup
+            ? `Order #${payload.orderId || ""} has passed its ready-for-pickup deadline. Please get it ready.`
+            : `Order #${payload.orderId || ""} has passed its delivery deadline. Please expedite it.`,
+      };
     case NOTIFICATION_EVENTS.CANCELLATION_REQUEST_REJECTED:
       return {
         role: NOTIFICATION_ROLES.CUSTOMER,

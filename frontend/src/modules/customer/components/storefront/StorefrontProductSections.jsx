@@ -48,7 +48,7 @@ const StorefrontProductSections = ({ sections = [], products = [] }) => {
           )}
 
           {section.layout === "grid" && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 md:gap-5">
+            <div className="grid grid-cols-2 justify-items-center gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 md:gap-5">
               {section.products.map((product) => (
                 <ProductCard key={productId(product)} product={product} compact neutralBg className="hover:scale-[1.03]" />
               ))}

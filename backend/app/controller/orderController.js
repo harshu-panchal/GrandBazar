@@ -1,4 +1,5 @@
 import Order from "../models/order.js";
+import { instantAcceptTimerSet } from "../services/deliveryTimerService.js";
 import Cart from "../models/cart.js";
 import Product from "../models/product.js";
 import Transaction from "../models/transaction.js";
@@ -289,7 +290,7 @@ export const getMyOrders = async (req, res) => {
         const [orders, total] = await Promise.all([
           Order.find({ customer: customerId })
             .select(
-              "orderId shortOrderId checkoutGroupId customer seller items address payment pricing status workflowStatus workflowVersion cancellationRequest returnStatus disputeRef timeSlot createdAt refundAmount returnRefundAmount walletAmountUsed refundStatus",
+              "orderId shortOrderId checkoutGroupId customer seller items address payment pricing status workflowStatus workflowVersion cancellationRequest returnStatus disputeRef timeSlot createdAt refundAmount returnRefundAmount walletAmountUsed refundStatus fulfillmentMethod deliveryTimer.limitHours deliveryTimer.startAt deliveryTimer.deadlineAt",
             )
             .sort({ createdAt: -1, _id: -1 })
             .skip(skip)
@@ -1460,8 +1461,24 @@ export const updateOrderStatus = async (req, res) => {
       order.status = status;
       order.orderStatus = status;
     }
-    if (isRootAdmin && targetStatus !== "delivered" && ADMIN_STATUS_SEQUENCE.includes(targetStatus)) {
+    // Operators confirming a seller-pending order must move the workflow too
+    // (not just legacy status), or "Book rider" stays locked on SELLER_PENDING.
+    const operatorConfirmsPending =
+      isAdmin && !isRootAdmin && targetStatus === "confirmed" &&
+      order.workflowStatus === WORKFLOW_STATUS.SELLER_PENDING;
+    const confirmsFromPending =
+      targetStatus === "confirmed" && order.workflowStatus === WORKFLOW_STATUS.SELLER_PENDING;
+    if (
+      operatorConfirmsPending ||
+      (isRootAdmin && targetStatus !== "delivered" && ADMIN_STATUS_SEQUENCE.includes(targetStatus))
+    ) {
       applyAdminStatusOverride(order, targetStatus);
+    }
+    if (isAdmin && confirmsFromPending) {
+      // Manual confirm == seller acceptance: stamp it and start the delivery countdown.
+      const now = new Date();
+      order.sellerAcceptedAt = now;
+      order.set(await instantAcceptTimerSet(order, now));
     }
     if (deliveryBoyId) order.deliveryBoy = deliveryBoyId;
     if (req.body.externalLogisticsProvider) order.externalLogisticsProvider = req.body.externalLogisticsProvider;

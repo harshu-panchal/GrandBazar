@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { customerApi } from "../services/customerApi";
 import LiveTrackingMap from "../components/order/LiveTrackingMap";
+import DeliveryCountdown from "../components/order/DeliveryCountdown";
 
 // Public, no-login tracking page opened from the WhatsApp link. The signed
 // token in the URL is the credential (see backend orderTrackingLinkService).
@@ -35,6 +36,9 @@ const PublicTrackingPage = () => {
     return (
         <div className="mx-auto max-w-xl p-4">
             <p className="mb-3 text-xs font-black uppercase text-slate-500">Order {data.orderId}</p>
+            {!["DELIVERED", "CANCELLED", "DISPUTED", "CUSTOMER_PICKUP_READY"].includes(data.workflowStatus) && data.deliveryTimer?.limitHours && (
+                <div className="mb-3"><DeliveryCountdown timer={data.deliveryTimer} /></div>
+            )}
             <div className="h-[420px] overflow-hidden rounded-2xl">
                 <LiveTrackingMap
                     status={data.status}

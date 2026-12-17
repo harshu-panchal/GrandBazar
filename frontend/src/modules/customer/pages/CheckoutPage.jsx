@@ -187,7 +187,7 @@ const CheckoutPage = () => {
     schedulePayload,
     setSchedule,
   } = useCart();
-  // Pre-order lines carry a campaignId (set by the server); a cart never mixes campaigns or regular items.
+  // Pre-order lines carry a campaignId (set by the server); a cart never mixes campaigns; regular items from the same store may ride along in the pre-order window.
   const preorderItem = cart.find((item) => item.campaignId);
   const preorderSlotReady =
     !preorderItem ||

@@ -138,7 +138,7 @@ export async function sweepResolvedExceptions() {
   const open = await ExceptionQueue.find({ resolvedAt: null }).lean();
   let resolved = 0;
   for (const row of open) {
-    const order = await Order.findById(row.orderId).select("workflowStatus orderId").lean();
+    const order = await Order.findById(row.orderId).select("workflowStatus orderId fulfillmentMethod deliveryTimer.deadlineAt").lean();
     if (!order) {
       await closeEntry(await ExceptionQueue.findById(row._id), { resolutionNote: "Order no longer exists" });
       resolved += 1;
@@ -150,6 +150,20 @@ export async function sweepResolvedExceptions() {
         resolutionNote: `Auto-resolved: order moved to ${order.workflowStatus}`,
       });
       resolved += 1;
+      continue;
+    }
+
+    if (row.reason === "delivery_delayed") {
+      const closed =
+        [WORKFLOW_STATUS.DELIVERED, WORKFLOW_STATUS.CANCELLED, WORKFLOW_STATUS.DISPUTED].includes(order.workflowStatus) ||
+        (order.fulfillmentMethod === "customer_pickup" && order.workflowStatus === WORKFLOW_STATUS.CUSTOMER_PICKUP_READY);
+      const extended = order.deliveryTimer?.deadlineAt && order.deliveryTimer.deadlineAt > new Date();
+      if (closed || extended) {
+        await closeEntry(await ExceptionQueue.findById(row._id), {
+          resolutionNote: closed ? `Auto-resolved: order moved to ${order.workflowStatus}` : "Auto-resolved: delivery time was extended",
+        });
+        resolved += 1;
+      }
       continue;
     }
 

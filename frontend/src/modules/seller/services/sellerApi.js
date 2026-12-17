@@ -175,6 +175,7 @@ export const sellerApi = {
     cancelCampaign: (campaignId, data) => axiosInstance.put(`/orders/campaigns/${campaignId}/cancel`, data),
     approveReschedule: (orderId, data) => axiosInstance.put(`/orders/reschedule/${orderId}/approve`, data),
     rejectReschedule: (orderId, data) => axiosInstance.put(`/orders/reschedule/${orderId}/reject`, data),
+    updateDeliveryTimer: (orderId, data) => axiosInstance.put(`/orders/${orderId}/delivery-timer`, data),
     sellerReschedule: (orderId, data) => axiosInstance.put(`/orders/reschedule/${orderId}/seller`, data),
     approveItemAddition: (orderId, data) => axiosInstance.post(`/orders/${orderId}/item-addition/approve`, data),
     rejectItemAddition: (orderId, data) => axiosInstance.post(`/orders/${orderId}/item-addition/reject`, data),

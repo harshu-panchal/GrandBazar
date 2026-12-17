@@ -1015,14 +1015,7 @@ export async function assertCartPreorderRules(items = []) {
     err.statusCode = 400;
     throw err;
   }
+  // Regular items may ride along: the whole order then follows the pre-order window.
   const hasPreorder = campaignIds.size === 1;
-  const hasRegular = items.some((i) => !i.campaignId && !i.preOrderCampaignId);
-  if (hasPreorder && hasRegular) {
-    const err = new Error(
-      "If cart contains a pre-order item, entire cart must be within the campaign window",
-    );
-    err.statusCode = 400;
-    throw err;
-  }
   return { hasPreorder, campaignId: [...campaignIds][0] || null };
 }

@@ -318,6 +318,13 @@ const settingSchema = new mongoose.Schema(
             min: 0,
         },
 
+        // Global delivery-time limit. Customers see a countdown to
+        // (start + windowHours); instant orders start at seller acceptance,
+        // scheduled/pre-orders at the end of the chosen slot.
+        delivery: {
+            windowHours: { type: Number, default: 3, min: 0.25, max: 72 },
+        },
+
         // Complaint Window + Seller Settlement configuration (BRD section 9:
         // "the 24-hour window, 7-day limit, GST rate, commission rate and
         // delivery charge are settings, not fixed in code"). GST/commission/

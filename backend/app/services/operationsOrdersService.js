@@ -171,6 +171,9 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
           deliveryBoy: 1,
           createdAt: 1,
           deliveredAt: 1,
+          "deliveryTimer.limitHours": 1,
+          "deliveryTimer.startAt": 1,
+          "deliveryTimer.deadlineAt": 1,
           acknowledgedBy: 1,
           fulfillmentMethod: 1,
           logisticsMode: 1,
@@ -228,6 +231,8 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
       shortOrderId: o.shortOrderId || "",
       placedAt: o.createdAt,
       deliveredAt: o.deliveredAt || null,
+      deliveryTimer: o.deliveryTimer || null,
+      fulfillmentMethod: o.fulfillmentMethod || null,
       customerName: o.customer?.name || "Guest",
       customerArea: [o.address?.address, o.address?.city].filter(Boolean).join(", ") || "—",
       products: products.length

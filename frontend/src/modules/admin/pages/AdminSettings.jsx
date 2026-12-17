@@ -83,6 +83,7 @@ const AdminSettings = () => {
             cutoffMessage: 'Orders are currently closed. We accept orders between 6:00 AM and 10:00 PM.',
         },
         refundWindowHours: 24,
+        delivery: { windowHours: 3 },
         deliveryEta: {
             basePrepTimeMinutes: 8,
             minutesPerKm: 4,
@@ -885,6 +886,7 @@ const AdminSettings = () => {
 
                     {/* Delivery & Logistics Settings */}
                     {activeTab === 'delivery' && (
+                        <>
                         <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden">
                             <div className="p-6 border-b border-slate-50 bg-slate-50/30">
                                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-3">
@@ -950,6 +952,33 @@ const AdminSettings = () => {
                                 </div>
                             </div>
                         </Card>
+
+                        <Card className="border-none shadow-xl ring-1 ring-slate-100 bg-white rounded-xl overflow-hidden mt-6">
+                            <div className="p-6 border-b border-slate-50 bg-slate-50/30">
+                                <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest flex items-center gap-3">
+                                    Delivery Time Limit (Order Countdown)
+                                </h3>
+                                <p className="text-xs font-bold text-slate-500 mt-2">
+                                    The countdown customers see on an order. Instant orders start when the seller accepts; scheduled and pre-orders start when the chosen delivery slot ends. Applies to new orders; seller/admin can override any single order.
+                                </p>
+                            </div>
+                            <div className="p-8 space-y-2 max-w-sm">
+                                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Delivery limit (hours)</label>
+                                <input
+                                    type="number"
+                                    min="0.25"
+                                    max="72"
+                                    step="0.25"
+                                    value={settings.delivery?.windowHours ?? 3}
+                                    onChange={(e) => handleInputChange('delivery', {
+                                        ...settings.delivery,
+                                        windowHours: Number(e.target.value),
+                                    })}
+                                    className="w-full px-5 py-4 bg-slate-50 border-none rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-brand-500/10 transition-all"
+                                />
+                            </div>
+                        </Card>
+                        </>
                     )}
 
                     {/* Complaints & Settlement Settings */}

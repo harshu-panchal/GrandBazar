@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { GoogleMap, useJsApiLoader, Marker, Polyline, DirectionsService, DirectionsRenderer } from "@react-google-maps/api";
-import { MapPin, Navigation, Loader2 } from "lucide-react";
+import { MapPin, Loader2 } from "lucide-react";
 import customerPin from "@/assets/customer-pin.png";
 import storePin from "@/assets/store-pin.png";
 import { getGoogleMapsJsApiLoaderOptions } from "@/core/services/googleMapsLoader";
@@ -195,28 +194,7 @@ const PickupRouteMap = ({ customerLocation, storeLocation, storeName = "the stor
         <Marker position={storeLocation} title={storeName} icon={storeMarkerIcon} />
       </GoogleMap>
 
-      <div className="absolute top-4 left-4 right-4 z-40 flex justify-between items-start gap-2">
-        <motion.div
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="bg-white/90 backdrop-blur-md rounded-2xl p-3 shadow-lg border border-white/50 flex items-center gap-3 min-w-0"
-        >
-          <div className="h-10 w-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 shrink-0">
-            <Navigation size={20} strokeWidth={2.5} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider truncate">
-              Distance to {storeName}
-            </p>
-            <h2 className="text-base font-black text-gray-900 leading-tight truncate">
-              {leg
-                ? `${leg.distance?.text} · ${leg.duration?.text}`
-                : directionsError
-                  ? "Route unavailable"
-                  : "Calculating..."}
-            </h2>
-          </div>
-        </motion.div>
+      <div className="absolute top-4 left-4 right-4 z-40 flex justify-end items-start gap-2">
         <button
           type="button"
           onClick={handleOpenInMaps}

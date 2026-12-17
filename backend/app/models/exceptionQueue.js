@@ -42,7 +42,7 @@ const exceptionQueueSchema = new mongoose.Schema(
     },
     reason: {
       type: String,
-      enum: ["seller_timeout", "otp_handoff_failed", "operator_escalation"],
+      enum: ["seller_timeout", "otp_handoff_failed", "operator_escalation", "delivery_delayed"],
       required: true,
       index: true,
     },

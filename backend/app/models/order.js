@@ -504,6 +504,29 @@ const orderSchema = new mongoose.Schema(
       activatedAt: { type: Date, default: null },
       timezone: { type: String, default: "Asia/Kolkata" },
     },
+    // Delivery countdown. limitHours is snapshotted from Setting.delivery at
+    // placement (editable per order); startAt is null for an instant order
+    // until the seller accepts. Seller/admin can override startAt/limitHours.
+    deliveryTimer: {
+      limitHours: { type: Number, default: null },
+      startAt: { type: Date, default: null },
+      deadlineAt: { type: Date, default: null },
+      startSource: { type: String, enum: ["auto", "manual"], default: "auto" },
+      delayAlertedAt: { type: Date, default: null },
+      history: [
+        {
+          _id: false,
+          at: { type: Date, default: Date.now },
+          by: { type: String, default: "" },
+          byModel: { type: String, default: "" },
+          fromStartAt: { type: Date, default: null },
+          toStartAt: { type: Date, default: null },
+          fromLimitHours: { type: Number, default: null },
+          toLimitHours: { type: Number, default: null },
+          reason: { type: String, default: "" },
+        },
+      ],
+    },
     preOrderCampaign: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "PreOrderCampaign",

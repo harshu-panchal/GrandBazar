@@ -56,6 +56,7 @@ import {
   getOrderModificationTimeline,
 } from "../services/orderModificationService.js";
 import Order from "../models/order.js";
+import { overrideDeliveryTimer } from "../services/deliveryTimerService.js";
 import { WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
 import { legacyStatusFromWorkflow } from "../constants/orderWorkflow.js";
 import { emitOrderStatusUpdate } from "../services/orderSocketEmitter.js";
@@ -263,6 +264,23 @@ export const sellerRescheduleOrder = async (req, res) => {
   try {
     const order = await sellerRescheduleOnBehalf(req.user.id, req.params.orderId, req.body);
     return handleResponse(res, 200, "Order rescheduled", order);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const updateDeliveryTimer = async (req, res) => {
+  try {
+    const isSeller = req.user.role === "seller";
+    const order = await overrideDeliveryTimer({
+      orderId: req.params.orderId,
+      actorId: req.user.id,
+      actorModel: isSeller ? "Seller" : "Admin",
+      startAt: req.body?.startAt,
+      limitHours: req.body?.limitHours,
+      reason: req.body?.reason,
+    });
+    return handleResponse(res, 200, "Delivery time updated", order);
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }
