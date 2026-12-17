@@ -153,6 +153,8 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
         },
       },
       { $lookup: { from: "deliveries", localField: "deliveryBoy", foreignField: "_id", as: "riderDoc" } },
+      // Guest couriers (seller-arranged, no Delivery account) carry their name on the assignment.
+      { $lookup: { from: "guestcourierassignments", localField: "guestCourierAssignment", foreignField: "_id", as: "guestDoc" } },
       { $lookup: { from: "complaints", localField: "complaintRef", foreignField: "_id", as: "complaintDoc" } },
       {
         $lookup: {
@@ -169,6 +171,7 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
           workflowStatus: 1,
           status: 1,
           deliveryBoy: 1,
+          guestCourierAssignment: 1,
           createdAt: 1,
           deliveredAt: 1,
           "deliveryTimer.limitHours": 1,
@@ -191,8 +194,8 @@ export async function listOperationsOrders({ tab = "all", cityScope = [], page =
           shopAddress: { $arrayElemAt: ["$storeDoc.address", 0] },
           shopCity: { $arrayElemAt: ["$storeDoc.city", 0] },
           shopPincode: { $arrayElemAt: ["$storeDoc.pincode", 0] },
-          riderName: { $arrayElemAt: ["$riderDoc.name", 0] },
-          riderPhone: { $arrayElemAt: ["$riderDoc.phone", 0] },
+          riderName: { $ifNull: [{ $arrayElemAt: ["$riderDoc.name", 0] }, { $arrayElemAt: ["$guestDoc.courier.name", 0] }] },
+          riderPhone: { $ifNull: [{ $arrayElemAt: ["$riderDoc.phone", 0] }, { $arrayElemAt: ["$guestDoc.courier.phone", 0] }] },
           complaintCode: { $arrayElemAt: ["$complaintDoc.complaintId", 0] },
           complaintType: { $arrayElemAt: ["$complaintItemDocs.reason", 0] },
         },
