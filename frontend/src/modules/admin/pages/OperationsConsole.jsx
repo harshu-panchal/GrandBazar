@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef, Suspense } from "react";
+import GuestCourierPhoneLookup from "../components/GuestCourierPhoneLookup";
 import DeliveryTimerEditor from "@/shared/components/order/DeliveryTimerEditor";
 import OrderTimerChip from "@/shared/components/order/OrderTimerChip";
 import { Link } from "react-router-dom";
@@ -327,7 +328,7 @@ const OperationsConsole = () => {
   const [bookingRider, setBookingRider] = useState(false);
   // "Enter manually" = guest courier (name/phone/email, task link sent on
   // WhatsApp/email) — for a rider who isn't a registered delivery partner.
-  const [useGuestCourier, setUseGuestCourier] = useState(false);
+  const [useGuestCourier, setUseGuestCourier] = useState(true); // manual entry is the default tab
   const [guestCourier, setGuestCourier] = useState({ name: "", phone: "", email: "" });
   const [revealingAddress, setRevealingAddress] = useState(false);
 
@@ -383,7 +384,7 @@ const OperationsConsole = () => {
     setSelectedRiderId("");
     setRiderReason("");
     setRiderModalAddress(null);
-    setUseGuestCourier(false);
+    setUseGuestCourier(true);
     setGuestCourier({ name: "", phone: "", email: "" });
     try {
       const res = await adminApi.getOrderDetails(order.orderId);
@@ -391,6 +392,34 @@ const OperationsConsole = () => {
     } catch {
       // address stays null — modal still works, it just won't show it
     }
+  };
+
+  // Phone lookup in the manual tab: registered delivery partners first, then
+  // previously used guest couriers. Same { data: { result } } shape the lookup expects.
+  const searchRidersByPhone = useCallback(async (phone, limit = 10) => {
+    const digits = String(phone || "").replace(/\D/g, "");
+    const registered = availableRiders
+      .filter((r) => digits && String(r.phone || "").replace(/\D/g, "").includes(digits))
+      .slice(0, limit)
+      .map((r) => ({ _id: r._id || r.id, name: r.name, phone: r.phone, email: r.email || "", registered: true }));
+    let saved = [];
+    try {
+      const res = await adminApi.searchGuestCourierDirectory(phone, limit);
+      saved = (res.data?.result || []).filter((c) => !registered.some((r) => String(r.phone).replace(/\D/g, "") === String(c.phone).replace(/\D/g, "")));
+    } catch {
+      // directory search is best-effort; registered matches still show
+    }
+    return { data: { result: [...registered, ...saved] } };
+  }, [availableRiders]);
+
+  const handlePickRiderSuggestion = (c) => {
+    if (c.registered) {
+      // An existing delivery partner: assign them directly instead of as a guest.
+      setSelectedRiderId(c._id);
+      setUseGuestCourier(false);
+      return;
+    }
+    setGuestCourier({ name: c.name || "", phone: c.phone || "", email: c.email || "" });
   };
 
   const handleRevealModalAddress = async () => {
@@ -1457,11 +1486,12 @@ const OperationsConsole = () => {
                 placeholder="Rider name"
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
               />
-              <input
+              <GuestCourierPhoneLookup
                 value={guestCourier.phone}
-                onChange={(e) => setGuestCourier((prev) => ({ ...prev, phone: e.target.value }))}
+                onChange={(phone) => setGuestCourier((prev) => ({ ...prev, phone }))}
+                onSelect={handlePickRiderSuggestion}
+                searchCouriers={searchRidersByPhone}
                 placeholder="Rider phone (WhatsApp number)"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"
               />
               <input
                 value={guestCourier.email}

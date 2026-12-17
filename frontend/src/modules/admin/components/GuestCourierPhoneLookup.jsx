@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Search, UserRound } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 
-export default function GuestCourierPhoneLookup({ value, onChange, onSelect, searchCouriers = adminApi.searchGuestCourierDirectory, className = '' }) {
+export default function GuestCourierPhoneLookup({ value, onChange, onSelect, searchCouriers = adminApi.searchGuestCourierDirectory, className = '', placeholder = 'Search saved courier by phone' }) {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -63,7 +63,7 @@ export default function GuestCourierPhoneLookup({ value, onChange, onSelect, sea
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => results.length && setOpen(true)}
           onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-          placeholder="Search saved courier by phone"
+          placeholder={placeholder}
           autoComplete="off"
           className={`w-full rounded-xl border border-orange-200 bg-white py-2.5 pl-9 pr-9 text-xs font-bold outline-none focus:border-orange-400 ${className}`}
         />
@@ -83,13 +83,13 @@ export default function GuestCourierPhoneLookup({ value, onChange, onSelect, sea
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-700"><UserRound size={15} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-black text-slate-900">{courier.name}</span>
-                <span className="block truncate text-[10px] font-semibold text-slate-500">{courier.phone} · {courier.email}</span>
+                <span className="block truncate text-[10px] font-semibold text-slate-500">{courier.phone}{courier.email ? ` · ${courier.email}` : ''}</span>
               </span>
-              <span className="shrink-0 text-[9px] font-black uppercase text-orange-600">Used {courier.assignmentCount || 1}×</span>
+              <span className="shrink-0 text-[9px] font-black uppercase text-orange-600">{courier.registered ? 'Registered partner' : `Used ${courier.assignmentCount || 1}×`}</span>
             </button>
           ))}
           {searched && results.length === 0 && (
-            <p className="px-3 py-3 text-center text-[10px] font-bold text-slate-500">No saved courier found. Enter new details below.</p>
+            <p className="px-3 py-3 text-center text-[10px] font-bold text-slate-500">No saved courier or partner found. Enter new details below.</p>
           )}
         </div>
       )}
