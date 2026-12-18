@@ -631,7 +631,7 @@ const Home = () => {
 
           <PromoMarquee />
           <QuickCategorySlider categories={effectiveQuickCategories} onCategoryClick={(id) => navigate(`/category/${id}`)} />
-          <div className="container mx-auto px-4 md:px-8 lg:px-[50px] py-3 md:py-4 flex justify-center sm:justify-start">
+          <div className="container mx-auto px-4 md:px-8 lg:px-[50px] pt-0 pb-3 md:pb-4 relative z-30 -translate-y-4 flex justify-center sm:justify-start">
             <BecomeSellerButton />
           </div>
           <LowestPriceSection products={products} onSeeAll={() => navigate("/category/all")} />
