@@ -1,7 +1,7 @@
 # Production Dockerfile for Quick Commerce Backend
 # Supports multi-process architecture (API, Worker, Scheduler)
 
-FROM node:18-alpine
+FROM node:22-alpine
 
 # Install system dependencies for health checks
 RUN apk add --no-cache \
@@ -16,7 +16,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install production dependencies only
-RUN npm ci --only=production && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 
 # Copy application code
 COPY . .

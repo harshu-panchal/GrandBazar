@@ -1,0 +1,12 @@
+node_modules
+.env
+.env.*
+!.env.example
+uploads
+uploads_private
+logs
+coverage
+__tests__
+*.log
+*.txt
+.git

@@ -206,6 +206,8 @@ function createApp() {
     express.static(path.join(__dirname, "uploads"), {
       maxAge: "30d",
       immutable: true,
+      // helmet defaults CORP to same-origin, which blocks <img> loads from the frontend's origin.
+      setHeaders: (res) => res.setHeader("Cross-Origin-Resource-Policy", "cross-origin"),
     }),
   );
 
