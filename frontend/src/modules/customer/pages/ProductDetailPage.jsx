@@ -18,6 +18,13 @@ import OtherSellersSection from '../components/product/OtherSellersSection';
 import { buildProductDetailRows } from '../utils/productInfo';
 import LocalizedNamesTable from '../components/shared/LocalizedNamesTable';
 
+const distanceKm = (lat1, lon1, lat2, lon2) => {
+    const p = Math.PI / 180;
+    const a = 0.5 - Math.cos((lat2 - lat1) * p) / 2 +
+        Math.cos(lat1 * p) * Math.cos(lat2 * p) * (1 - Math.cos((lon2 - lon1) * p)) / 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+};
+
 const ProductDetailPage = () => {
     const { slugAndId } = useParams();
     const navigate = useNavigate();
@@ -86,6 +93,19 @@ const ProductDetailPage = () => {
         const pool = all.filter((v) => Number(v?.stock) > 0);
         setSelectedVariant((pool.length ? pool : all)[0] || null);
     }, [product?.id]);
+
+    const [sellerProfile, setSellerProfile] = useState(null);
+    useEffect(() => {
+        const sid = product?.sellerId?._id || product?.sellerId;
+        if (!sid) return;
+        let cancelled = false;
+        customerApi.getSellerPublicProfile(sid)
+            .then((res) => {
+                if (!cancelled && res.data?.success) setSellerProfile(res.data.result || res.data.seller || res.data);
+            })
+            .catch((err) => console.error("Fetch seller error:", err));
+        return () => { cancelled = true; };
+    }, [product?.sellerId]);
 
     // Dynamically load no-service Lottie on mount
     useEffect(() => {
@@ -378,6 +398,9 @@ const ProductDetailPage = () => {
                         <h1 className="text-3xl md:text-4xl font-black text-slate-800 leading-tight mb-3">
                             {product.name}
                         </h1>
+                        <div className="inline-flex items-center gap-1.5 bg-[#ecfeff] text-primary px-3 py-1.5 rounded-lg text-[10px] uppercase tracking-wider mb-4">
+                            <Clock size={12} /> {product.deliveryTime || '8-15 MINS'}
+                        </div>
 
                         {(() => {
                             // Commission-inclusive customer-facing price/original —
@@ -428,7 +451,7 @@ const ProductDetailPage = () => {
                             </div>
                         )}
 
-                        <p className="text-slate-600 text-lg leading-relaxed mb-6 font-medium max-w-2xl">
+                        <p className="product-page-plain text-black text-base leading-relaxed mb-6 max-w-2xl">
                             {product.description || "Fresh and premium quality product sourced directly from local vendors."}
                         </p>
                     </div>
@@ -453,6 +476,10 @@ const ProductDetailPage = () => {
                         ) : (
                             <Button
                                 onClick={async () => {
+                                    if (product.isCurrentlyAvailable === false || product.status === "inactive" || product.isHidden) {
+                                        showToast("This product is currently unavailable", "error");
+                                        return;
+                                    }
                                     if (isOutOfStock) return;
                                     const res = await addToCart({ ...product, variantSku: variantKey });
                                     if (res?.ok !== false) {
@@ -491,7 +518,7 @@ const ProductDetailPage = () => {
                     <div className="rounded-[2rem] border border-slate-100 bg-white p-6">
                         <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-4">Product Information</h3>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                            {buildProductDetailRows(product, null, settings?.supportEmail || 'support@example.com').map((d) => (
+                            {buildProductDetailRows(product, sellerProfile, settings?.supportEmail || 'support@example.com').map((d) => (
                                 <div key={d.label} className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                                     <span className="text-[10px] text-slate-400 block mb-0.5 font-bold uppercase tracking-wider">{d.label}</span>
                                     <span className="font-black text-slate-800 text-xs">{d.value}</span>
@@ -499,6 +526,26 @@ const ProductDetailPage = () => {
                             ))}
                         </div>
                     </div>
+
+                    {sellerProfile && (() => {
+                        const c = sellerProfile.location?.coordinates;
+                        const km = c && currentLocation?.latitude
+                            ? distanceKm(currentLocation.latitude, currentLocation.longitude, c[1], c[0])
+                            : null;
+                        return (
+                            <div className="rounded-[2rem] border border-slate-100 bg-white p-6">
+                                <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-4">Seller Information</h3>
+                                <span className="font-bold text-slate-800 block mb-1">{sellerProfile.shopName || sellerProfile.name}</span>
+                                {sellerProfile.description && <p className="text-sm text-slate-500">{sellerProfile.description}</p>}
+                                {sellerProfile.locality && (
+                                    <p className="mt-2 text-xs text-slate-400">
+                                        📍 {sellerProfile.locality}{sellerProfile.city ? `, ${sellerProfile.city}` : ''}
+                                        {km != null && ` · ${km.toFixed(1)} km away`}
+                                    </p>
+                                )}
+                            </div>
+                        );
+                    })()}
 
                     <LocalizedNamesTable names={product.localizedNames} />
                 </div>

@@ -525,3 +525,9 @@ input:-webkit-autofill:focus {
   transition: background-color 9999s ease-in-out 0s;
 }
 
+
+/* Product description: plain Times New Roman, no bold */
+.product-page-plain {
+  font-family: "Times New Roman", Times, serif;
+  font-weight: 400;
+}
