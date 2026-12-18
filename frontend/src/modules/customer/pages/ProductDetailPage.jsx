@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { Heart, Plus, Minus, Star, ShieldCheck, Clock, ArrowLeft, MessageSquare, Share2 } from 'lucide-react';
+import { Heart, Plus, Minus, Star, ShieldCheck, Clock, ArrowLeft, MessageSquare, Share2, Sparkles } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '@shared/components/ui/Toast';
@@ -78,6 +78,14 @@ const ProductDetailPage = () => {
             } : {}),
         } : null,
     });
+
+    const [selectedVariant, setSelectedVariant] = useState(null);
+    // Default to the first in-stock variant (same rule the old detail sheet used).
+    useEffect(() => {
+        const all = Array.isArray(product?.variants) ? product.variants : [];
+        const pool = all.filter((v) => Number(v?.stock) > 0);
+        setSelectedVariant((pool.length ? pool : all)[0] || null);
+    }, [product?.id]);
 
     // Dynamically load no-service Lottie on mount
     useEffect(() => {
@@ -289,13 +297,20 @@ const ProductDetailPage = () => {
         );
     }
 
-    const cartItem = cart.find(item => item.id === product.id);
+    const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
+    const variantKey = String(selectedVariant?.sku || selectedVariant?.name || "").trim();
+    const cartItem = cart.find(item =>
+        (item.id || item._id) === product.id && String(item.variantSku || "").trim() === variantKey);
     const quantity = cartItem ? cartItem.quantity : 0;
     const isWishlisted = isInWishlist(product.id);
-    const isOutOfStock = !(Number(product.stock) > 0);
+    const isOutOfStock = hasVariants
+        ? !(Number(selectedVariant?.stock) > 0)
+        : !(Number(product.stock) > 0);
+    const isVariantSelected = (v) =>
+        Boolean(selectedVariant) && (selectedVariant.sku ? selectedVariant.sku === v.sku : selectedVariant.name === v.name);
 
     return (
-        <div className="relative z-10 py-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px] animate-in fade-in duration-700 mt-24">
+        <div className="relative z-10 pt-4 pb-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px] animate-in fade-in duration-700">
             <Link to={-1} className="inline-flex items-center gap-2 text-slate-500 hover:text-primary font-bold mb-6 transition-colors group">
                 <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" /> Back
             </Link>
@@ -368,8 +383,11 @@ const ProductDetailPage = () => {
                             // Commission-inclusive customer-facing price/original —
                             // falls back to raw price/salePrice only if
                             // customerPrice hasn't been backfilled yet.
-                            const displayPrice = product.customerSalePrice ?? product.customerPrice ?? product.salePrice ?? product.price;
-                            const displayOriginal = product.customerPrice ?? product.price;
+                            const src = selectedVariant || product;
+                            const mrp = Number(src.customerPrice ?? src.price) || 0;
+                            const sale = Number(src.customerSalePrice ?? src.salePrice) || 0;
+                            const displayPrice = sale > 0 && sale < mrp ? sale : (mrp || Number(product.price) || 0);
+                            const displayOriginal = mrp || displayPrice;
                             const hasDiscount = displayPrice && displayOriginal && displayPrice < displayOriginal;
                             return (
                                 <div className="flex items-baseline gap-4 mb-5">
@@ -386,6 +404,30 @@ const ProductDetailPage = () => {
                             );
                         })()}
 
+                        {hasVariants && (
+                            <div className="mb-5">
+                                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Select Variant</h4>
+                                <div className="flex flex-wrap gap-2">
+                                    {product.variants.map((v, idx) => (
+                                        <button
+                                            key={idx}
+                                            type="button"
+                                            onClick={() => setSelectedVariant(v)}
+                                            className={cn(
+                                                "px-5 py-2.5 font-bold rounded-xl text-sm transition-all border-2 active:scale-95",
+                                                isVariantSelected(v)
+                                                    ? "bg-[#ecfeff] border-primary text-primary shadow-sm"
+                                                    : "bg-slate-50 border-slate-100 text-slate-500",
+                                                !(Number(v.stock) > 0) && "opacity-50"
+                                            )}
+                                        >
+                                            {v.name}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         <p className="text-slate-600 text-lg leading-relaxed mb-6 font-medium max-w-2xl">
                             {product.description || "Fresh and premium quality product sourced directly from local vendors."}
                         </p>
@@ -395,14 +437,14 @@ const ProductDetailPage = () => {
                         {quantity > 0 ? (
                             <div className="flex items-center bg-primary text-primary-foreground rounded-2xl h-16 w-full sm:w-auto px-2 shadow-xl shadow-brand-100">
                                 <button
-                                    onClick={() => updateQuantity(product.id, -1, "")}
+                                    onClick={() => updateQuantity(product.id, -1, variantKey)}
                                     className="w-12 h-12 flex items-center justify-center hover:bg-white/20 rounded-xl transition-all"
                                 >
                                     <Minus size={24} strokeWidth={3} />
                                 </button>
                                 <span className="w-16 text-center font-black text-xl">{quantity}</span>
                                 <button
-                                    onClick={() => updateQuantity(product.id, 1, "")}
+                                    onClick={() => updateQuantity(product.id, 1, variantKey)}
                                     className="w-12 h-12 flex items-center justify-center hover:bg-white/20 rounded-xl transition-all"
                                 >
                                     <Plus size={24} strokeWidth={3} />
@@ -412,7 +454,7 @@ const ProductDetailPage = () => {
                             <Button
                                 onClick={async () => {
                                     if (isOutOfStock) return;
-                                    const res = await addToCart(product);
+                                    const res = await addToCart({ ...product, variantSku: variantKey });
                                     if (res?.ok !== false) {
                                         showToast(`${product.name} added to cart`, 'success');
                                     }
@@ -438,7 +480,7 @@ const ProductDetailPage = () => {
                         </div>
                         <div className="bg-white p-4 rounded-2xl border border-slate-100 text-center shadow-sm">
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Stock</p>
-                            <p className="text-sm font-black text-slate-800">{product.stock > 0 ? 'In Stock' : 'Out of Stock'}</p>
+                            <p className="text-sm font-black text-slate-800">{isOutOfStock ? 'Out of Stock' : 'In Stock'}</p>
                         </div>
                         <div className="bg-white p-4 rounded-2xl border border-slate-100 text-center shadow-sm">
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Brand</p>

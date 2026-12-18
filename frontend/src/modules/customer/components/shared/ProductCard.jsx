@@ -1,5 +1,6 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { buildProductPath } from "@core/seo/url";
 import { Heart, Plus, Minus, Star, Clock, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,7 +10,6 @@ import { useToast } from "@shared/components/ui/Toast";
 import { useCartAnimation } from "../../context/CartAnimationContext";
 import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
 import { motion, AnimatePresence } from "framer-motion";
-import { useProductDetail } from "../../context/ProductDetailContext";
 
 const ProductCard = React.memo(
   ({ product, badge, className, compact = true, neutralBg = true, isSignature = false, horizontal = false }) => {
@@ -19,7 +19,7 @@ const ProductCard = React.memo(
     const { showToast } = useToast();
     const { animateAddToCart, animateRemoveFromCart } = useCartAnimation();
 
-    const { openProduct } = useProductDetail();
+    const navigate = useNavigate();
     const [showHeartPopup, setShowHeartPopup] = React.useState(false);
 
     const imageRef = React.useRef(null);
@@ -92,12 +92,11 @@ const ProductCard = React.memo(
 
     const handleProductClick = React.useCallback(
       (e) => {
-        if (openProduct) {
-          e.preventDefault();
-          openProduct(product);
-        }
+        e.preventDefault();
+        e.stopPropagation(); // the ADD button sits inside the clickable card
+        navigate(buildProductPath(product));
       },
-      [openProduct, product],
+      [navigate, product],
     );
 
     const toggleWishlist = React.useCallback(

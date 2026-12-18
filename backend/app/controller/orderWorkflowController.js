@@ -243,7 +243,10 @@ export const requestReturnPickupOtp = async (req, res) => {
 
     // ── Emit OTP to customer via Socket.IO/SMS ──────────────────────────────────
     try {
-      const customerId = order.customer?.toString();
+      const order = await Order.findOne(orderMatchQueryFromRouteParam(orderId))
+        .select("customer address.phone")
+        .lean();
+      const customerId = order?.customer?.toString();
       if (customerId) {
         emitToCustomer(customerId, {
           event: "return:pickup:otp",
@@ -266,7 +269,7 @@ export const requestReturnPickupOtp = async (req, res) => {
         setImmediate(async () => {
           try {
             const customerObj = await Customer.findById(customerId).lean();
-            const phone = customerObj?.phone || order.address?.phone;
+            const phone = customerObj?.phone || order?.address?.phone;
             if (phone) {
               await sendSmsIndiaHubOtp({
                 phone,

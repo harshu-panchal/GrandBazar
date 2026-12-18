@@ -169,10 +169,6 @@ const SellerRoutes = () => {
   const isRejected = isOwner
     ? user?.accountApplicationStatus === "rejected"
     : user?.applicationStatus === "rejected";
-  if (user && isRejected) {
-    return <Navigate to="/seller/pending-approval" replace />;
-  }
-
   const hasPermission = React.useCallback((permissionKey, level = "read") => {
     if (isOwner) return true;
     return hasSellerModuleAccess(user?.allowedPermissions || [], permissionKey, level);
@@ -188,7 +184,7 @@ const SellerRoutes = () => {
   }, [location.pathname, complaintSeenKey]);
 
   // Primitives, not hasPermission/pathname: those change identity on every profile refresh/navigation and refired the fetch.
-  const canSeeComplaints = hasPermission("orders");
+  const canSeeComplaints = !isRejected && hasPermission("orders");
   const onComplaintsPage = location.pathname === "/seller/complaints";
   React.useEffect(() => {
     if (!canSeeComplaints) return undefined;
@@ -228,6 +224,11 @@ const SellerRoutes = () => {
         : item
     );
   }, [user, isOwner, openComplaintCount]);
+
+  // Redirect only after all hooks have run, to keep hook order stable.
+  if (user && isRejected) {
+    return <Navigate to="/seller/pending-approval" replace />;
+  }
 
   return (
     <StoreProvider>
