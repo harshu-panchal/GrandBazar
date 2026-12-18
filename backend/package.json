@@ -43,6 +43,8 @@
   "dependencies": {
     "@googlemaps/google-maps-services-js": "latest",
     "@mapbox/polyline": "latest",
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@socket.io/redis-emitter": "^5.1.0",
     "archiver": "^7.0.1",
     "axios": "latest",
     "bcrypt": "latest",

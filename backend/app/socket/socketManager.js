@@ -3,7 +3,11 @@
  */
 import { verifySocketToken } from "./socketAuth.js";
 import mongoose from "mongoose";
+import { createAdapter } from "@socket.io/redis-adapter";
+import { Emitter } from "@socket.io/redis-emitter";
 import Ticket from "../models/ticket.js";
+import { getRedisClient } from "../config/redis.js";
+import logger from "../services/logger.js";
 
 let _io = null;
 
@@ -133,4 +137,25 @@ export const getIO = () => {
 export const notifyDeliveryPartners = (orderData) => {
   if (!_io) return;
   _io.to("delivery:online").emit("new_order_packed", orderData);
+};
+
+function withErrorLog(client, label) {
+  client.on("error", (err) => logger.error(`[socket.io redis] ${label} error`, { message: err.message }));
+  return client;
+}
+
+// Routes every io.to(room).emit through Redis so all API instances (and
+// worker/scheduler emitters) reach clients connected to any instance.
+export const attachRedisAdapter = (io) => {
+  const base = getRedisClient();
+  if (!base) return false;
+  io.adapter(createAdapter(withErrorLog(base.duplicate(), "pub"), withErrorLog(base.duplicate(), "sub")));
+  return true;
+};
+
+// For processes without a Socket.IO server (worker, scheduler): publishes the
+// same to(room).emit(...) calls to Redis for the API's adapter to deliver.
+export const createRedisEmitter = () => {
+  const base = getRedisClient();
+  return base ? new Emitter(base) : null;
 };

@@ -8,7 +8,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { Server } from "socket.io";
 import setupRoutes from "./app/routes/index.js";
-import { initSocket, getIO } from "./app/socket/socketManager.js";
+import { initSocket, getIO, attachRedisAdapter, createRedisEmitter } from "./app/socket/socketManager.js";
+import { isRedisEnabled } from "./app/config/redis.js";
 import { registerOrderSocketGetter } from "./app/services/orderSocketEmitter.js";
 import { registerTicketSocketGetter } from "./app/services/ticketSocketEmitter.js";
 import {
@@ -281,6 +282,9 @@ async function startHttpServer() {
     },
   });
   
+  if (isRedisEnabled() && attachRedisAdapter(io)) {
+    logger.info('Socket.IO Redis adapter attached');
+  }
   initSocket(io);
   registerOrderSocketGetter(getIO);
   registerTicketSocketGetter(getIO);
@@ -514,10 +518,18 @@ async function main() {
     await startup();
     
     const role = getProcessRole();
-    
+
     // Start components based on process role
     if (isComponentEnabled('http')) {
       await startHttpServer();
+    } else if (isRedisEnabled()) {
+      // Worker/scheduler have no Socket.IO server: publish their emits via Redis to the API.
+      const emitter = createRedisEmitter();
+      if (emitter) {
+        registerOrderSocketGetter(() => emitter);
+        registerTicketSocketGetter(() => emitter);
+        logger.info('Socket.IO Redis emitter registered', { role });
+      }
     }
     
     if (isComponentEnabled('worker')) {
