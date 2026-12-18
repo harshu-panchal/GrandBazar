@@ -18,7 +18,7 @@ import {
   enqueueProductRemoval,
 } from "../services/searchSyncService.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import {
   computeCustomerPriceFieldsForWrite,
   PRICE_AFFECTING_FIELDS,
@@ -1306,7 +1306,7 @@ export const createProduct = async (req, res) => {
     }
 
     // Handle multipart files (mainImage and galleryImages) — uploads are
-    // independent external Cloudinary calls with no ordering dependency
+    // independent local disk writes with no ordering dependency
     // between them (unlike the stock-reservation DB writes elsewhere in
     // this pass), so unlike that case Promise.all is safe here. Each
     // upload still independently catches/logs its own failure exactly as
@@ -1318,13 +1318,13 @@ export const createProduct = async (req, res) => {
       const uploadResults = await Promise.all(
         files.map(async (file) => {
           try {
-            const url = await uploadToCloudinary(file.buffer, "products", {
+            const url = await uploadMedia(file.buffer, "products", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             return { fieldname: file.fieldname, url };
           } catch (err) {
-            console.error("Cloudinary upload failed:", err);
+            console.error("Media upload failed:", err);
             return null;
           }
         }),
@@ -1594,13 +1594,13 @@ export const updateProduct = async (req, res) => {
       const uploadResults = await Promise.all(
         files.map(async (file) => {
           try {
-            const url = await uploadToCloudinary(file.buffer, "products", {
+            const url = await uploadMedia(file.buffer, "products", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             return { fieldname: file.fieldname, url };
           } catch (err) {
-            console.error("Cloudinary upload failed during update:", err);
+            console.error("Media upload failed during update:", err);
             return null;
           }
         }),

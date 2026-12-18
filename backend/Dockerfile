@@ -24,6 +24,7 @@ COPY . .
 # Create non-root user for security
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S nodejs -u 1001 && \
+    mkdir -p /app/uploads /app/uploads_private && \
     chown -R nodejs:nodejs /app
 
 # Switch to non-root user

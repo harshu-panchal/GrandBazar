@@ -3,7 +3,7 @@ import Product from "../models/product.js";
 import handleResponse from "../utils/helper.js";
 import getPagination from "../utils/pagination.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import mongoose from "mongoose";
 import { invalidateCategoryName } from "../services/entityNameCache.js";
 import { enqueueRecalcByCategory } from "../queues/pricingQueueProcessors.js";
@@ -214,13 +214,13 @@ export const createCategory = async (req, res) => {
     // Handle Images
     if (req.file) {
       try {
-        const url = await uploadToCloudinary(req.file.buffer, "categories", {
+        const url = await uploadMedia(req.file.buffer, "categories", {
           mimeType: req.file.mimetype,
           resourceType: "image",
         });
         categoryData.image = url;
       } catch (err) {
-        console.error("Cloudinary upload failed for category:", err);
+        console.error("Media upload failed for category:", err);
       }
     } else if (typeof req.body.image === 'string' && req.body.image.startsWith('http')) {
       categoryData.image = req.body.image;
@@ -300,13 +300,13 @@ export const updateCategory = async (req, res) => {
 
     if (req.file) {
       try {
-        const url = await uploadToCloudinary(req.file.buffer, "categories", {
+        const url = await uploadMedia(req.file.buffer, "categories", {
           mimeType: req.file.mimetype,
           resourceType: "image",
         });
         categoryData.image = url;
       } catch (err) {
-        console.error("Cloudinary upload failed for category update:", err);
+        console.error("Media upload failed for category update:", err);
         return handleResponse(res, 400, `Image update failed: ${err.message}`);
       }
     } else if (typeof req.body.image === 'string' && req.body.image.startsWith('http')) {

@@ -102,7 +102,7 @@ export const exportExpensesExcelController = async (req, res) => {
 };
 
 // "Expense report + bills (ZIP)" from the reference mock: the Excel report
-// plus every attached bill file, fetched from Cloudinary and bundled into
+// plus every attached bill file, fetched by URL and bundled into
 // one archive. A missing bill just means that expense's file is skipped —
 // its "Bill Missing" status is already visible in the Excel sheet.
 export const exportExpensesZipController = async (req, res) => {

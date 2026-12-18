@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import handleResponse from "../utils/helper.js";
 import { sendSmsIndiaHubOtp } from "../services/smsIndiaHubService.js";
 import { generateOTP, useRealSMS, isMockOtpBypassAllowed, getMockOtp } from "../utils/otp.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 
@@ -55,13 +55,13 @@ export const signupDelivery = async (req, res) => {
         if (req.files && Array.isArray(req.files)) {
             const uploadPromises = req.files.map(async (file) => {
                 if (file.fieldname === "profileImage") {
-                    profileImageUrl = await uploadToCloudinary(file.buffer, "delivery/profiles");
+                    profileImageUrl = await uploadMedia(file.buffer, "delivery/profiles", { mimeType: file.mimetype, resourceType: "image" });
                 } else if (file.fieldname === "aadhar") {
-                    aadharUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                    aadharUrl = await uploadMedia(file.buffer, "delivery/documents", { mimeType: file.mimetype });
                 } else if (file.fieldname === "pan") {
-                    panUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                    panUrl = await uploadMedia(file.buffer, "delivery/documents", { mimeType: file.mimetype });
                 } else if (file.fieldname === "dl") {
-                    dlUrl = await uploadToCloudinary(file.buffer, "delivery/documents");
+                    dlUrl = await uploadMedia(file.buffer, "delivery/documents", { mimeType: file.mimetype });
                 }
             });
             await Promise.all(uploadPromises);

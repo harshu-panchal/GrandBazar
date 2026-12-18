@@ -49,18 +49,14 @@ Simply redeploy the previous version. No state changes.
 
 **Goal:** Opt into new features with feature flags.
 
-### Enable Signed URL Uploads
+### Media Uploads
 
-```bash
-ENABLE_SIGNED_UPLOADS=true
-```
-
-Test the flow:
-1. `POST /api/media/upload-url` — get signed URL
-2. Upload directly to Cloudinary using the signed URL
-3. `POST /api/media/confirm` — confirm and persist metadata
-
-**Rollback:** Set `ENABLE_SIGNED_UPLOADS=false` to revert to legacy uploads.
+Media (images, documents, invoice PDFs) is saved to this server's own disk —
+see `docs/ENVIRONMENT_VARIABLES.md` ("Media / Local Storage"). Test the flow:
+1. `POST /api/media/upload` (multipart `file` field) — saves the file and
+   returns its URL in one step.
+2. For private files (invoices, KYC docs), fetch them via the signed link
+   returned alongside the record, not a public URL.
 
 ### Enable Structured Logging
 

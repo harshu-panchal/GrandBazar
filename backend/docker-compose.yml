@@ -58,14 +58,16 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
       ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:7000}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
       TRUST_PROXY: "true"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ENABLE_REQUEST_LOGGING: "true"
+    volumes:
+      - uploads-data:/app/uploads
+      - uploads-private-data:/app/uploads_private
     depends_on:
       redis:
         condition: service_healthy
@@ -97,14 +99,16 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
       ADMIN_SECRET_KEY: ${ADMIN_SECRET_KEY}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
-      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
-      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL:-http://localhost:7000}
+      MEDIA_SIGNING_SECRET: ${MEDIA_SIGNING_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
       TRUST_PROXY: "true"
       LOG_LEVEL: ${LOG_LEVEL:-info}
       ENABLE_REQUEST_LOGGING: "true"
+    volumes:
+      - uploads-data:/app/uploads
+      - uploads-private-data:/app/uploads_private
     depends_on:
       redis:
         condition: service_healthy
@@ -185,6 +189,10 @@ volumes:
   redis-data:
     driver: local
   mongo-data:
+    driver: local
+  uploads-data:
+    driver: local
+  uploads-private-data:
     driver: local
 
 networks:

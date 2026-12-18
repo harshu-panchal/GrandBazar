@@ -18,7 +18,7 @@ The application supports four process roles controlled by `PROCESS_ROLE`:
 - Node.js 18+
 - MongoDB 6+
 - Redis 7+ (**required in production**)
-- Cloudinary account (for media uploads)
+- Writable disk for uploaded media (`uploads/`, `uploads_private/`) — a persistent volume if deploying to containers
 
 ---
 
@@ -180,9 +180,6 @@ In the Render dashboard, set these environment variables for each service (marke
 
 **API service only:**
 - `ADMIN_SECRET_KEY`
-- `CLOUDINARY_CLOUD_NAME`
-- `CLOUDINARY_API_KEY`
-- `CLOUDINARY_API_SECRET`
 - `FRONTEND_URL`
 - `CORS_ALLOWED_ORIGINS`
 
@@ -314,7 +311,7 @@ All roles expose health endpoints:
 - [ ] `REDIS_URL` configured (Redis is mandatory in production)
 - [ ] `JWT_SECRET` is a strong random value (not default)
 - [ ] `ADMIN_SECRET_KEY` is set
-- [ ] Cloudinary credentials configured
+- [ ] `uploads/` and `uploads_private/` mounted on a persistent volume, shared across replicas
 - [ ] `TRUST_PROXY=true` if behind load balancer
 - [ ] `CORS_ALLOWED_ORIGINS` set to your frontend domain(s)
 - [ ] Health checks passing on all services

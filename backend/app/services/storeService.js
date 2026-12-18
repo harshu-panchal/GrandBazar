@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { uploadToCloudinary } from "./mediaService.js";
+import { uploadMedia } from "./mediaService.js";
 import Store from "../models/store.js";
 
 export const SELLER_DOCUMENT_FIELDS = {
@@ -368,7 +368,7 @@ export async function hostImageIfDataUrl(value, folder = "stores") {
   const m = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(typeof value === "string" ? value : "");
   if (!m) return value;
   try {
-    return await uploadToCloudinary(Buffer.from(m[2], "base64"), folder, { mimeType: m[1] });
+    return await uploadMedia(Buffer.from(m[2], "base64"), folder, { mimeType: m[1] });
   } catch (err) {
     console.warn("[hostImageIfDataUrl] upload failed, keeping inline image:", err.message);
     return value;

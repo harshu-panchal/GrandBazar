@@ -1,29 +1,17 @@
 import express from "express";
 import multer from "multer";
+import path from "path";
 import { verifyToken } from "../middleware/authMiddleware.js";
 import handleResponse from "../utils/helper.js";
-import {
-  createUploadIntent,
-  confirmUpload,
-  deleteMedia,
-  uploadToCloudinary,
-} from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
+import { resolvePrivateFileFromToken } from "../utils/localStorage.js";
 import logger from "../services/logger.js";
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
-
-const VALID_ENTITY_TYPES = [
-  "product",
-  "profile",
-  "category",
-  "offer",
-  "banner",
-  "document",
-  "other",
-];
-
-const VALID_RESOURCE_TYPES = ["image", "document", "raw"];
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: parseInt(process.env.MEDIA_MAX_FILE_SIZE || "26214400", 10) },
+});
 
 function isImageMimeType(mimeType = "") {
   return String(mimeType || "").trim().toLowerCase().startsWith("image/");
@@ -45,61 +33,6 @@ function resolveUploadedByModel(role) {
   }
 }
 
-async function handleCreateUploadIntent(req, res) {
-  try {
-    const {
-      entityType = "other",
-      entityId = null,
-      resourceType = "image",
-      mimeType,
-      fileSize,
-      extension,
-      tags = [],
-    } = req.body || {};
-
-    if (!VALID_ENTITY_TYPES.includes(String(entityType || "").toLowerCase())) {
-      return handleResponse(res, 400, "Invalid entityType", {
-        validEntityTypes: VALID_ENTITY_TYPES,
-      });
-    }
-    if (!VALID_RESOURCE_TYPES.includes(String(resourceType || "").toLowerCase())) {
-      return handleResponse(res, 400, "Invalid resourceType", {
-        validResourceTypes: VALID_RESOURCE_TYPES,
-      });
-    }
-
-    const uploadedByModel = resolveUploadedByModel(req.user?.role);
-    if (!uploadedByModel) {
-      return handleResponse(res, 400, "Invalid user role for media upload");
-    }
-
-    const intent = await createUploadIntent({
-      userId: req.user.id,
-      uploadedByModel,
-      entityType,
-      entityId,
-      resourceType,
-      mimeType,
-      fileSize,
-      extension,
-      tags,
-    });
-
-    return handleResponse(res, 200, "Upload intent created", intent);
-  } catch (error) {
-    logger.error("Failed to create upload intent", {
-      message: error.message,
-      userId: req.user?.id,
-    });
-    return handleResponse(res, error.statusCode || 500, error.message);
-  }
-}
-
-router.post("/upload-intent", verifyToken, handleCreateUploadIntent);
-
-// Backward compatibility alias
-router.post("/upload-url", verifyToken, handleCreateUploadIntent);
-
 router.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
   try {
     const uploadedByModel = resolveUploadedByModel(req.user?.role);
@@ -113,7 +46,7 @@ router.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
     const mimeType = req.file.mimetype;
     const imageUpload = isImageMimeType(mimeType);
     const folder = imageUpload ? "media/images" : "media/files";
-    const url = await uploadToCloudinary(req.file.buffer, folder, {
+    const url = await uploadMedia(req.file.buffer, folder, {
       mimeType,
       resourceType: imageUpload ? "image" : "raw",
     });
@@ -131,93 +64,25 @@ router.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
   }
 });
 
-router.post("/confirm", verifyToken, async (req, res) => {
-  try {
-    const uploadedByModel = resolveUploadedByModel(req.user?.role);
-    if (!uploadedByModel) {
-      return handleResponse(res, 400, "Invalid user role for media upload");
-    }
-
-    const {
-      intentId,
-      publicId,
-      secureUrl,
-      resourceType,
-      format,
-      mimeType,
-      width,
-      height,
-      bytes,
-      etag,
-      checksum,
-      entityType,
-      entityId,
-      folder,
-      tags,
-    } = req.body || {};
-
-    if (!intentId && !publicId) {
-      return handleResponse(res, 400, "intentId or publicId is required");
-    }
-    if (!secureUrl) {
-      return handleResponse(res, 400, "secureUrl is required");
-    }
-
-    const result = await confirmUpload({
-      intentId,
-      publicId,
-      secureUrl,
-      resourceType,
-      format,
-      mimeType,
-      width,
-      height,
-      bytes,
-      etag,
-      checksum,
-      uploadedBy: req.user.id,
-      uploadedByModel,
-      entityType,
-      entityId,
-      folder,
-      tags,
-    });
-
-    return handleResponse(res, 200, "Upload confirmed successfully", result);
-  } catch (error) {
-    logger.error("Failed to confirm upload", {
-      message: error.message,
-      userId: req.user?.id,
-      intentId: req.body?.intentId,
-    });
-    return handleResponse(res, error.statusCode || 500, error.message);
+// Streams a private file (invoice PDFs, KYC documents) given a signed,
+// time-limited token from getSignedLocalUrl. No login check here: the token
+// itself is the credential, since WhatsApp/Meta's servers must also be able
+// to fetch an invoice link without an Authorization header.
+router.get("/private/:token", (req, res) => {
+  const resolved = resolvePrivateFileFromToken(req.params.token);
+  if (!resolved) {
+    return handleResponse(res, 410, "Link expired or invalid");
   }
-});
-
-router.delete("/*publicId", verifyToken, async (req, res) => {
-  try {
-    const publicId = Array.isArray(req.params.publicId)
-      ? req.params.publicId.join("/")
-      : req.params.publicId;
-    if (!publicId) {
-      return handleResponse(res, 400, "publicId is required");
+  res.setHeader(
+    "Content-Disposition",
+    `${resolved.attachment ? "attachment" : "inline"}; filename="${path.basename(resolved.filePath)}"`,
+  );
+  res.sendFile(resolved.filePath, (err) => {
+    if (err && !res.headersSent) {
+      logger.error("Failed to stream private media", { message: err.message });
+      handleResponse(res, 404, "File not found");
     }
-
-    const uploadedByModel = resolveUploadedByModel(req.user?.role);
-    if (!uploadedByModel) {
-      return handleResponse(res, 400, "Invalid user role for media upload");
-    }
-
-    await deleteMedia(publicId, req.user.id, uploadedByModel);
-    return handleResponse(res, 200, "Media deleted successfully");
-  } catch (error) {
-    logger.error("Failed to delete media", {
-      message: error.message,
-      userId: req.user?.id,
-      publicId: req.params?.publicId,
-    });
-    return handleResponse(res, error.statusCode || 500, error.message);
-  }
+  });
 });
 
 export default router;

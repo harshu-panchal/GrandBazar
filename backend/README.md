@@ -34,7 +34,7 @@ PROCESS_ROLE=scheduler node index.js
 
 - **Multi-process architecture** — API, Worker, Scheduler run independently
 - **Redis mandatory in production** — distributed queues, locking, caching
-- **Signed URL media uploads** — frontend uploads directly to Cloudinary
+- **Local media storage** — uploads are saved to this server's own disk (`uploads/`, `uploads_private/`)
 - **Structured JSON logging** — correlation IDs, sensitive field redaction
 - **Prometheus metrics** — HTTP, queue, system metrics at `/metrics`
 - **Health probes** — `/health` (liveness) and `/health/ready` (readiness)
@@ -47,9 +47,8 @@ PROCESS_ROLE=scheduler node index.js
 | `GET /health` | Liveness probe |
 | `GET /health/ready` | Readiness probe |
 | `GET /metrics` | Prometheus metrics |
-| `POST /api/media/upload-url` | Get signed Cloudinary upload URL |
-| `POST /api/media/confirm` | Confirm upload and persist metadata |
-| `DELETE /api/media/:publicId` | Soft-delete media |
+| `POST /api/media/upload` | Upload a file; saved to local disk, returns its URL |
+| `GET /api/media/private/:token` | Stream a private file (invoices, KYC docs) via a signed token |
 | `POST /api/tickets/create` | Create support ticket (chat) |
 | `GET /api/tickets/my-tickets` | List my support tickets |
 | `POST /api/tickets/reply/:id` | Reply to a support ticket |
@@ -92,7 +91,7 @@ NODE_ENV=development      # production requires Redis and role separation
 MONGO_URI=...             # MongoDB connection string
 REDIS_URL=...             # Required in production
 JWT_SECRET=...            # Strong random secret
-CLOUDINARY_CLOUD_NAME=... # For media uploads
+BACKEND_PUBLIC_URL=...    # Publicly reachable base URL, used to build media URLs
 ```
 
 ## Testing

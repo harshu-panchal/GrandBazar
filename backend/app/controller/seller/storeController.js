@@ -6,7 +6,7 @@ import Admin from "../../models/admin.js";
 import handleResponse from "../../utils/helper.js";
 import { emitNotificationEvent } from "../../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../../modules/notifications/notification.constants.js";
-import { uploadToCloudinary } from "../../services/mediaService.js";
+import { uploadMedia } from "../../services/mediaService.js";
 import {
   buildStorePayloadFromBody,
   generateSellerToken,
@@ -37,12 +37,12 @@ async function resolveUploadedDocs(req) {
       try {
         const fieldName = file.fieldname;
         if (fieldName && REQUIRED_SELLER_DOCUMENT_FIELDS.includes(fieldName)) {
-          uploadedDocs[fieldName] = await uploadToCloudinary(file.buffer, "docs", {
+          uploadedDocs[fieldName] = await uploadMedia(file.buffer, "docs", {
             mimeType: file.mimetype,
           });
         }
       } catch (err) {
-        console.error("Failed to upload document to Cloudinary", err);
+        console.error("Failed to upload document", err);
       }
     }
   }

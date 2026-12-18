@@ -199,6 +199,16 @@ function createApp() {
     }
   });
 
+  // Publicly-served uploaded media (product/category/profile images, banners, etc).
+  // Long cache since filenames are content-addressed (random + never reused).
+  app.use(
+    "/uploads",
+    express.static(path.join(__dirname, "uploads"), {
+      maxAge: "30d",
+      immutable: true,
+    }),
+  );
+
   app.get("/robots.txt", getRobotsTxt);
   app.get("/sitemap.xml", getSitemapIndex);
   app.get("/sitemaps/:mapType-:page.xml", getSitemapChunk);

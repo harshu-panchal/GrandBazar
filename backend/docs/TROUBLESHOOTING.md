@@ -96,25 +96,26 @@ redis-cli -u "$REDIS_URL" ping
 
 ---
 
-### Signed URL upload failing
+### Media upload failing / uploaded images 404
 
-**Cause:** Cloudinary credentials missing or invalid.
+**Cause:** `uploads/` isn't writable, or `BACKEND_PUBLIC_URL` doesn't match how
+clients actually reach this server (so the returned image URL points nowhere).
 
 **Diagnose:**
 ```bash
-curl -X POST http://your-api/api/media/upload-url \
+curl -X POST http://your-api/api/media/upload \
   -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"entityType":"product","folder":"products"}'
-# Should return 503 if Cloudinary not configured
+  -F "file=@test.jpg"
+# Response's "url" should resolve to this server and load the image
 ```
 
-**Fix:** Set all three Cloudinary variables:
+**Fix:**
 ```bash
-CLOUDINARY_CLOUD_NAME=your-cloud
-CLOUDINARY_API_KEY=your-key
-CLOUDINARY_API_SECRET=your-secret
+BACKEND_PUBLIC_URL=https://your-actual-domain-or-ip:PORT
 ```
+On Docker, make sure `uploads/` and `uploads_private/` are mounted as volumes
+(see `docker-compose.yml`) so files survive restarts and are shared across
+replicas — otherwise an upload served by one replica 404s on another.
 
 ---
 
@@ -178,6 +179,5 @@ node index.js 2>&1 | jq 'select(.correlationId == "your-id")'
 | `REDIS_REQUIRED` | Redis not configured in production | Set `REDIS_URL` |
 | `MONGO_TIMEOUT` | MongoDB connection timeout | Check connectivity |
 | `INVALID_PROCESS_ROLE` | Bad `PROCESS_ROLE` value | Use valid role |
-| `CLOUDINARY_CONFIG_MISSING` | Cloudinary not configured | Set credentials |
-| `INVALID_PUBLIC_ID` | Bad media public_id format | Check upload flow |
+| `MEDIA_UPLOAD_FAILED` | Local disk write failed | Check `uploads/` permissions and disk space |
 | `SCHEDULER_LOCK_HELD` | Another scheduler has the lock | Normal — skip |

@@ -19,6 +19,7 @@ import Delivery from "../../models/delivery.js";
 import { SHOP_APPROVAL, LOGISTICS_PROGRESS } from "../operationsOrdersService.js";
 import { buildOrderFilterQuery, buildQuickTabQueries, quickTabSort, QUICK_TABS } from "../orderFilters.js";
 import { roundCurrency } from "../../utils/money.js";
+import { getSignedLocalUrl } from "../../utils/localStorage.js";
 
 function dateRange({ from, to }) {
   const range = {};
@@ -234,7 +235,7 @@ async function loadGmvRelations(rows, admin) {
       complaintIds.length
         ? ComplaintItem.find({ complaint: { $in: complaintIds } }).select("complaint reason").lean()
         : [],
-      Invoice.find({ order: { $in: orderObjectIds } }).select("order invoiceNumber pdfUrl billedFrom.gstin").lean(),
+      Invoice.find({ order: { $in: orderObjectIds } }).select("order invoiceNumber pdfUrl pdfPublicId billedFrom.gstin").lean(),
       CreditNote.find({ order: { $in: orderObjectIds } }).select("order creditNoteId").lean(),
       Payment.find({ order: { $in: orderObjectIds }, gatewayPaymentId: { $ne: null } })
         .select("order gatewayPaymentId")
@@ -420,7 +421,7 @@ export async function getOrdersGmv({ page = 1, limit = 25, admin = false, tab = 
       settlementUtr: settlement.utr || "—",
       settlementDate: settlement.paidAt || null,
       invoiceNo: invoice?.invoiceNumber || "—",
-      invoiceUrl: invoice?.pdfUrl || "",
+      invoiceUrl: invoice?.pdfPublicId ? getSignedLocalUrl(invoice.pdfPublicId) : invoice?.pdfUrl || "",
       creditNoteNo: creditNote?.creditNoteId || "—",
       paymentId: payment?.gatewayPaymentId || "—",
       gross: roundCurrency(pb.grandTotal || 0),

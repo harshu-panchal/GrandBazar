@@ -4,7 +4,7 @@ import Product from "../models/product.js";
 import { handleResponse } from "../utils/helper.js";
 import { slugify } from "../utils/slugify.js";
 import getPagination from "../utils/pagination.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import { resolveCategoryName } from "../services/entityNameCache.js";
 import { invalidate, buildKey } from "../services/cacheService.js";
 import { enqueueProductIndex } from "../services/searchSyncService.js";
@@ -188,20 +188,20 @@ export const createCatalogProduct = async (req, res) => {
       for (const file of files) {
         try {
           if (file.fieldname === "mainImage") {
-            const url = await uploadToCloudinary(file.buffer, "catalog", {
+            const url = await uploadMedia(file.buffer, "catalog", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             productData.mainImage = url;
           } else if (file.fieldname === "galleryImages") {
-            const url = await uploadToCloudinary(file.buffer, "catalog", {
+            const url = await uploadMedia(file.buffer, "catalog", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             galleryUrls.push(url);
           }
         } catch (err) {
-          console.error("Cloudinary catalog upload failed:", err);
+          console.error("Media upload failed:", err);
         }
       }
       if (galleryUrls.length > 0) {
@@ -551,20 +551,20 @@ export const updateCatalogProduct = async (req, res) => {
       for (const file of files) {
         try {
           if (file.fieldname === "mainImage") {
-            const url = await uploadToCloudinary(file.buffer, "catalog", {
+            const url = await uploadMedia(file.buffer, "catalog", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             updateData.mainImage = url;
           } else if (file.fieldname === "galleryImages") {
-            const url = await uploadToCloudinary(file.buffer, "catalog", {
+            const url = await uploadMedia(file.buffer, "catalog", {
               mimeType: file.mimetype,
               resourceType: "image",
             });
             galleryUrls.push(url);
           }
         } catch (err) {
-          console.error("Cloudinary update failed:", err);
+          console.error("Media update upload failed:", err);
         }
       }
       if (galleryUrls.length > 0) {

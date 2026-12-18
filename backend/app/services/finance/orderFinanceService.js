@@ -871,7 +871,7 @@ export async function settleDeliveredOrder(orderOrId, { actorId = null } = {}) {
         .catch((e) => console.warn("[orderFinanceService] seller credit emit failed:", e.message));
     }
 
-    // PDF generation + Cloudinary upload are slow I/O — never do them inside
+    // PDF generation + disk write are slow I/O — never do them inside
     // the DB transaction. Fire-and-forget after commit; failures are logged
     // but never block order delivery or the caller's response.
     import("./invoiceService.js")

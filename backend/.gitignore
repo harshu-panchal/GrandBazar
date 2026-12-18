@@ -5,3 +5,6 @@ logs/
 *.log
 
 coverage/
+
+uploads/
+uploads_private/

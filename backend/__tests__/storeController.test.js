@@ -37,7 +37,7 @@ jest.unstable_mockModule("../app/services/storeService.js", () => ({
 }));
 
 jest.unstable_mockModule("../app/services/mediaService.js", () => ({
-  uploadToCloudinary: jest.fn(),
+  uploadMedia: jest.fn(),
 }));
 
 jest.unstable_mockModule("../app/services/entityNameCache.js", () => ({

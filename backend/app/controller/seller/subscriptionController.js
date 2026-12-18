@@ -1,5 +1,5 @@
 import handleResponse from "../../utils/helper.js";
-import { uploadToCloudinary } from "../../services/mediaService.js";
+import { uploadMedia } from "../../services/mediaService.js";
 import {
   createSubscriptionPaymentRequest,
   getSellerSubscriptionSummary,
@@ -63,7 +63,7 @@ export async function submitSubscriptionPaymentRequest(req, res) {
 
     let proofDocumentUrl = req.body?.proofDocumentUrl || "";
     if (req.file?.buffer) {
-      proofDocumentUrl = await uploadToCloudinary(req.file.buffer, "subscription-payments", {
+      proofDocumentUrl = await uploadMedia(req.file.buffer, "subscription-payments", {
         mimeType: req.file.mimetype,
       });
     }

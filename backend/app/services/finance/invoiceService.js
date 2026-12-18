@@ -6,7 +6,7 @@ import Invoice from "../../models/invoice.js";
 import Counter from "../../models/counter.js";
 import Setting from "../../models/setting.js";
 import { INVOICE_TYPE } from "../../constants/finance.js";
-import { uploadRawToCloudinary, getSignedRawUrl } from "../../utils/cloudinary.js";
+import { uploadPrivateMedia, getSignedLocalUrl } from "../../utils/localStorage.js";
 import { roundCurrency } from "../../utils/money.js";
 import { labelWithVariant } from "../../utils/orderVariantNames.js";
 import { sendInvoiceWhatsapp, displayOrderId } from "../bhashWhatsappService.js";
@@ -485,7 +485,7 @@ export async function generateAndStoreInvoice(order, type, forceRegenerate = fal
   };
 
   const pdfBuffer = await renderInvoicePdfBuffer(pdfPayload);
-  const { publicId, url } = await uploadRawToCloudinary(pdfBuffer, "invoices");
+  const { publicId, url } = await uploadPrivateMedia(pdfBuffer, "invoices");
 
   if (existing) {
     const updated = await Invoice.findByIdAndUpdate(
@@ -563,7 +563,7 @@ export async function getInvoiceForOrder(orderId, type) {
   if (!invoice) return null;
   return {
     ...invoice,
-    pdfUrl: invoice.pdfPublicId ? getSignedRawUrl(invoice.pdfPublicId) : invoice.pdfUrl,
+    pdfUrl: invoice.pdfPublicId ? getSignedLocalUrl(invoice.pdfPublicId) : invoice.pdfUrl,
   };
 }
 
@@ -597,7 +597,7 @@ export async function sendCustomerInvoiceWhatsapp(order, invoice) {
           orderId: displayOrderId(order),
           amount: invoice.grandTotal,
           // Meta/BhashSMS fetch this link; short life limits exposure of the PDF.
-          pdfUrl: getSignedRawUrl(invoice.pdfPublicId, { attachment: false, expiresInSec: 2 * 60 * 60 }),
+          pdfUrl: getSignedLocalUrl(invoice.pdfPublicId, { attachment: false, expiresInSec: 2 * 60 * 60 }),
         })
       : { success: false, error: "Customer has no phone number" };
 

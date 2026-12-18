@@ -7,7 +7,7 @@ import Order from "../models/order.js";
 import handleResponse from "../utils/helper.js";
 import mongoose from "mongoose";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import { getApprovedOrLegacyFilter } from "../services/productModerationService.js";
 import { getNearbySellerIdsForCustomer } from "../services/customerVisibilityService.js";
 
@@ -534,7 +534,7 @@ export const getPublicExperienceSections = async (req, res) => {
 export const uploadBannerImage = async (req, res) => {
   try {
     if (req.file) {
-      const uploadedUrl = await uploadToCloudinary(req.file.buffer, "banners", {
+      const uploadedUrl = await uploadMedia(req.file.buffer, "banners", {
         mimeType: req.file.mimetype,
         resourceType: "image",
       });

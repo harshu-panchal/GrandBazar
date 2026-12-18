@@ -1,4 +1,4 @@
-// One-off: move inline base64 store logo/banners to Cloudinary. Dry run by default; pass --apply to write.
+// One-off: move inline base64 store logo/banners to local storage. Dry run by default; pass --apply to write.
 // Pass --store=<id> to limit to one store.
 // Originals are saved to scripts/store-images-backup-<timestamp>.json before any store is changed.
 import "dotenv/config";

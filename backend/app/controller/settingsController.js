@@ -2,7 +2,7 @@ import Joi from "joi";
 import Setting from "../models/setting.js";
 import handleResponse from "../utils/helper.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
-import { uploadToCloudinary } from "../services/mediaService.js";
+import { uploadMedia } from "../services/mediaService.js";
 import {
   DEFAULT_PRODUCT_APPROVAL_CONFIG,
   normalizeProductApprovalConfig,
@@ -253,7 +253,7 @@ export const updateSettings = async (req, res) => {
 
 /**
  * POST /api/settings/upload (admin only)
- * Uploads logo or favicon image to Cloudinary. Returns the public URL.
+ * Uploads logo or favicon image to local storage. Returns the public URL.
  * Request: multipart/form-data with field "image". Optional query ?type=logo|favicon for folder naming.
  */
 export const uploadSettingsImage = async (req, res) => {
@@ -264,7 +264,7 @@ export const uploadSettingsImage = async (req, res) => {
     }
 
     if (req.file) {
-      const url = await uploadToCloudinary(req.file.buffer, "settings", {
+      const url = await uploadMedia(req.file.buffer, "settings", {
         mimeType: req.file.mimetype,
         resourceType: "image",
       });
