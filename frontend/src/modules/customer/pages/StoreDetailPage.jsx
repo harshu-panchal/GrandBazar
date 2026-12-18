@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   ChevronLeft, MapPin, Clock, Search, Phone,
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { buildStorePath, extractObjectIdFromSlugAndId } from "@core/seo/url";
 import { useSeoMeta } from "@core/seo/useSeoMeta";
+import confetti from "canvas-confetti";
 
 const STORE_THEMES = {
   grocery: {
@@ -92,6 +93,7 @@ const StoreDetailPage = () => {
   const { isFavoriteStore, toggleFavoriteStore } = useFavoriteStores();
   
   const [seller, setSeller] = useState(null);
+  const confettiShownForRef = useRef(null);
   const [products, setProducts] = useState([]);
   const [storefrontSections, setStorefrontSections] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -210,6 +212,17 @@ const StoreDetailPage = () => {
         const canonicalPath = buildStorePath(profile || {});
         if (location.pathname !== canonicalPath) {
           navigate(canonicalPath, { replace: true });
+        }
+        // Celebrate opening the store, once per visit (not on every background refetch)
+        if (confettiShownForRef.current !== sellerId) {
+          confettiShownForRef.current = sellerId;
+          confetti({
+            particleCount: 120,
+            spread: 90,
+            startVelocity: 45,
+            origin: { y: 0.3 },
+            colors: ["var(--primary)", "#f59e0b", "#ec4899", "#8b5cf6"],
+          });
         }
       }
 

@@ -193,12 +193,12 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                         navigate(`/category/${cat._id}`);
                       }}
                     >
-                      <div className="relative aspect-square w-full rounded-2xl bg-[#F8F9FA] border border-slate-100/80 flex items-center justify-center overflow-hidden p-1 transition-all duration-200 group-hover:border-primary/40 group-hover:bg-white group-hover:shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
+                      <div className="relative aspect-square w-full rounded-[28px] bg-[#F8F9FA] border border-slate-100/80 flex items-center justify-center overflow-hidden p-1 transition-all duration-200 group-hover:border-primary/40 group-hover:bg-white group-hover:shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
                         <img
                           src={getCategoryImageUrl(cat.image)}
                           alt={cat.name}
                           onError={handleCategoryImageError}
-                          className="w-full h-full object-contain object-center mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
+                          className="w-full h-full rounded-[24px] object-contain object-center mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
                         />
                       </div>
                       <div className="text-[11px] font-semibold text-slate-700 text-center leading-snug line-clamp-2 group-hover:text-primary">
@@ -278,12 +278,12 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                         }
                       }}
                     >
-                      <div className="relative aspect-square w-full rounded-2xl bg-[#F8F9FA] border border-slate-100/80 flex items-center justify-center overflow-hidden p-1 transition-all duration-200 group-hover:border-primary/40 group-hover:bg-white group-hover:shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
+                      <div className="relative aspect-square w-full rounded-[28px] bg-[#F8F9FA] border border-slate-100/80 flex items-center justify-center overflow-hidden p-1 transition-all duration-200 group-hover:border-primary/40 group-hover:bg-white group-hover:shadow-[0_10px_25px_rgba(15,23,42,0.08)]">
                         <img
                           src={getCategoryImageUrl(cat.image)}
                           alt={cat.name}
                           onError={handleCategoryImageError}
-                          className="w-full h-full object-contain object-center mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
+                          className="w-full h-full rounded-[24px] object-contain object-center mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
                         />
                       </div>
                       <div className="text-[11px] font-semibold text-slate-700 text-center leading-snug line-clamp-2 group-hover:text-primary">

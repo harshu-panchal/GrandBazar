@@ -499,7 +499,7 @@ const ProductDetailPage = () => {
                             </div>
                         )}
 
-                        <p className="text-slate-500 text-sm font-medium leading-relaxed mb-6 max-w-2xl">
+                        <p className="text-slate-500 text-sm leading-relaxed mb-6 max-w-2xl">
                             {product.description || "Fresh and premium quality product sourced directly from local vendors."}
                         </p>
                     </div>

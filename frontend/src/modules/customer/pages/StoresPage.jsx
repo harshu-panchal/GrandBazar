@@ -83,14 +83,14 @@ const getCategoryGlow = (category) => {
 
 const getCategoryPillStyle = (cat, isActive) => {
   const category = String(cat).toLowerCase();
-  if (!isActive) return "bg-white/80 backdrop-blur-md border-slate-100 hover:border-slate-300 hover:bg-white text-slate-600 shadow-[0_4px_12px_rgba(0,0,0,0.01)]";
-  
-  if (category === "all") return "bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-xl shadow-orange-500/20 scale-105";
-  if (category.includes("grocery") || category.includes("fresh") || category.includes("food") || category.includes("dairy")) return "bg-emerald-500 border-emerald-500 text-white shadow-xl shadow-emerald-500/25 scale-105";
-  if (category.includes("electronic") || cat.includes("phone") || cat.includes("tech")) return "bg-violet-500 border-violet-500 text-white shadow-xl shadow-violet-500/25 scale-105";
-  if (category.includes("wed") || category.includes("gift") || category.includes("jewel") || category.includes("rose") || category.includes("bliss")) return "bg-rose-500 border-rose-500 text-white shadow-xl shadow-rose-500/25 scale-105";
-  
-  return "bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-xl shadow-orange-500/20 scale-105";
+  if (!isActive) return "bg-white border-slate-200 hover:border-slate-300 text-slate-600 shadow-none";
+
+  if (category === "all") return "bg-slate-900 border-slate-900 text-white shadow-sm";
+  if (category.includes("grocery") || category.includes("fresh") || category.includes("food") || category.includes("dairy")) return "bg-emerald-600 border-emerald-600 text-white shadow-sm";
+  if (category.includes("electronic") || cat.includes("phone") || cat.includes("tech")) return "bg-violet-600 border-violet-600 text-white shadow-sm";
+  if (category.includes("wed") || category.includes("gift") || category.includes("jewel") || category.includes("rose") || category.includes("bliss")) return "bg-rose-600 border-rose-600 text-white shadow-sm";
+
+  return "bg-slate-900 border-slate-900 text-white shadow-sm";
 };
 
 const StoresPage = () => {
@@ -294,50 +294,83 @@ const StoresPage = () => {
         </div>
 
         {/* Main Hero Header Section */}
-        <div className="relative mb-8 overflow-hidden rounded-[2rem] bg-white/70 border border-white/90 backdrop-blur-md p-6 md:p-8 shadow-[0_20px_50px_rgba(0,0,0,0.03)] text-slate-800">
-          <div className="absolute inset-0 opacity-20 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-amber-200 via-rose-200 to-violet-200 blur-3xl pointer-events-none" />
-          <div className="relative z-10 max-w-3xl flex flex-col items-start gap-3.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-xs font-bold tracking-wider uppercase text-amber-800">
-              <Sparkles size={12} className="animate-pulse" />
-              <span>Hyperlocal Shopping</span>
-            </div>
-            <h2 className="text-3xl md:text-5xl font-[1000] tracking-tighter leading-none text-slate-900">
-              Discover Local <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-rose-500 to-violet-600">Artisans & Shops</span>
+        <div className="relative mb-5 flex flex-col md:flex-row md:items-center gap-6 md:gap-10 py-2">
+          <div className="max-w-xl flex flex-col items-start gap-3">
+            <span className="text-xs font-medium text-slate-500">Hyperlocal shopping</span>
+            <h2 className="text-2xl md:text-4xl font-semibold tracking-tight leading-tight text-slate-900">
+              Discover local artisans <span className="text-brand-600">&amp; shops</span>
             </h2>
-            <p className="text-slate-600 text-xs md:text-sm font-medium leading-relaxed max-w-2xl">
+            <p className="text-slate-500 text-sm leading-relaxed max-w-2xl">
               Explore hand-picked, verified shops in your neighborhood. Directly browse their products, add to your cart, and support local business with super-fast doorstep deliveries.
             </p>
-            <div className="flex flex-wrap gap-2.5 mt-1.5">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/60 text-xs font-bold text-slate-700">
-                <Shield size={13} className="text-brand-500" />
-                <span>100% Verified Sellers</span>
+            <div className="flex flex-wrap gap-2 mt-1">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600">
+                <Shield size={13} className="text-slate-400" />
+                <span>100% verified sellers</span>
               </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/60 text-xs font-bold text-slate-700">
-                <MapPin size={13} className="text-emerald-500" />
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600">
+                <MapPin size={13} className="text-slate-400" />
                 <span className="max-w-[200px] truncate">{currentLocation?.name || "Locating..."}</span>
               </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/60 text-xs font-bold text-slate-700">
-                <div className="relative flex h-2 w-2">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-600">
+                <div className="relative flex h-1.5 w-1.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500"></span>
                 </div>
-                <span className="text-emerald-600 uppercase tracking-widest text-[9px] font-black">Delivering Live</span>
+                <span className="text-slate-600">Delivering live</span>
               </div>
             </div>
           </div>
+
+          {/* The one rich moment: real open shops near the customer, not decoration */}
+          {sellers.length > 0 && (
+            <div className="shrink-0 flex items-center gap-4 md:ml-auto md:pl-8 md:border-l md:border-slate-200">
+              <div className="flex -space-x-3">
+                {sellers.slice(0, 4).map((s, i) => {
+                  const logoUrl = s.logoUrl || s.logo || s.shopLogo || s.logoImage || s.avatarImage || s.avatar || s.image || "";
+                  const letter = String(s.shopName || s.name || "S").charAt(0).toUpperCase();
+                  return logoUrl ? (
+                    <img
+                      key={s._id || i}
+                      src={logoUrl}
+                      alt=""
+                      className="h-11 w-11 rounded-full border-2 border-white object-cover bg-slate-100 shadow-sm"
+                      onError={(e) => { e.currentTarget.style.display = "none"; }}
+                    />
+                  ) : (
+                    <div
+                      key={s._id || i}
+                      className="h-11 w-11 rounded-full border-2 border-white bg-slate-100 text-slate-500 text-sm font-semibold flex items-center justify-center shadow-sm"
+                    >
+                      {letter}
+                    </div>
+                  );
+                })}
+                {sellers.length > 4 && (
+                  <div className="h-11 w-11 rounded-full border-2 border-white bg-brand-600 text-white text-xs font-semibold flex items-center justify-center shadow-sm">
+                    +{sellers.length - 4}
+                  </div>
+                )}
+              </div>
+              <div className="leading-tight">
+                <p className="text-lg font-semibold text-slate-900">{sellers.length}</p>
+                <p className="text-xs text-slate-500">shops open near you</p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Filters and Search Strip */}
-        <div className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/40 border border-white/60 p-4 md:p-6 rounded-[2.5rem] shadow-[0_12px_40px_rgba(0,0,0,0.015)] backdrop-blur-xl">
+        <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
           {/* Categories Pill Nav */}
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0">
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
             {categoriesList.map(cat => (
               <button
                 key={cat}
                 onClick={() => setActiveTab(cat)}
-                className={`px-5 py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-300 border-2 whitespace-nowrap active:scale-95 ${getCategoryPillStyle(cat, activeTab === cat)}`}
+                className={`px-3.5 py-2 rounded-lg text-xs font-semibold uppercase tracking-wide transition-colors duration-150 border whitespace-nowrap active:scale-95 ${getCategoryPillStyle(cat, activeTab === cat)}`}
               >
-                {cat === "all" ? "🔥 All Shops" : cat}
+                {cat === "all" ? "All Shops" : cat}
               </button>
             ))}
           </div>
@@ -345,22 +378,22 @@ const StoresPage = () => {
           {/* Search & Distance Filter */}
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:max-w-md">
             <div className="relative w-full flex-1">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors" size={18} />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors" size={16} />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search shop name, category..."
-                className="w-full bg-white/90 backdrop-blur-md border-2 border-slate-100/80 hover:border-slate-200 focus:border-amber-400 focus:shadow-[0_0_20px_rgba(245,158,11,0.2)] pl-11 pr-4 py-3.5 rounded-2xl text-sm font-semibold text-slate-800 transition-all outline-none"
+                className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-slate-400 pl-9 pr-4 py-2.5 rounded-lg text-sm font-medium text-slate-800 transition-colors outline-none"
               />
             </div>
             
             <div className="relative w-full sm:w-[160px] shrink-0">
-              <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-500 z-10" size={18} />
+              <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 z-10" size={16} />
               <select
                 value={filterDistance}
                 onChange={(e) => setFilterDistance(e.target.value)}
-                className="w-full appearance-none bg-white border-2 border-slate-100 hover:border-slate-200 focus:border-slate-900 px-4 py-3.5 pl-10 pr-10 rounded-2xl text-sm font-semibold text-slate-800 outline-none transition-all cursor-pointer shadow-sm relative z-0"
+                className="w-full appearance-none bg-white border border-slate-200 hover:border-slate-300 focus:border-slate-400 px-4 py-2.5 pl-9 pr-9 rounded-lg text-sm font-medium text-slate-800 outline-none transition-colors cursor-pointer relative z-0"
               >
                 <option value="all">Any Distance</option>
                 <option value="2">Within 2 km</option>
@@ -368,7 +401,7 @@ const StoresPage = () => {
                 <option value="10">Within 10 km</option>
                 <option value="20">Within 20 km</option>
               </select>
-              <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" size={16} />
+              <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none z-10" size={15} />
             </div>
           </div>
         </div>
