@@ -10,14 +10,15 @@ const AboutPage = () => {
     const legalName = settings?.companyName || 'APNADUKAN PRIVATE LIMITED';
     return (
         <div className="min-h-screen bg-slate-50 font-sans pb-24">
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
+            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2 md:static md:max-w-3xl md:mx-auto md:w-full md:bg-transparent md:border-0 md:pt-6 md:pb-0 md:mb-2">
                 <button
                     onClick={() => navigate(-1)}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
+                    aria-label="Go back"
+                    className="w-10 h-10 md:hidden flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
                 >
                     <ChevronLeft size={22} className="text-slate-800" />
                 </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">About Us</h1>
+                <h1 className="text-xl md:text-2xl font-semibold text-slate-900 tracking-tight">About Us</h1>
             </div>
 
             <div className="px-4 pt-1 max-w-3xl mx-auto space-y-4">

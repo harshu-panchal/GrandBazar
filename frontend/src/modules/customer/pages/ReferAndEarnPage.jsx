@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import AccountLayout from '../components/layout/AccountLayout';
 import { useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
@@ -135,8 +136,8 @@ const ReferAndEarnPage = () => {
     : 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <div className="bg-gradient-to-br from-violet-600 via-primary-600 to-indigo-700 text-white px-4 pt-6 pb-12 relative overflow-hidden">
+    <AccountLayout bare>
+      <div className="bg-gradient-to-br from-violet-600 via-primary-600 to-indigo-700 text-white px-4 pt-6 pb-12 relative overflow-hidden md:rounded-3xl">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMzLjMxNCAwIDYgMi42ODYgNiA2cy0yLjY4NiA2LTYgNi02LTIuNjg2LTYtNiAyLjY4Ni02IDYtNnoiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLW9wYWNpdHk9Ii4wNSIvPjwvZz48L3N2Zz4=')] opacity-30" />
         <button type="button" onClick={() => navigate(-1)} className="flex items-center gap-1 text-white/80 mb-4 relative z-10">
           <ChevronLeft className="w-5 h-5" /> Back
@@ -336,7 +337,7 @@ const ReferAndEarnPage = () => {
           </div>
         </div>
       )}
-    </div>
+    </AccountLayout>
   );
 };
 

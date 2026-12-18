@@ -114,7 +114,7 @@ const NearbyStoresMapTeaser = () => {
   return (
     <div className="mb-4 md:mb-8">
       <div className="container mx-auto px-4 md:px-8 lg:px-[50px]">
-        <div className="flex justify-between items-center mb-4 md:mb-6 px-1">
+        <div className="flex justify-between items-center mb-4 md:mb-4 px-1">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100">
               <MapPin size={14} className="text-emerald-600" />

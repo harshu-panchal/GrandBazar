@@ -245,7 +245,7 @@ const StoresPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/50 pb-24 pt-[70px] md:pt-[90px]">
+    <div className="min-h-screen bg-slate-50/50 pb-24 pt-4 md:pt-0">
       <style>{`
         @keyframes floatElement {
           0% { transform: translateY(0px) rotate(0deg); }

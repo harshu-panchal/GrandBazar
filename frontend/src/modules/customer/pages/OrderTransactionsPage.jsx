@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { 
     ChevronLeft, 
@@ -224,28 +225,12 @@ const OrderTransactionsPage = () => {
     }, [activeTab, allTransactions, refundItems, paymentItems, searchQuery]);
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-28 font-sans">
-            {/* Header */}
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-md px-4 pt-4 pb-3 border-b border-slate-200/60 flex items-center gap-2">
-                <button
-                    type="button"
-                    onClick={() => navigate('/profile')}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1 text-slate-800"
-                    title="Back to Profile"
-                >
-                    <ChevronLeft size={22} />
-                </button>
-                <div>
-                    <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                        {activeTab === 'refunds' ? 'Refund History' : 'Order Transactions'}
-                    </h1>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                        {activeTab === 'refunds' ? 'Track order refunds, returns & credits' : 'View all payments and refund receipts'}
-                    </p>
-                </div>
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4 pt-3 space-y-4">
+        <AccountLayout
+            title={activeTab === 'refunds' ? 'Refund History' : 'Order Transactions'}
+            subtitle={activeTab === 'refunds' ? 'Track order refunds, returns & credits' : 'View all payments and refund receipts'}
+            backTo="/profile"
+        >
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0 pt-3 md:pt-0 space-y-4">
                 {/* Refund Summary Banner (Shown when on Refunds tab or when refunds exist) */}
                 {activeTab === 'refunds' && (
                     <div className="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-5 text-white shadow-lg shadow-emerald-700/15 relative overflow-hidden">
@@ -443,7 +428,7 @@ const OrderTransactionsPage = () => {
                     )}
                 </div>
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

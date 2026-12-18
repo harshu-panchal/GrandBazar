@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { Heart, Plus, Minus, Star, ShieldCheck, Clock, ArrowLeft, MessageSquare, Share2, Sparkles } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -11,6 +11,7 @@ import { useLocation as useAppLocation } from '../context/LocationContext';
 import { applyCloudinaryTransform } from '@/core/utils/imageUtils';
 import { useSettings } from '@core/context/SettingsContext';
 import Lottie from 'lottie-react';
+import { motion, animate, useMotionValue } from 'framer-motion';
 import { buildProductPath, extractObjectIdFromSlugAndId } from '@core/seo/url';
 import { useSeoMeta } from '@core/seo/useSeoMeta';
 import SimilarProductsSection from '../components/product/SimilarProductsSection';
@@ -23,6 +24,13 @@ const distanceKm = (lat1, lon1, lat2, lon2) => {
     const a = 0.5 - Math.cos((lat2 - lat1) * p) / 2 +
         Math.cos(lat1 * p) * Math.cos(lat2 * p) * (1 - Math.cos((lon2 - lon1) * p)) / 2;
     return 12742 * Math.asin(Math.sqrt(a));
+};
+
+// Effective customer price of a variant: sale price only when it is a real discount.
+const variantPrice = (v) => {
+    const mrp = Number(v?.customerPrice ?? v?.price) || 0;
+    const sale = Number(v?.customerSalePrice ?? v?.salePrice) || 0;
+    return sale > 0 && sale < mrp ? sale : mrp;
 };
 
 const ProductDetailPage = () => {
@@ -106,6 +114,16 @@ const ProductDetailPage = () => {
             .catch((err) => console.error("Fetch seller error:", err));
         return () => { cancelled = true; };
     }, [product?.sellerId]);
+
+    const galleryRef = useRef(null);
+    const trackX = useMotionValue(0);
+    const activeIndex = Math.max(0, (product?.images || []).indexOf(activeImage));
+    const snapGalleryTo = (i) => {
+        const w = galleryRef.current?.offsetWidth || 0;
+        animate(trackX, -i * w, { type: "spring", stiffness: 260, damping: 32, mass: 0.9 });
+    };
+    // Also follows thumbnail clicks and the initial image.
+    useEffect(() => { snapGalleryTo(activeIndex); }, [activeIndex, product?.id]);
 
     // Dynamically load no-service Lottie on mount
     useEffect(() => {
@@ -330,20 +348,49 @@ const ProductDetailPage = () => {
         Boolean(selectedVariant) && (selectedVariant.sku ? selectedVariant.sku === v.sku : selectedVariant.name === v.name);
 
     return (
-        <div className="relative z-10 pt-4 pb-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px] animate-in fade-in duration-700">
-            <Link to={-1} className="inline-flex items-center gap-2 text-slate-500 hover:text-primary font-bold mb-6 transition-colors group">
+        <div className="relative z-10 pt-2 pb-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px] animate-in fade-in duration-700">
+            <Link to={-1} className="inline-flex items-center gap-2 text-slate-500 hover:text-primary font-bold mb-2 transition-colors group">
                 <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" /> Back
             </Link>
 
             <div className="flex flex-col lg:flex-row gap-10 xl:gap-16">
                 <div className="lg:w-[45%] xl:w-[40%] space-y-4">
-                    <div className="relative aspect-square rounded-[2rem] overflow-hidden bg-white border border-slate-100 shadow-sm transition-all hover:shadow-xl group">
-                        <img
-                            src={applyCloudinaryTransform(activeImage, "f_auto,q_auto,w_800")}
-                            alt={product.name}
-                            loading="lazy"
-                            className="w-full h-full object-contain p-2 md:p-4 transition-transform duration-700 group-hover:scale-105"
-                        />
+                    <div className="relative p-2 md:p-4 rounded-[2rem] overflow-hidden bg-white border border-slate-100 shadow-sm transition-all hover:shadow-xl group">
+                        <div ref={galleryRef} className="isolate overflow-hidden rounded-2xl">
+                            <motion.div
+                                className="flex items-center"
+                                style={{ x: trackX, touchAction: "pan-y" }}
+                                drag={product.images.length > 1 ? "x" : false}
+                                dragMomentum={false}
+                                dragElastic={0.2}
+                                onDragEnd={(_, info) => {
+                                    // Swipe (distance or flick) moves one slide; the track then springs to the chosen slide.
+                                    const last = product.images.length - 1;
+                                    let next = activeIndex;
+                                    if ((info.offset.x < -50 || info.velocity.x < -500) && activeIndex < last) next++;
+                                    else if ((info.offset.x > 50 || info.velocity.x > 500) && activeIndex > 0) next--;
+                                    snapGalleryTo(next);
+                                    setActiveImage(product.images[next]);
+                                }}
+                            >
+                                {product.images.map((img, i) => (
+                                    <img
+                                        key={i}
+                                        src={applyCloudinaryTransform(img, "f_auto,q_auto,w_800")}
+                                        alt={`${product.name} ${i + 1}`}
+                                        draggable={false}
+                                        className="w-full shrink-0 h-auto max-h-[80vh] object-contain rounded-2xl select-none cursor-grab active:cursor-grabbing"
+                                    />
+                                ))}
+                            </motion.div>
+                        </div>
+                        {product.images.length > 1 && (
+                            <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-1.5 pointer-events-none">
+                                {product.images.map((img, i) => (
+                                    <span key={i} className={cn("h-1.5 rounded-full transition-all", img === activeImage ? "w-4 bg-primary" : "w-1.5 bg-slate-300")} />
+                                ))}
+                            </div>
+                        )}
                         <div className="absolute top-5 right-5 flex flex-col gap-2.5">
                             <button
                                 onClick={handleToggleWishlist}
@@ -373,7 +420,7 @@ const ProductDetailPage = () => {
                                     activeImage === img ? "border-primary shadow-lg scale-95" : "border-transparent opacity-70 hover:opacity-100"
                                 )}
                             >
-                                <img src={applyCloudinaryTransform(img, "f_auto,q_auto,w_150")} alt={`Angle ${idx}`} loading="lazy" className="w-full h-full object-contain p-1" />
+                                <img src={applyCloudinaryTransform(img, "f_auto,q_auto,w_150")} alt={`Angle ${idx}`} loading="lazy" className="w-full h-full object-cover rounded-xl" />
                             </button>
                         ))}
                     </div>
@@ -445,13 +492,14 @@ const ProductDetailPage = () => {
                                             )}
                                         >
                                             {v.name}
+                                            <span className="block text-xs mt-0.5">₹{variantPrice(v)}</span>
                                         </button>
                                     ))}
                                 </div>
                             </div>
                         )}
 
-                        <p className="product-page-plain text-black text-base leading-relaxed mb-6 max-w-2xl">
+                        <p className="text-slate-500 text-sm font-medium leading-relaxed mb-6 max-w-2xl">
                             {product.description || "Fresh and premium quality product sourced directly from local vendors."}
                         </p>
                     </div>

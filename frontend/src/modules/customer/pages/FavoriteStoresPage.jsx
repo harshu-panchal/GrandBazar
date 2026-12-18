@@ -1,4 +1,5 @@
 import React from "react";
+import AccountLayout from '../components/layout/AccountLayout';
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronLeft, Heart, MapPin, Sparkles, Store } from "lucide-react";
 import { useFavoriteStores } from "../context/FavoriteStoresContext";
@@ -30,27 +31,12 @@ const FavoriteStoresPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-24">
-      <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
-        >
-          <ChevronLeft size={22} className="text-slate-800" />
-        </button>
-        <div>
-          <h1 className="text-xl font-semibold text-slate-900 tracking-tight">
-            Favorite Sellers
-          </h1>
-          <p className="text-xs text-slate-500">
-            {favoriteStores.length}{" "}
-            {favoriteStores.length === 1 ? "store" : "stores"} you follow
-          </p>
-        </div>
-      </div>
-
-      <div className="px-4">
+    <AccountLayout
+      title="Favorite Sellers"
+      subtitle={`${favoriteStores.length} ${favoriteStores.length === 1 ? "store" : "stores"} you follow`}
+      wide
+    >
+      <div className="px-4 md:px-0">
         {favoriteStores.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {favoriteStores.map((store) => {
@@ -148,7 +134,7 @@ const FavoriteStoresPage = () => {
           </div>
         )}
       </div>
-    </div>
+    </AccountLayout>
   );
 };
 

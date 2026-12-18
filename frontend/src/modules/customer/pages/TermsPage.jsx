@@ -11,14 +11,15 @@ const TermsPage = () => {
     return (
         <div className="min-h-screen bg-slate-50 font-sans pb-10">
             {/* Header */}
-            <div className="bg-white sticky top-0 z-30 px-4 py-3 flex items-center gap-1 shadow-sm">
+            <div className="bg-white sticky top-0 z-30 px-4 py-3 flex items-center gap-1 shadow-sm md:static md:max-w-3xl md:mx-auto md:w-full md:bg-transparent md:shadow-none md:px-5 md:pt-8 md:pb-0">
                 <button
                     onClick={() => navigate(-1)}
-                    className="p-2 -ml-2 rounded-full hover:bg-slate-100 transition-colors"
+                    aria-label="Go back"
+                    className="p-2 -ml-2 md:hidden rounded-full hover:bg-slate-100 transition-colors"
                 >
                     <ChevronLeft size={24} className="text-slate-600" />
                 </button>
-                <h1 className="text-lg font-black text-slate-800">Terms & Conditions</h1>
+                <h1 className="text-lg md:text-2xl font-black text-slate-800">Terms & Conditions</h1>
             </div>
 
             <div className="p-5 max-w-3xl mx-auto space-y-6">

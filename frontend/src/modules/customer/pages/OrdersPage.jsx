@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Package, ChevronRight, Clock, CheckCircle, Loader2, ChevronLeft, RotateCcw } from 'lucide-react';
+import AccountLayout from '../components/layout/AccountLayout';
+import { Package, ChevronRight, Clock, CheckCircle, Loader2, RotateCcw } from 'lucide-react';
 import { DeliveryCountdownChip } from '../components/order/DeliveryCountdown';
 import { toast } from 'sonner';
 import { customerApi } from '../services/customerApi';
@@ -120,18 +121,8 @@ const OrdersPage = () => {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24">
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
-                <button
-                    onClick={() => navigate('/')}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
-                >
-                    <ChevronLeft size={22} className="text-slate-800" />
-                </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">My Orders</h1>
-            </div>
-
-            <div className="space-y-4 px-4 pb-2">
+        <AccountLayout title="My Orders">
+            <div className="space-y-4 px-4 md:px-0 pb-2">
                 {orders.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-20 text-center">
                         <Package size={56} className="text-slate-300 mb-4" />
@@ -259,7 +250,7 @@ const OrdersPage = () => {
                     })
                 )}
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

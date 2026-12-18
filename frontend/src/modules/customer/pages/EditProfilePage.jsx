@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, User, Phone, Mail, Camera, Save, Cake, RotateCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -89,16 +90,8 @@ const EditProfilePage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 font-sans pb-10">
-            {/* Header */}
-            <div className="bg-white sticky top-0 z-30 px-4 py-3 flex items-center gap-3 shadow-sm">
-                <Link to="/profile" className="p-2 -ml-2 rounded-full hover:bg-slate-100 transition-colors">
-                    <ArrowLeft size={24} className="text-slate-600" />
-                </Link>
-                <h1 className="text-lg font-black text-slate-800">Edit Profile</h1>
-            </div>
-
-            <div className="max-w-xl mx-auto p-5">
+        <AccountLayout title="Edit Profile" backTo="/profile">
+            <div className="max-w-xl mx-auto md:mx-0 p-5 md:p-0">
 
                 {/* Profile Picture Upload */}
                 <div className="flex flex-col items-center mb-8">
@@ -235,7 +228,7 @@ const EditProfilePage = () => {
                 </form>
 
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

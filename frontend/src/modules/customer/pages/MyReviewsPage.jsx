@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { CheckCircle2, ChevronLeft, MessageSquareText, Star } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { customerApi } from '../services/customerApi';
 import { formatOrderId } from '@/shared/utils/orderId';
 
@@ -19,7 +20,6 @@ const RatingStars = ({ value }) => (
 );
 
 const MyReviewsPage = () => {
-    const navigate = useNavigate();
     const [page, setPage] = useState(1);
     const [data, setData] = useState({ items: [], total: 0, totalPages: 1 });
     const [loading, setLoading] = useState(true);
@@ -43,25 +43,8 @@ const MyReviewsPage = () => {
     }, [page]);
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24 md:pb-10">
-            <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur-sm">
-                <div className="mx-auto flex max-w-3xl items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => navigate(-1)}
-                        className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-slate-200"
-                        aria-label="Go back"
-                    >
-                        <ChevronLeft size={22} />
-                    </button>
-                    <div>
-                        <h1 className="text-xl font-semibold text-slate-900">My Reviews</h1>
-                        <p className="text-xs text-slate-500">Ratings and feedback you have shared</p>
-                    </div>
-                </div>
-            </header>
-
-            <main className="mx-auto max-w-3xl space-y-3 px-4 py-5">
+        <AccountLayout title="My Reviews" subtitle="Ratings and feedback you have shared">
+            <main className="mx-auto max-w-3xl space-y-3 px-4 py-5 md:mx-0 md:px-0 md:pt-0">
                 {loading ? (
                     <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Loading your reviews…</div>
                 ) : error ? (
@@ -117,7 +100,7 @@ const MyReviewsPage = () => {
                     </>
                 )}
             </main>
-        </div>
+        </AccountLayout>
     );
 };
 

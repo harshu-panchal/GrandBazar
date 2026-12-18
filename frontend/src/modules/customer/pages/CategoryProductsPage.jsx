@@ -312,7 +312,7 @@ const CategoryProductsPage = () => {
     const currentSubCategoryName = currentSubCategoryObj && currentSubCategoryObj.id !== 'all' ? currentSubCategoryObj.name : null;
 
     return (
-        <div className="flex flex-col min-h-screen bg-white max-w-md mx-auto relative font-sans">
+        <div className="flex flex-col min-h-screen bg-white max-w-md md:max-w-[1280px] mx-auto md:px-6 lg:px-[50px] relative font-sans">
             {/* Header */}
             <header className={cn(
                 "sticky top-0 z-[70] bg-white border-b border-gray-50 px-4 py-4 flex items-center justify-between",
@@ -354,7 +354,7 @@ const CategoryProductsPage = () => {
                 {/* Sidebar: Show whenever real subcategories exist */}
                 {hasSubCategories && (
                     <aside
-                        className="w-[74px] border-r border-gray-100 flex flex-col bg-white overflow-y-auto hide-scrollbar sticky pb-32 flex-shrink-0"
+                        className="w-[74px] md:w-[210px] border-r border-gray-100 flex flex-col bg-white overflow-y-auto hide-scrollbar sticky pb-32 flex-shrink-0"
                         style={{
                             top: !(safeProducts.length === 0 && !isLoading) ? '108px' : '60px',
                             height: !(safeProducts.length === 0 && !isLoading) ? 'calc(100vh - 108px)' : 'calc(100vh - 60px)'
@@ -365,20 +365,20 @@ const CategoryProductsPage = () => {
                                 key={cat.id}
                                 onClick={() => setSelectedSubCategory(cat.id)}
                                 className={cn(
-                                    "flex flex-col items-center py-3.5 px-1 gap-1.5 transition-all relative border-l-4",
+                                    "flex flex-col items-center py-3.5 px-1 gap-1.5 transition-all relative border-l-4 md:flex-row md:px-3 md:gap-3 md:text-left",
                                     selectedSubCategory === cat.id
                                         ? "bg-[#F7FCF5] border-primary"
                                         : "border-transparent hover:bg-gray-50"
                                 )}
                             >
                                 <div className={cn(
-                                    "w-[48px] h-[48px] rounded-full overflow-hidden bg-white shadow-sm border transition-all duration-300 flex items-center justify-center",
+                                    "w-[48px] h-[48px] md:w-9 md:h-9 shrink-0 rounded-full overflow-hidden bg-white shadow-sm border transition-all duration-300 flex items-center justify-center",
                                     selectedSubCategory === cat.id ? "scale-105 shadow-md border-primary ring-2 ring-primary/20" : "border-slate-100 opacity-90 hover:opacity-100"
                                 )}>
                                     <img src={applyCloudinaryTransform(cat.icon)} alt={cat.name} loading="lazy" onError={handleCategoryImageError} className="w-full h-full object-cover" />
                                 </div>
                                 <span className={cn(
-                                    "text-[10px] text-center font-bold font-sans leading-tight px-1 line-clamp-2",
+                                    "text-[10px] md:text-[13px] text-center md:text-left font-bold font-sans leading-tight px-1 md:px-0 line-clamp-2",
                                     selectedSubCategory === cat.id ? "text-primary" : "text-gray-600"
                                 )}>
                                     {cat.name}
@@ -394,7 +394,7 @@ const CategoryProductsPage = () => {
                     !hasSubCategories && "w-full"
                 )}>
                     {isLoading ? (
-                        <div className="grid grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
                             {[1, 2, 3, 4, 5, 6].map((n) => (
                                 <div key={n} className="h-44 rounded-2xl bg-slate-100 animate-pulse" />
                             ))}
@@ -412,7 +412,7 @@ const CategoryProductsPage = () => {
                                 </button>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-2 justify-items-center gap-x-2 gap-y-3">
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 justify-items-center gap-x-2 gap-y-3 md:gap-4">
                                 {filteredProducts.map((product) => (
                                     <ProductCard key={product.id} product={product} compact={true} />
                                 ))}
@@ -432,7 +432,7 @@ const CategoryProductsPage = () => {
                                             {realSubCategories.length} categories
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                                         {realSubCategories.map((sub) => (
                                             <button
                                                 key={sub.id}

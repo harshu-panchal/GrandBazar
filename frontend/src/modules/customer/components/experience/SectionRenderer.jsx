@@ -47,7 +47,12 @@ const SuperAdStrip = ({ sectionId, items, navigate }) => {
             key={item._id || idx}
             onClick={() => handleAdClick(item)}
             className={cn(
-              "relative w-[280px] md:w-[360px] shrink-0 snap-start rounded-2xl overflow-hidden aspect-[16/7] bg-slate-100",
+              "relative shrink-0 snap-start rounded-2xl overflow-hidden bg-slate-100",
+              // A lone banner in a scroller stranded itself at the left edge of a
+              // 1400px row, so let it span the column on wide screens instead.
+              items.length === 1
+                ? "w-full aspect-[16/7] md:aspect-[18/7] lg:aspect-[21/7]"
+                : "w-[280px] md:w-[360px] lg:w-[460px] xl:w-[520px] aspect-[16/7]",
               item.linkType !== "none" && "cursor-pointer active:scale-[0.98] transition-transform"
             )}
           >
@@ -171,7 +176,7 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                 </div>
               )}
               <div className="rounded-3xl bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)] border border-slate-100 px-3.5 py-3">
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                   {visibleItems.map((cat) => (
                     <button
                       key={cat._id}
@@ -243,7 +248,7 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                 </div>
               )}
               <div className="rounded-3xl bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)] border border-slate-100 px-3.5 py-3">
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                   {visibleItems.map((cat) => (
                     <button
                       key={cat._id}
@@ -368,7 +373,7 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                   {items.map((product) => (
                     <div
                       key={product._id || product.id}
-                      className="w-[138px] sm:w-[150px] md:w-[168px] shrink-0"
+                      className="w-[138px] sm:w-[150px] md:w-[168px] lg:w-[184px] xl:w-[200px] shrink-0"
                     >
                       <ProductCard product={product} compact={true} neutralBg={true} />
                     </div>
@@ -412,12 +417,12 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                 className={cn(
                   "grid gap-1.5 sm:gap-2.5",
                   columns === 1
-                    ? "grid-cols-1"
+                    ? "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
                     : columns === 2
-                    ? "grid-cols-2"
+                    ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6"
                     : columns === 3
-                    ? "grid-cols-3"
-                    : "grid-cols-2"
+                    ? "grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7"
+                    : "grid-cols-2 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6"
                 )}
               >
                 {items.map((product) => (
@@ -466,7 +471,7 @@ const SectionRenderer = ({ sections = [], productsById = {}, categoriesById = {}
                   <div
                     key={store._id}
                     onClick={() => navigate(buildStorePath(store))}
-                    className="w-[150px] shrink-0 snap-start rounded-2xl border border-slate-100 bg-white shadow-sm cursor-pointer active:scale-95 transition-transform overflow-hidden"
+                    className="w-[150px] md:w-[170px] lg:w-[190px] shrink-0 snap-start rounded-2xl border border-slate-100 bg-white shadow-sm cursor-pointer active:scale-95 transition-transform overflow-hidden"
                   >
                     <div className="h-16 w-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
                       <span className="text-2xl font-black text-primary/70">

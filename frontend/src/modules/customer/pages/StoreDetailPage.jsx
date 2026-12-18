@@ -804,7 +804,7 @@ const StoreDetailPage = () => {
               
               {/* Category selector */}
               {/* Desktop Left Sidebar */}
-              <aside className="hidden md:flex flex-col gap-2 w-[240px] bg-white border border-slate-100 rounded-3xl p-4 shrink-0 sticky top-[160px] max-h-[calc(100vh-200px)] overflow-y-auto hide-scrollbar shadow-[0_8px_30px_rgba(0,0,0,0.01)]">
+              <aside className="hidden md:flex flex-col gap-2 w-[240px] bg-white border border-slate-100 rounded-3xl p-4 shrink-0 sticky top-[104px] max-h-[calc(100vh-130px)] overflow-y-auto hide-scrollbar shadow-[0_8px_30px_rgba(0,0,0,0.01)]">
                 <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-3 mb-2">Categories</span>
                 {dynamicCategories.map(cat => (
                   <button

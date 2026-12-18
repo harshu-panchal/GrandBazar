@@ -3,6 +3,7 @@ import Header from './Header';
 import Footer from './Footer';
 import BottomNav from './BottomNav';
 import MiniCart from '../shared/MiniCart';
+import MainLocationHeader from '../shared/MainLocationHeader';
 import ProductDetailSheet from '../shared/ProductDetailSheet';
 import MobileFooterMessage from './MobileFooterMessage';
 import LocationDrawer from '../shared/LocationDrawer';
@@ -136,6 +137,15 @@ const CustomerLayout = ({ children, showHeader: showHeaderProp, fullHeight = fal
 
     // If props are passed, use them. Otherwise, use route-based logic.
     const showHeader = showHeaderProp !== undefined ? showHeaderProp : (!hideHeaderRoutes.includes(path) && !path.startsWith('/category') && !path.startsWith('/orders') && !path.startsWith('/store') && !path.startsWith('/preorder'));
+
+    // hideHeaderRoutes above is a mobile decision: those pages carry their own
+    // sticky back-bar instead of the site header. On desktop that left them with
+    // no chrome at all (no logo, search, cart or nav), because the `Header`
+    // stub renders null and only Home/Categories mount the real
+    // MainLocationHeader themselves. Past md, mount it here for every other
+    // route except the deliberately full-screen ones.
+    const ownsHeaderRoutes = ['/', '/categories', '/search', '/chat'];
+    const showDesktopHeader = !ownsHeaderRoutes.includes(path);
     const showBottomNav = showBottomNavProp !== undefined ? showBottomNavProp : !hideBottomNavRoutes.includes(path);
     const showCart = showCartProp !== undefined ? showCartProp : (!hideCartRoutes.includes(path) && !path.startsWith('/orders'));
 
@@ -151,21 +161,19 @@ const CustomerLayout = ({ children, showHeader: showHeaderProp, fullHeight = fal
 
     return (
         <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
-            {/* Header logic: Always show on desktop if showHeader is true. On mobile, hide if product detail is open. */}
-            {showHeader && (
-                <>
-                    <div className="hidden md:block">
-                        <Header />
-                    </div>
-                    {finalShowHeaderMobile && (
-                        <div className="block md:hidden">
-                            <Header />
-                        </div>
-                    )}
-                </>
+            {/* Desktop-only site header for routes that don't mount their own. */}
+            {showDesktopHeader && (
+                <div className="hidden md:block">
+                    <MainLocationHeader />
+                </div>
+            )}
+            {finalShowHeaderMobile && (
+                <div className="block md:hidden">
+                    <Header />
+                </div>
             )}
 
-            <main className={cn("flex-1 [@media(min-width:768px)_and_(min-height:501px)]:pb-0", !showHeader && "pt-0", !fullHeight && "pb-[calc(64px+env(safe-area-inset-bottom))] landscape:pb-[calc(54px+env(safe-area-inset-bottom))]")}>
+            <main className={cn("flex-1 [@media(min-width:768px)_and_(min-height:501px)]:pb-0", !showHeader && "pt-0", showDesktopHeader && "md:pt-[88px]", !fullHeight && "pb-[calc(64px+env(safe-area-inset-bottom))] landscape:pb-[calc(54px+env(safe-area-inset-bottom))]")}>
                 {children}
             </main>
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Bell, ChevronLeft, Package, Truck, Wallet, XCircle, CheckCircle2 } from 'lucide-react';
+import AccountLayout from '../components/layout/AccountLayout';
+import { Bell, Package, Truck, Wallet, XCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { customerApi } from '../services/customerApi';
 
@@ -29,7 +29,6 @@ function formatTimestamp(value) {
 }
 
 const NotificationsPage = () => {
-    const navigate = useNavigate();
     const [notifications, setNotifications] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -75,26 +74,18 @@ const NotificationsPage = () => {
     const hasUnread = notifications.some((n) => !n.isRead);
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24 font-sans">
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
+        <AccountLayout
+            title="Notifications"
+            actions={hasUnread ? (
                 <button
-                    onClick={() => navigate(-1)}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
+                    onClick={handleMarkAllRead}
+                    className="text-xs font-bold text-primary hover:bg-primary/5 px-3 py-1.5 rounded-full transition-colors"
                 >
-                    <ChevronLeft size={22} className="text-slate-800" />
+                    Mark all read
                 </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Notifications</h1>
-                {hasUnread && (
-                    <button
-                        onClick={handleMarkAllRead}
-                        className="ml-auto text-xs font-bold text-primary hover:bg-primary/5 px-3 py-1.5 rounded-full transition-colors"
-                    >
-                        Mark all read
-                    </button>
-                )}
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4">
+            ) : null}
+        >
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0">
                 {isLoading ? (
                     <div className="flex justify-center py-20">
                         <div className="h-10 w-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
@@ -156,7 +147,7 @@ const NotificationsPage = () => {
                     </div>
                 )}
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

@@ -52,9 +52,9 @@ const QuickCategorySlider = ({ categories, onCategoryClick }) => {
               <div
                 key={cat.id}
                 onClick={() => onCategoryClick(cat.id)}
-                className="flex flex-col items-center gap-2 min-w-[68px] md:min-w-[84px] cursor-pointer group/item snap-start transition-transform active:scale-95 pb-1">
+                className="flex flex-col items-center gap-2 min-w-[68px] md:min-w-[84px] lg:min-w-[96px] cursor-pointer group/item snap-start transition-transform active:scale-95 pb-1">
                 <div
-                  className="w-[64px] h-[64px] md:w-[76px] md:h-[76px] rounded-full shadow-[0_4px_10px_rgba(0,0,0,0.06)] bg-white p-0.5 transition-all duration-300 group-hover/item:-translate-y-1 group-hover/item:shadow-[0_8px_16px_rgba(0,0,0,0.1)]">
+                  className="w-[64px] h-[64px] md:w-[76px] md:h-[76px] lg:w-[88px] lg:h-[88px] rounded-full shadow-[0_4px_10px_rgba(0,0,0,0.06)] bg-white p-0.5 transition-all duration-300 group-hover/item:-translate-y-1 group-hover/item:shadow-[0_8px_16px_rgba(0,0,0,0.1)]">
                   <div className="w-full h-full rounded-full overflow-hidden bg-slate-50 relative">
                     <img
                       src={applyCloudinaryTransform(getCategoryImageUrl(cat.image), "f_auto,q_auto,w_150")}
@@ -66,7 +66,7 @@ const QuickCategorySlider = ({ categories, onCategoryClick }) => {
                   </div>
                 </div>
                 <div className="w-full text-center px-0.5">
-                  <span className="block text-[10px] md:text-[11px] font-bold text-slate-800 leading-tight w-full line-clamp-2 transition-colors group-hover/item:text-primary">
+                  <span className="block text-[10px] md:text-[11px] lg:text-xs font-bold text-slate-800 leading-tight w-full line-clamp-2 transition-colors group-hover/item:text-primary">
                     {cat.name}
                   </span>
                 </div>

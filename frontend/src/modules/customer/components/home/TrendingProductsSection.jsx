@@ -56,7 +56,7 @@ const TrendingProductsSection = () => {
   return (
     <div className="mb-4 md:mb-8">
       <div className="container mx-auto px-4 md:px-8 lg:px-[50px]">
-        <div className="flex justify-between items-center mb-4 md:mb-6 px-1">
+        <div className="flex justify-between items-center mb-4 md:mb-4 px-1">
           <div className="flex items-center gap-2">
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-100">
               <Flame size={14} className="text-orange-500" />
@@ -76,7 +76,7 @@ const TrendingProductsSection = () => {
 
         <div className="flex overflow-x-auto gap-3 md:gap-6 pb-2 md:pb-3 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory scroll-smooth">
           {products.map((product) => (
-            <div key={product.id} className="w-[126px] sm:w-[136px] md:w-[148px] shrink-0 snap-start">
+            <div key={product.id} className="w-[126px] sm:w-[136px] md:w-[148px] lg:w-[168px] xl:w-[182px] shrink-0 snap-start">
               <ProductCard
                 product={product}
                 className="bg-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.1)] md:shadow-[0_15px_30px_rgba(0,0,0,0.05)] border-slate-100 transition-all"

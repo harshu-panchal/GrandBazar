@@ -28,11 +28,11 @@ const ReturnPolicyPage = () => {
     return (
         <div className="min-h-screen bg-slate-50 font-sans pb-16 text-slate-800">
             {/* Header */}
-            <div className="bg-white/90 backdrop-blur-md sticky top-0 z-40 px-4 py-3 flex items-center justify-between border-b border-slate-100 shadow-sm">
+            <div className="bg-white/90 backdrop-blur-md sticky top-0 z-40 px-4 py-3 flex items-center justify-between border-b border-slate-100 shadow-sm md:static md:max-w-4xl md:mx-auto md:w-full md:bg-transparent md:backdrop-blur-none md:border-0 md:shadow-none md:px-6 md:pt-8 md:pb-0">
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => navigate(-1)}
-                        className="p-2 rounded-full hover:bg-slate-100 transition-colors"
+                        className="p-2 md:hidden rounded-full hover:bg-slate-100 transition-colors"
                         aria-label="Go Back"
                     >
                         <ChevronLeft size={22} className="text-slate-700" />

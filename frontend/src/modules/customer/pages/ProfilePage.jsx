@@ -1,4 +1,5 @@
 import React from 'react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { Link, useNavigate } from 'react-router-dom';
 import {
     User, MapPin, Package, CreditCard, Wallet, ChevronRight,
@@ -40,31 +41,23 @@ const ProfilePage = () => {
     }, []);
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24 md:pb-8 font-sans">
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
+        <AccountLayout
+            title="My Profile"
+            actions={(
                 <button
-                    onClick={() => navigate('/')}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
+                    type="button"
+                    onClick={() => navigate('/notifications')}
+                    title="Notifications"
+                    className="relative w-10 h-10 flex items-center justify-center rounded-full transition-colors border border-slate-200 bg-white hover:bg-slate-100"
                 >
-                    <ChevronLeft size={22} className="text-slate-800" />
+                    <Bell size={18} className="text-slate-700" />
+                    {unreadNotificationCount > 0 && (
+                        <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 border-2 border-white rounded-full" />
+                    )}
                 </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">My Profile</h1>
-                <div className="ml-auto flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => navigate('/notifications')}
-                        title="Notifications"
-                        className="relative w-10 h-10 flex items-center justify-center rounded-full transition-colors border border-slate-200 bg-white hover:bg-slate-100"
-                    >
-                        <Bell size={18} className="text-slate-700" />
-                        {unreadNotificationCount > 0 && (
-                            <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 border-2 border-white rounded-full" />
-                        )}
-                    </button>
-                </div>
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4 pt-1 relative z-20 space-y-4">
+            )}
+        >
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0 pt-1 relative z-20 space-y-4">
 
                 {/* User Identity Card */}
                 <div className="bg-white rounded-xl p-4 border border-slate-200 flex items-center justify-between">
@@ -229,7 +222,7 @@ const ProfilePage = () => {
                 </div>
 
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

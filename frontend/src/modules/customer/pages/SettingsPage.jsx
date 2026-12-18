@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { useNavigate } from 'react-router-dom';
 import { Bell, ShieldQuestion, User, ChevronRight, ToggleRight, ToggleLeft, LogOut, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,16 +54,8 @@ const SettingsPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24 font-sans">
-            {/* Header */}
-            <div className="bg-gradient-to-br from-primary to-[#149d29] px-5 pt-10 pb-20 relative z-10 rounded-b-[2.5rem] shadow-lg overflow-hidden">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-16 -mt-32 pointer-events-none" />
-                <div className="absolute bottom-0 left-0 w-32 h-32 bg-black/5 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
-                <h1 className="text-3xl font-black text-white tracking-tight relative z-10">Settings</h1>
-                <p className="text-brand-50 text-sm font-medium mt-1 relative z-10">Configure your app preferences</p>
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4 -mt-10 relative z-20 space-y-6">
+        <AccountLayout title="Settings" subtitle="Configure your app preferences">
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0 relative z-20 space-y-6">
 
                 {/* General Section */}
                 <div className="bg-white rounded-3xl overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-slate-100">
@@ -120,7 +113,7 @@ const SettingsPage = () => {
                 </div>
 
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

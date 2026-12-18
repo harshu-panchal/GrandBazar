@@ -560,7 +560,7 @@ const Home = () => {
   };
 
   return (
-    <div className={`min-h-screen pt-[190px] md:pt-[250px] ${(needsLocationSetup || (!hasHydratedLocation || isLoading) || products.length === 0) ? "bg-white" : "bg-[#F5F7F8]"}`}>
+    <div className={`min-h-screen pt-[190px] md:pt-[160px] ${(needsLocationSetup || (!hasHydratedLocation || isLoading) || products.length === 0) ? "bg-white" : "bg-[#F5F7F8]"}`}>
       <h1 className="sr-only">Zinto - Fresh Grocery Delivery</h1>
       <div className={cn("contents", isProductDetailOpen && "hidden md:contents")}>
         <MainLocationHeader categories={categories} activeCategory={activeCategory} onCategorySelect={setActiveCategory} />
@@ -613,17 +613,17 @@ const Home = () => {
         </div>
       ) : (
         <>
-          <motion.div ref={heroRef} className="block md:hidden will-change-transform" style={isMobile ? { opacity: 1 } : { opacity, y, scale, pointerEvents }}>
+          <motion.div ref={heroRef} className="block will-change-transform" style={isMobile ? { opacity: 1 } : { opacity, y, scale, pointerEvents }}>
             <div className="relative w-full overflow-hidden">
               {heroConfig.banners?.items?.length ? (
                 <ExperienceBannerCarousel section={{ title: "" }} items={heroConfig.banners.items} fullWidth edgeToEdge />
               ) : (
-                <div className="w-full h-[190px] bg-[#ecfeff] p-6 relative overflow-hidden flex items-center border-y border-primary/10 shadow-sm">
-                  <div className="relative z-10 w-3/5 flex flex-col items-start gap-2">
-                    <h4 className="text-2xl font-black text-[#1A1A1A] tracking-tight">Get <span className="text-primary">Products</span></h4>
-                    <button onClick={() => navigate('/stores')} className="bg-[#FF1E56] text-white px-6 py-2.5 rounded-2xl font-black text-xs tracking-wide active:scale-95 transition-transform">Order now</button>
+                <div className="w-full h-[190px] md:h-[260px] lg:h-[320px] bg-[#ecfeff] p-6 md:p-10 lg:p-14 relative overflow-hidden flex items-center border-y border-primary/10 shadow-sm">
+                  <div className="relative z-10 w-3/5 md:w-1/2 flex flex-col items-start gap-2 md:gap-4">
+                    <h4 className="text-2xl md:text-4xl lg:text-5xl font-black text-[#1A1A1A] tracking-tight">Get <span className="text-primary">Products</span></h4>
+                    <button onClick={() => navigate('/stores')} className="bg-[#FF1E56] text-white px-6 py-2.5 md:px-8 md:py-3.5 rounded-2xl font-black text-xs md:text-sm tracking-wide active:scale-95 transition-transform">Order now</button>
                   </div>
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full blur-2xl -mt-12 -mr-12" />
+                  <div className="absolute top-0 right-0 w-24 h-24 md:w-56 md:h-56 bg-primary/5 rounded-full blur-2xl -mt-12 -mr-12" />
                 </div>
               )}
             </div>

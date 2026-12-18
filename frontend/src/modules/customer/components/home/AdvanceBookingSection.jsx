@@ -72,7 +72,7 @@ const AdvanceBookingSection = () => {
   }
 
   return (
-    <section className="container mx-auto px-4 md:px-8 lg:px-[50px] py-6 md:py-8">
+    <section className="container mx-auto px-4 md:px-8 lg:px-[50px] py-6 md:py-6">
       <div className="flex items-end justify-between gap-3 mb-4">
         <div>
           <p className="text-[10px] font-black uppercase tracking-widest text-violet-600">
@@ -102,7 +102,7 @@ const AdvanceBookingSection = () => {
           <Link
             key={campaign.campaignId}
             to={`/preorder/${id}`}
-            className="snap-start shrink-0 w-[260px] md:w-[300px] rounded-2xl border border-slate-100 bg-white p-4 shadow-sm hover:ring-1 hover:ring-violet-200 transition"
+            className="snap-start shrink-0 w-[260px] md:w-[300px] lg:w-[330px] rounded-2xl border border-slate-100 bg-white p-4 shadow-sm hover:ring-1 hover:ring-violet-200 transition"
           >
             <div className="flex items-start justify-between gap-2 mb-2">
               <h3 className="text-sm font-black text-slate-900 line-clamp-2">

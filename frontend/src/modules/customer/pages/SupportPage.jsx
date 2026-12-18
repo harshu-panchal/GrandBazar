@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { MessageCircle, Phone, Mail, ChevronDown, ChevronUp, FileText, ChevronLeft, PlusCircle, X, Send } from 'lucide-react';
+import { MessageCircle, Phone, Mail, ChevronDown, ChevronUp, FileText, PlusCircle, X, Send } from 'lucide-react';
+import AccountLayout from '../components/layout/AccountLayout';
 import { useToast } from '@shared/components/ui/Toast';
 import { useSettings } from '@core/context/SettingsContext';
 import { useAuth } from '@core/context/AuthContext';
@@ -122,18 +123,8 @@ const SupportPage = () => {
     };
 
     return (
-        <div className="min-h-screen bg-slate-50 pb-24 font-sans">
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
-                >
-                    <ChevronLeft size={22} className="text-slate-800" />
-                </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Help & Support</h1>
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4 pt-1 relative z-20 space-y-5">
+        <AccountLayout title="Help & Support">
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0 pt-1 relative z-20 space-y-5">
                 {/* Contact Channels */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <ContactCard
@@ -333,7 +324,7 @@ const SupportPage = () => {
                     </div>
                 )}
             </AnimatePresence>
-        </div>
+        </AccountLayout>
     );
 };
 

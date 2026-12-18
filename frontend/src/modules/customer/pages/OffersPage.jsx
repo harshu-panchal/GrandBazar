@@ -59,7 +59,7 @@ const OffersPage = () => {
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   return (
-    <div className="relative z-10 py-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px] mt-36 md:mt-24">
+    <div className="relative z-10 py-8 w-full max-w-[1920px] mx-auto px-4 md:px-[50px]">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

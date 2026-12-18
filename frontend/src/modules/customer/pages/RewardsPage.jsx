@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import AccountLayout from '../components/layout/AccountLayout';
 import { useNavigate } from "react-router-dom";
 import {
   Wallet,
@@ -353,8 +354,8 @@ const RewardsPage = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-36">
-      <div className="bg-gradient-to-br from-primary-600 via-primary-700 to-violet-800 text-white px-4 pt-6 pb-10 relative overflow-hidden">
+    <AccountLayout bare>
+      <div className="bg-gradient-to-br from-primary-600 via-primary-700 to-violet-800 text-white px-4 pt-6 pb-10 relative overflow-hidden md:rounded-3xl">
         <div className="absolute top-0 right-0 w-40 h-40 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4" />
         <button
           type="button"
@@ -963,7 +964,7 @@ const RewardsPage = () => {
           </button>
         </div>
       )}
-    </div>
+    </AccountLayout>
   );
 };
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, ArrowDownLeft, ChevronLeft, Wallet, RotateCcw } from 'lucide-react';
+import AccountLayout from '../components/layout/AccountLayout';
+import { ArrowUpRight, ArrowDownLeft, Wallet, RotateCcw } from 'lucide-react';
 import { customerApi } from '../services/customerApi';
 
 const formatDate = (d) => {
@@ -22,7 +22,6 @@ const TABS = [
 ];
 
 const WalletPage = () => {
-    const navigate = useNavigate();
     const [balance, setBalance] = useState(0);
     const [transactions, setTransactions] = useState([]);
     const [refunds, setRefunds] = useState([]);
@@ -145,19 +144,8 @@ const WalletPage = () => {
     const displayList = activeTab === 'refunds' ? refunds : transactions;
 
     return (
-        // Bug #267 — pb-28 + safe area so bottom button/nav never clips content
-        <div className="min-h-screen bg-slate-50 pb-28 font-sans" style={{ paddingBottom: 'calc(7rem + env(safe-area-inset-bottom, 0px))' }}>
-            <div className="sticky top-0 z-30 bg-slate-50/95 backdrop-blur-sm px-4 pt-4 pb-3 border-b border-slate-200/60 mb-4 flex items-center gap-2">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="w-10 h-10 flex items-center justify-center hover:bg-slate-200/70 rounded-full transition-colors -ml-1"
-                >
-                    <ChevronLeft size={22} className="text-slate-800" />
-                </button>
-                <h1 className="text-xl font-semibold text-slate-900 tracking-tight">Wallet</h1>
-            </div>
-
-            <div className="max-w-2xl mx-auto px-4 pt-1 relative z-20 space-y-4">
+        <AccountLayout title="Wallet">
+            <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0 pt-1 relative z-20 space-y-4">
                 <div className="bg-white rounded-xl border border-slate-200 p-4">
                     <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Available Balance</p>
                     <h2 className="text-3xl font-semibold text-slate-900 mt-1">
@@ -232,7 +220,7 @@ const WalletPage = () => {
                     )}
                 </div>
             </div>
-        </div>
+        </AccountLayout>
     );
 };
 

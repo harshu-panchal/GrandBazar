@@ -8,8 +8,8 @@ const RecommendedStoresSection = ({ stores }) => {
   if (!stores || stores.length === 0) return null;
 
   return (
-    <div className="container mx-auto px-4 md:px-8 lg:px-[50px] py-6 md:py-10">
-      <div className="flex justify-between items-center mb-5 md:mb-8 px-1">
+    <div className="container mx-auto px-4 md:px-8 lg:px-[50px] py-6 md:py-6">
+      <div className="flex justify-between items-center mb-5 md:mb-5 px-1">
         <div className="flex flex-col">
           <h3 className="text-base md:text-xl font-black text-[#1A1A1A] tracking-tight uppercase leading-none flex items-center gap-2">
             <Sparkles size={16} className="text-primary" />
@@ -35,7 +35,7 @@ const RecommendedStoresSection = ({ stores }) => {
             <div
               key={store._id}
               onClick={() => navigate(buildStorePath(store))}
-              className="w-[160px] md:w-[190px] shrink-0 snap-start rounded-2xl border border-slate-100 bg-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.1)] cursor-pointer active:scale-95 transition-transform overflow-hidden group"
+              className="w-[160px] md:w-[190px] lg:w-[210px] xl:w-[230px] shrink-0 snap-start rounded-2xl border border-slate-100 bg-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.1)] cursor-pointer active:scale-95 transition-transform overflow-hidden group"
             >
               <div className="h-16 w-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center relative overflow-hidden">
                 {bannerUrl ? (

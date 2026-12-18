@@ -431,7 +431,7 @@ const ChatPage = () => {
       </div>
 
       <div
-        className="flex-1 overflow-y-auto px-4 py-6 pb-24 space-y-6 min-h-0 overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch]"
+        className="flex-1 overflow-y-auto px-4 py-6 pb-24 space-y-6 min-h-0 overscroll-contain touch-pan-y [-webkit-overflow-scrolling:touch] md:w-full md:max-w-3xl md:mx-auto"
         tabIndex={0}
         aria-label="Support chat messages"
         data-lenis-prevent
@@ -450,7 +450,7 @@ const ChatPage = () => {
             className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
           >
             <div
-              className={`max-w-[80%] relative group ${msg.sender === "user" ? "items-end" : "items-start"} flex flex-col`}
+              className={`max-w-[80%] md:max-w-[75%] relative group ${msg.sender === "user" ? "items-end" : "items-start"} flex flex-col`}
             >
               <div
                 className={`px-4 py-3 rounded-2xl shadow-sm border text-sm leading-relaxed ${
@@ -484,7 +484,7 @@ const ChatPage = () => {
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="bg-white p-3 border-t border-slate-100 shrink-0 z-30 safe-area-bottom relative mb-4">
+      <div className="bg-white p-3 border-t border-slate-100 shrink-0 z-30 safe-area-bottom relative mb-4 md:w-full md:max-w-3xl md:mx-auto md:border-t-0">
         <AnimatePresence>
           {showEmojiPicker && (
             <motion.div

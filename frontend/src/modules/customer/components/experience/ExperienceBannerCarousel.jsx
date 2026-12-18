@@ -86,7 +86,7 @@ const ExperienceBannerCarousel = ({ section, items, fullWidth = false, slideGap 
             key={idx}
             className={cn(
               "relative shrink-0 overflow-hidden bg-slate-100 flex items-center justify-center box-border",
-              fullWidth ? "h-[190px] rounded-none px-0" : "h-[190px] px-4 md:px-8"
+              fullWidth ? "h-[190px] md:h-[300px] lg:h-[400px] xl:h-[460px] rounded-none px-0" : "h-[190px] md:h-[230px] lg:h-[270px] px-4 md:px-8"
             )}
             style={{ width: `${100 / totalItems}%` }}
           >
@@ -99,6 +99,7 @@ const ExperienceBannerCarousel = ({ section, items, fullWidth = false, slideGap 
                         { w: 412, h: 190 },
                         { w: 824, h: 380 },
                         { w: 1248, h: 570 },
+                        { w: 1920, h: 880 },
                       ])
                     : undefined
                 }
@@ -112,7 +113,7 @@ const ExperienceBannerCarousel = ({ section, items, fullWidth = false, slideGap 
                 decoding="async"
               />
             ) : (
-              <div className="h-full w-full max-w-[560px] overflow-hidden rounded-3xl bg-slate-100 shadow-[0_12px_30px_rgba(15,23,42,0.08)]">
+              <div className="h-full w-full max-w-[560px] md:max-w-[760px] lg:max-w-[980px] overflow-hidden rounded-3xl bg-slate-100 shadow-[0_12px_30px_rgba(15,23,42,0.08)]">
                 <img
                   src={getBannerOptimizedSrc(banner.imageUrl)}
                   srcSet={
