@@ -1,4 +1,5 @@
 import express from "express";
+import { cachePublicResponse } from "../middleware/responseCache.js";
 import {
   getPublicProductSeo,
   getPublicStoreSeo,
@@ -10,11 +11,11 @@ import {
 
 const router = express.Router();
 
-router.get("/products/:slugAndId", getPublicProductSeo);
-router.get("/stores/:slugAndId", getPublicStoreSeo);
-router.get("/categories/:slugAndId", getPublicCategorySeo);
+router.get("/products/:slugAndId", cachePublicResponse(), getPublicProductSeo);
+router.get("/stores/:slugAndId", cachePublicResponse(), getPublicStoreSeo);
+router.get("/categories/:slugAndId", cachePublicResponse(), getPublicCategorySeo);
 router.get("/offers/:slugAndId", getPublicOfferSeo);
-router.get("/discover/:citySlug", getDiscoverCityData);
-router.get("/discover/:citySlug/:pincode", getDiscoverPincodeData);
+router.get("/discover/:citySlug", cachePublicResponse(), getDiscoverCityData);
+router.get("/discover/:citySlug/:pincode", cachePublicResponse(), getDiscoverPincodeData);
 
 export default router;

@@ -120,8 +120,113 @@ cause a worse outage. Clustering needs an Atlas tier upgrade first.
 | API memory | 1.5 GB runaway | ~850 MB bounded |
 | Behavior past capacity | total collapse | graceful 503 + Retry-After |
 | Self-recovery after load | ❌ needed restart | ✅ drains to 0, 200s resume |
-| Journeys/s completed | ~0 at collapse | ~96/s, rest shed cleanly |
 | Cheap endpoint (product detail) p95 | n/a (down) | ~170 ms |
+
+### Corrected capacity (clean stepped knee test)
+The "~96 journeys/s" an overload run reports is **misleading** — 90%+ of those were 503 sheds counted
+as completed iterations. A clean stepped test (hold each rate 30–45 s) shows the true picture:
+- **~5 heavy browse-journeys/s is the comfortable knee** (p90 ~215 ms, 0% shed). By 10 j/s p90 is 3 s.
+- **Homepage endpoints stay fast** even at 10 j/s (recommended-stores 126 ms cached, product-detail 46 ms).
+- **The limiter is the deep-browse endpoints** — `product/:id/similar` (10.8 s), `seller/public/:id`
+  (10.3 s), `product/:id/other-sellers` (8 s), `products/trending` (6 s), `public/discover` (4.4 s),
+  `reviews/product` (4 s), product/category lists (~2.5 s) at 10 j/s. These are **uncached DB-heavy
+  geo queries** that saturate the 30-connection pool and single JS thread under concurrency.
+- Rough user translation: **~150–300 concurrent active shoppers** doing full browsing; more for
+  homepage-only. The shedder keeps it from collapsing above that.
+
+**Next cheap win (finding 2b):** extend the geo-bucket caching Fix 2 applied to recommended-stores
+to these deep-browse endpoints. That, plus finding 3 (more cores, needs the Atlas upgrade), is what
+raises the real ceiling.
+
+---
+
+# Follow-up 2: deep-browse caching deployed + re-tested
+
+**Deployed:** a reusable response-cache middleware `app/middleware/responseCache.js`
+(`cachePublicResponse`) wired onto the slow public GET routes: `products` list, `products/trending`,
+`products/:id/similar`, `products/:id/other-sellers`, `reviews/product/:id`, `seller/public/:id`,
+and the SEO `public/products|stores|categories|discover` routes. It caches the full 2xx JSON
+envelope in Redis, keyed by path + query with lat/lng bucketed to ~5km; **only anonymous GETs**
+(no Authorization header) are cached, so logged-in/personalized responses always run live. Verified
+live: each endpoint goes MISS→HIT, logged-in requests bypass.
+
+**Measured effect (warm cache = steady-state production):**
+| journeys/s | p95 | p90 | median | notes |
+|---|---|---|---|---|
+| 20 | **92 ms** | 56 ms | 14 ms | clean, 230 req/s, 0 shed |
+| 25 | 7.6 s | 5.6 s | 45 ms | tail explodes |
+| 40 | 35 s | 18 s | 53 ms | overloaded, shedding |
+
+**The comfortable knee moved from ~5 → ~20 journeys/s (~4×).** Cold-cache runs show high-variance
+tails (a cache-miss stampede at step start) — in continuous production the cache stays warm, so the
+20 j/s figure is the representative one. Rough translation: **~500–800 concurrent active shoppers**
+doing full browsing (was ~150–300).
+
+**Why it still caps at ~20–25 j/s:** `GET /products/:id` (product detail, on every journey) was
+left uncached (it's fast single-shot at ~46 ms), plus cache-miss traffic — both still hit the
+30-connection Mongo pool, which saturates under concurrency and blows up the tail. The remaining
+levers are: cache product-detail too (short TTL for stock/price freshness), and finding 3
+(multi-core + bigger pool, still gated on the Atlas 500-connection tier).
+
+---
+
+# Follow-up 3: product-detail cached too — marginal, bottleneck now elsewhere
+
+Added `cachePublicResponse({ ttlSeconds: 90 })` to `GET /products/:id` (anonymous only; buyers are
+logged-in and bypass; the base doc was already cached ~300 s internally so no new staleness).
+Verified MISS→HIT + bypass live.
+
+**It barely moved the knee** (still ~20 j/s; clean warm 25 j/s = median 41 ms but **p90 4.1 s**, 0%
+shed, 0 dropped). Product detail was never the bottleneck — it was already fast. The real remaining
+limiter is now **payload size, not DB**: the homepage's `recommended-stores` ships **2.4 MB**, and
+even though it's cached (no DB query), every cache HIT must still pull 2.4 MB out of Redis and
+re-serialize it to the client **on the single JS thread**. At ~20+ homepage loads/s that is tens of
+MB/s of JSON work on one core, which blocks the event loop and produces the multi-second tail while
+the median stays ~40 ms.
+
+**Caching cannot fix this — the cost is serialization, not the query.** The two effective levers now:
+1. **Trim `recommended-stores`** (and the other list payloads): drop `banners`, `storeVideo`,
+   `description` etc. from the list response, send only what the card renders. Needs a small
+   frontend check. Likely the single biggest remaining win — cuts both the tail and bandwidth.
+2. **Finding 3** (multi-core) so serialization isn't stuck on one thread — gated on the Atlas tier.
+
+Net of all caching work: comfortable knee ~5 → ~20 journeys/s (~4×), graceful shedding + self-recovery
+above that. Further gains require trimming payloads and/or more cores, not more caching.
+
+# Follow-up 4: recommended-stores payload trimmed
+
+`getRecommendedStoresForUser` now selects only what the card renders
+(`shopName slug category banners logoUrl avgRating` + `_id`) and sends just `banners[0]`.
+
+**Payload: 2.40 MB → 1.94 MB raw (−19%), 894 KB → 725 KB gzipped.** Smaller than hoped: the dropped
+fields (address, description, storeVideo, location…) were only 1–71 bytes each. The weight is the
+inline base64 images the card does need: `logoUrl` ≈185 KB + one banner per store, × 9 stores.
+Field trimming has hit its floor.
+
+Same stepped knee test (loopback, XFF-spoofed), before vs after the trim:
+
+| offered j/s | before: done j/s / p95 | after: done j/s / p95 | after non-2xx |
+|---|---|---|---|
+| 5  | 2.4 / 12.1 s *(cold cache)* | 4.0 / 48 ms | 0.1% |
+| 15 | 11.8 / 44 ms | 11.9 / 32 ms | 0.1% |
+| 30 | 16.5 / 9.8 s | **22.3 / 2.7 s** | 0.0% |
+| 50 | 21.0 / 38 s | 24.4 / 22 s | 2.3% |
+| 70 | 15.5 / 40 s | **23.9 / 37 s** | 3.6% |
+
+- Comfortable knee (sub-50 ms p95) is still **~15–20 journeys/s**; 30 j/s is now degraded-but-usable
+  (p95 2.7 s) instead of bad (9.8 s).
+- Peak throughput up ~15% (21 → ~24 j/s) and it **no longer falls off past the knee** (70 j/s held 23.9
+  instead of dropping to 15.5): the shedder holds it there.
+
+**Deploy gotcha:** recommended-stores is cached in Redis under `cache:experience:recommendedStores:<lat>:<lng>`
+(600 s TTL) with no payload-shape version in the key, so the old 2.4 MB entry kept being served after
+the rebuild until I deleted it. Any deploy that changes this payload either flushes those keys or
+waits 10 minutes for them to expire.
+
+**Next lever (not done):** move store logos/banners out of MongoDB into object storage and return
+URLs. That turns ~1.9 MB of JSON per homepage into a few KB, gets the browser caching the images, and
+takes the work off the single JS thread. It needs a data migration plus upload-path changes, so it is
+a project of its own, not a tweak.
 
 ## Tuning note
 `LOAD_SHED_MAX_IN_FLIGHT` was set to **300** in `.env.production` (changeable with an api restart, no

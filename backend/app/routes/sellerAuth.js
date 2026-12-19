@@ -1,4 +1,5 @@
 import express from "express";
+import { cachePublicResponse } from "../middleware/responseCache.js";
 import {
     signupSeller,
     loginSeller,
@@ -127,7 +128,7 @@ router.post(
 router.post("/login", loginSeller);
 router.get("/invite/:token", validateSellerInvite);
 router.get("/nearby", getNearbySellers);
-router.get("/public/:id", getPublicSellerProfile);
+router.get("/public/:id", cachePublicResponse(), getPublicSellerProfile);
 router.get("/public/:id/storefront-layout", getPublicStorefrontLayout);
 router.get("/public/:id/alternatives", getStoreAlternatives);
 

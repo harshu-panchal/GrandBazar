@@ -37,6 +37,7 @@ import {
     requireSellerOperational,
 } from "../middleware/authMiddleware.js";
 import multer from "multer";
+import { cachePublicResponse } from "../middleware/responseCache.js";
 
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
@@ -44,9 +45,9 @@ const upload = multer({ storage });
 const router = express.Router();
 
 // Public routes with optional auth (to detect admin/seller vs customer)
-router.get("/", optionalVerifyToken, getProducts);
+router.get("/", cachePublicResponse(), optionalVerifyToken, getProducts);
 router.get("/search/trending", getTrendingSearchesController);
-router.get("/trending", optionalVerifyToken, getTrendingProductsController);
+router.get("/trending", cachePublicResponse(), optionalVerifyToken, getTrendingProductsController);
 
 const sellerChain = [verifyToken, allowRoles("seller"), resolveActiveStore, requireApprovedSeller, requireBusinessModelChosen, requireSellerOperational];
 
@@ -68,10 +69,13 @@ router.get("/:id/suggested-addons", verifyToken, allowRoles("admin", "seller"), 
 router.patch("/admin/bulk-update", verifyToken, allowRoles("admin"), bulkUpdateProductsAdmin);
 router.patch("/moderation/:id/approve", verifyToken, allowRoles("admin"), approveProduct);
 router.patch("/moderation/:id/reject", verifyToken, allowRoles("admin"), rejectProduct);
-router.get("/:id/similar", optionalVerifyToken, getSimilarProductsController);
-router.get("/:id/other-sellers", optionalVerifyToken, getOtherSellersForProductController);
+router.get("/:id/similar", cachePublicResponse(), optionalVerifyToken, getSimilarProductsController);
+router.get("/:id/other-sellers", cachePublicResponse(), optionalVerifyToken, getOtherSellersForProductController);
 router.post("/check-stock", optionalVerifyToken, checkProductStockController);
-router.get("/:id", optionalVerifyToken, getProductById);
+// Short TTL: product detail shows stock/availability. Anonymous only (buyers are logged-in and
+// bypass the cache), and the base product doc is already cached ~300s internally, so this adds no
+// new staleness — it just keeps the per-request location/availability work off the DB pool.
+router.get("/:id", cachePublicResponse({ ttlSeconds: 90 }), optionalVerifyToken, getProductById);
 
 router.post(
     "/",

@@ -17,11 +17,12 @@ import {
   requireApprovedSeller,
   checkSubSellerPermission,
 } from "../middleware/authMiddleware.js";
+import { cachePublicResponse } from "../middleware/responseCache.js";
 
 const router = express.Router();
 
 // Public routes
-router.get("/product/:productId", getProductReviews);
+router.get("/product/:productId", cachePublicResponse(), getProductReviews);
 router.get("/store/:storeId", getStoreReviews);
 
 // Authenticated customer routes

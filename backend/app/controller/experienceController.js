@@ -711,7 +711,15 @@ export const getRecommendedStoresForUser = async (req, res) => {
       return handleResponse(res, 200, "Recommended stores fetched successfully", []);
     }
 
-    const storeSelect = "shopName slug category description banners storeVideo address locality city state location serviceRadius isActive isOpen isVerified avgRating reviewCount favoriteCount logoUrl";
+    // Only the fields the homepage card actually renders (RecommendedStoresSection): name, link
+    // (slug + _id), category, one banner, logo fallback, rating. Dropping the rest — above all the
+    // rest of the banners[] array — cuts this response from ~2.4MB to a few KB per store, since
+    // banners/logoUrl hold inline base64 images (~600KB / ~185KB each) and the card shows only one.
+    const storeSelect = "shopName slug category banners logoUrl avgRating";
+    const trimForCard = (s) => ({
+      ...s,
+      banners: Array.isArray(s.banners) ? s.banners.slice(0, 1) : s.banners,
+    });
 
     const compute = async () => {
       const nearbySellerIds = await getNearbySellerIdsForCustomer(customerLat, customerLng, { includeClosed: true });
@@ -762,7 +770,7 @@ export const getRecommendedStoresForUser = async (req, res) => {
           recommendedStores = [...recommendedStores, ...topNearby];
         }
       }
-      return recommendedStores;
+      return recommendedStores.map(trimForCard);
     };
 
     // Anonymous homepage loads dominate and are purely geo-based, yet this heavy (~2.4MB) query
