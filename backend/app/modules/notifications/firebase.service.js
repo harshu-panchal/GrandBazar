@@ -1,5 +1,6 @@
 import { getMessaging } from "firebase-admin/messaging";
 import { getFirebaseAdminApp } from "../../config/firebaseAdmin.js";
+import { trackExternal } from "../../services/systemTelemetry.js";
 
 const MAX_FCM_MULTICAST_TOKENS = 500;
 
@@ -86,7 +87,7 @@ export async function sendFCM(tokens = [], payload = {}) {
   };
 
   for (const chunk of chunks) {
-    const result = await messaging.sendEachForMulticast({
+    const result = await trackExternal("push_fcm", () => messaging.sendEachForMulticast({
       tokens: chunk,
       // collapseKey is an AndroidConfig field. Putting it at the message root
       // makes the FCM v1 API reject the entire payload as invalid JSON.
@@ -114,7 +115,7 @@ export async function sendFCM(tokens = [], payload = {}) {
         },
         fcmOptions: resolvedLink ? { link: resolvedLink } : undefined,
       },
-    });
+    }));
 
     merged.successCount += Number(result.successCount || 0);
     merged.failureCount += Number(result.failureCount || 0);

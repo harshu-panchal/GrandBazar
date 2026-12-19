@@ -133,6 +133,12 @@ import {
 import { adminReconcileSellerCommissionController } from "../controller/sellerCodCommissionController.js";
 import { getAdminDashboard } from "../controller/admin/dashboardController.js";
 import {
+    getSystemHealth,
+    getSystemTraffic,
+    getSystemStorage,
+    getSystemDatabase,
+} from "../controller/admin/systemHealthController.js";
+import {
     getStoreCommission,
     getCityCommission,
     listCityCommissions,
@@ -412,6 +418,10 @@ router.put(
 );
 // Staff/Sub-admin Management Routes
 router.get("/staff", verifyToken, allowSuperAdminOnly, getStaff);
+router.get("/system-health", verifyToken, allowSuperAdminOnly, getSystemHealth);
+router.get("/system-health/traffic", verifyToken, allowSuperAdminOnly, getSystemTraffic);
+router.get("/system-health/storage", verifyToken, allowSuperAdminOnly, getSystemStorage);
+router.get("/system-health/database", verifyToken, allowSuperAdminOnly, getSystemDatabase);
 router.post("/staff", verifyToken, allowSuperAdminOnly, createStaff);
 router.put("/staff/:id", verifyToken, allowSuperAdminOnly, updateStaff);
 router.delete("/staff/:id", verifyToken, allowSuperAdminOnly, deleteStaff);

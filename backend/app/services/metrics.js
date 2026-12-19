@@ -93,7 +93,9 @@ function recordHistogram(name, value, labels = {}) {
     histogramMap.set(key, []);
   }
   
-  histogramMap.get(key).push(value);
+  const values = histogramMap.get(key);
+  values.push(value);
+  if (values.length > 1000) values.shift(); // keep a rolling window; unbounded arrays leaked memory per request
 }
 
 /**

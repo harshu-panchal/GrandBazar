@@ -1,5 +1,6 @@
 export const handleResponse = (res, statusCode, message, data = {}) => {
   const success = statusCode >= 200 && statusCode < 300;
+  if (statusCode >= 500 && res.locals) res.locals.errorMessage = message; // shown in System Health recent errors
 
   const sanitize = (item) => {
     if (!item) return item;

@@ -18,6 +18,7 @@ export function errorHandler(err, req, res, next) {
   }
 
   const statusCode = err.statusCode || err.status || 500;
+  if (res.locals) res.locals.errorMessage = err.message; // shown in System Health recent errors
   const isProd = process.env.NODE_ENV === "production";
   const safeMessage = statusCode >= 500 && isProd
     ? "Internal server error"

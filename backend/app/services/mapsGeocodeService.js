@@ -1,9 +1,11 @@
 import { Client } from "@googlemaps/google-maps-services-js";
+import { installOutboundTracking } from "./systemTelemetry.js";
 import crypto from "crypto";
 import { getRedisClient } from "../config/redis.js";
 import GeocodeCache from "../models/geocodeCache.js";
 
 const client = new Client({});
+installOutboundTracking(client.axiosInstance);
 
 const GEOCODE_CACHE_TTL_SEC = () =>
   parseInt(process.env.GEOCODE_CACHE_TTL_SEC || "2592000", 10); // 30d

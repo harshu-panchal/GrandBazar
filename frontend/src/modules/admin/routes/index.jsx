@@ -24,6 +24,7 @@ import {
   Sparkles,
   User,
   Activity,
+  HeartPulse,
   Library,
   Calculator,
   Radio,
@@ -31,6 +32,7 @@ import {
 
 const Dashboard = React.lazy(() => import("../pages/Dashboard"));
 const SessionMonitor = React.lazy(() => import("../pages/SessionMonitor"));
+const SystemHealth = React.lazy(() => import("../pages/SystemHealth"));
 const HeaderCategories = React.lazy(
   () => import("../pages/categories/HeaderCategories"),
 );
@@ -363,6 +365,13 @@ const navItems = [
     permission: "staff",
   },
   {
+    label: "System Health",
+    path: "/admin/system-health",
+    icon: HeartPulse,
+    color: "rose",
+    permission: "staff",
+  },
+  {
     label: "My Profile",
     path: "/admin/profile",
     icon: User,
@@ -587,6 +596,7 @@ const AdminRoutes = () => {
         />
         {hasPermission("staff") && <Route path="/users" element={<UserManagement />} />}
         {hasPermission("staff") && <Route path="/sessions" element={<SessionMonitor />} />}
+        {hasPermission("staff") && <Route path="/system-health" element={<SystemHealth />} />}
         <Route path="/profile" element={<AdminProfile />} />
         
         {hasPermission("categories") && (

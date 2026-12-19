@@ -17,6 +17,7 @@ import {
 } from "./app/middleware/securityMiddlewares.js";
 import { structuredRequestLogger, correlationIdMiddleware } from "./app/middleware/requestLogger.js";
 import { trackInFlightRequests } from "./app/middleware/metricsMiddleware.js";
+import { trafficTracker, startTelemetry } from "./app/services/systemTelemetry.js";
 import { errorHandler, notFoundHandler } from "./app/middleware/errorMiddleware.js";
 import { maybeServeSeoRender } from "./app/middleware/seoRenderMiddleware.js";
 import { getProcessRole, isComponentEnabled } from "./app/core/processRole.js";
@@ -170,6 +171,7 @@ function createApp() {
   // Middleware
   app.use(correlationIdMiddleware);
   app.use(structuredRequestLogger);
+  app.use(trafficTracker);
   app.use(trackInFlightRequests);
   app.use(compression({
     threshold: 1024, // only compress responses > 1KB
@@ -516,6 +518,7 @@ async function main() {
     
     // Run startup sequence (validates dependencies, connects to DB/Redis)
     await startup();
+    startTelemetry();
     
     const role = getProcessRole();
 

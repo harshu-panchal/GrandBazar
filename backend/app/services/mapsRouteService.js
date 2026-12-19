@@ -1,10 +1,12 @@
 import { Client } from "@googlemaps/google-maps-services-js";
+import { installOutboundTracking } from "./systemTelemetry.js";
 import polyline from "@mapbox/polyline";
 import { getRedisClient } from "../config/redis.js";
 import { writeRoutePolyline, getRoutePolyline } from "./firebaseService.js";
 import { distanceMeters } from "../utils/geoUtils.js";
 
 const client = new Client({});
+installOutboundTracking(client.axiosInstance);
 
 const ROUTE_CACHE_TTL_SEC = () =>
   parseInt(process.env.ROUTE_CACHE_TTL_SEC || "900", 10);

@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import Setting from "../models/setting.js";
+import { trackExternal } from "./systemTelemetry.js";
 
 let transporter = null;
 
@@ -53,6 +54,8 @@ function getTransporter() {
         rejectUnauthorized: false,
       },
     });
+    const sendMail = transporter.sendMail.bind(transporter);
+    transporter.sendMail = (options) => trackExternal("email", () => sendMail(options));
   }
   return transporter;
 }

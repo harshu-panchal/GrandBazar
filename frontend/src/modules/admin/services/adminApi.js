@@ -360,6 +360,10 @@ export const adminApi = {
     // Active Sessions & Login Activity
     getLoginActivities: (params) => axiosInstance.get('/admin/login-activities', { params }),
     terminateSession: (id) => axiosInstance.delete(`/admin/login-activities/${id}`),
+    getSystemHealth: () => axiosInstance.get('/admin/system-health'),
+    getSystemTraffic: (params) => axiosInstance.get('/admin/system-health/traffic', { params }),
+    getSystemStorage: (params) => axiosInstance.get('/admin/system-health/storage', { params }),
+    getSystemDatabase: () => axiosInstance.get('/admin/system-health/database'),
 
     // Order lifecycle
     listDisputes: (params) => axiosInstance.get('/orders/disputes', { params }),

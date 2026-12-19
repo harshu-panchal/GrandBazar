@@ -10,6 +10,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { getRedisClient, isRedisEnabled } from '../config/redis.js';
 import logger from './logger.js';
+import { recordJobRun } from './systemTelemetry.js';
 
 // Instance ID for lock identification
 const instanceId = `scheduler-${uuidv4().slice(0, 8)}`;
@@ -155,6 +156,8 @@ async function executeJob(name, handler, lockDuration) {
       duration
     });
     
+    recordJobRun(name, { intervalMs: lockDuration / 2, durationMs: duration, ok: true });
+
     // Release lock
     if (lock.lockKey) {
       await releaseLock(lock.lockKey, lock.lockValue);
@@ -169,6 +172,7 @@ async function executeJob(name, handler, lockDuration) {
       error: error.message,
       stack: error.stack
     });
+    recordJobRun(name, { intervalMs: lockDuration / 2, durationMs: duration, ok: false, error: error.message });
   }
 }
 
