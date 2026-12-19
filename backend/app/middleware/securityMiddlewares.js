@@ -1,4 +1,6 @@
 import { byIp, byUserOrIp, createRateLimiter } from "./rateLimiter.js";
+import { getInFlightRequestCount } from "./metricsMiddleware.js";
+import { incrementCounter } from "../services/metrics.js";
 
 const GLOBAL_RATE_LIMIT_WINDOW_MS = () =>
   parseInt(process.env.GLOBAL_RATE_LIMIT_WINDOW_MS || "60000", 10);
@@ -64,6 +66,40 @@ export const adminBootstrapRateLimiter = createRateLimiter({
   keyGenerator: byIp,
   message: "Too many admin bootstrap attempts. Please wait before retrying.",
 });
+
+// Load shedding: a flood past the DB pool's capacity otherwise queues without bound (in-flight
+// requests climbed to 25k in load testing, the event loop never drained, and the API only
+// recovered on restart). Reject new work with 503 + Retry-After once concurrency exceeds the cap
+// so the server stays responsive and clients back off, instead of collapsing.
+const LOAD_SHED_MAX_IN_FLIGHT = () =>
+  parseInt(process.env.LOAD_SHED_MAX_IN_FLIGHT || "1000", 10);
+
+export function createLoadShedder({
+  getCount = getInFlightRequestCount,
+  maxInFlight = LOAD_SHED_MAX_IN_FLIGHT,
+} = {}) {
+  const maxFn = typeof maxInFlight === "function" ? maxInFlight : () => maxInFlight;
+  return (req, res, next) => {
+    // Never shed health/metrics (monitoring must work during overload) or CORS preflight.
+    if (req.method === "OPTIONS" || req.path.startsWith("/health") || req.path.startsWith("/metrics")) {
+      return next();
+    }
+    const max = maxFn();
+    if (max > 0 && getCount() >= max) {
+      incrementCounter("http_requests_shed_total");
+      res.setHeader("Retry-After", "2");
+      return res.status(503).json({
+        success: false,
+        error: true,
+        message: "Server is busy. Please retry shortly.",
+        result: { code: "SERVER_BUSY" },
+      });
+    }
+    return next();
+  };
+}
+
+export const loadShedder = createLoadShedder();
 
 export function createContentLengthGuard(maxBytes, message = "Payload too large") {
   const safeMax = Math.max(1024, Number(maxBytes || 1024 * 1024));

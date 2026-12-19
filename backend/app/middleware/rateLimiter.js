@@ -21,9 +21,13 @@ function hash(value) {
 }
 
 export function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim();
+  // Nginx overwrites X-Real-IP with the real $remote_addr, and the API port is bound to localhost
+  // so only Nginx can reach it — this header is therefore trustworthy. The first X-Forwarded-For
+  // hop is client-supplied and was spoofable (each fake IP got its own rate-limit bucket), so it
+  // must not be trusted for identity. Fall back to Express's proxy-aware req.ip, then the socket.
+  const realIp = req.headers["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) {
+    return realIp.split(",")[0].trim();
   }
   return req.ip || req.socket?.remoteAddress || "unknown";
 }

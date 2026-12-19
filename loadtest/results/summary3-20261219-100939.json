@@ -1,0 +1,479 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "homepage": {
+                "name": "homepage",
+                "path": "::homepage",
+                "id": "61c83b051afd1bd67695cb04ad2349af",
+                "groups": {},
+                "checks": {
+                    "experience 2xx": {
+                        "name": "experience 2xx",
+                        "path": "::homepage::experience 2xx",
+                        "id": "b7475ebba04f159317ea3d5e8e90f949",
+                        "passes": 3449,
+                        "fails": 23569
+                    },
+                    "hero 2xx": {
+                        "fails": 25078,
+                        "name": "hero 2xx",
+                        "path": "::homepage::hero 2xx",
+                        "id": "95003c192f49629626686ba592c559c8",
+                        "passes": 1940
+                    },
+                    "recommended_stores 2xx": {
+                        "name": "recommended_stores 2xx",
+                        "path": "::homepage::recommended_stores 2xx",
+                        "id": "247b6b5054db94adfcf20d87327a7471",
+                        "passes": 1815,
+                        "fails": 25203
+                    },
+                    "categories 2xx": {
+                        "id": "2a0f84633a7f637abd344b1cd1677086",
+                        "passes": 1768,
+                        "fails": 25250,
+                        "name": "categories 2xx",
+                        "path": "::homepage::categories 2xx"
+                    },
+                    "products_list 2xx": {
+                        "name": "products_list 2xx",
+                        "path": "::homepage::products_list 2xx",
+                        "id": "6fdd5433a4c967f4fb5fa1faf56ea194",
+                        "passes": 1750,
+                        "fails": 25268
+                    },
+                    "offer_sections 2xx": {
+                        "passes": 1733,
+                        "fails": 25285,
+                        "name": "offer_sections 2xx",
+                        "path": "::homepage::offer_sections 2xx",
+                        "id": "53f2e6de7b3d7d0edea30511b5c8a8f8"
+                    }
+                }
+            },
+            "category": {
+                "path": "::category",
+                "id": "ce243eda92d35a346081c88d56307946",
+                "groups": {},
+                "checks": {
+                    "category_seo 2xx": {
+                        "passes": 3341,
+                        "fails": 23625,
+                        "name": "category_seo 2xx",
+                        "path": "::category::category_seo 2xx",
+                        "id": "9716dc1965170626071177aab8b6708b"
+                    },
+                    "products_in_cat 2xx": {
+                        "path": "::category::products_in_cat 2xx",
+                        "id": "eee2c5eb37639883ee335c54622079e4",
+                        "passes": 3211,
+                        "fails": 23680,
+                        "name": "products_in_cat 2xx"
+                    }
+                },
+                "name": "category"
+            },
+            "product": {
+                "id": "277d13b93df72bffa2fed394ebaf156d",
+                "groups": {},
+                "checks": {
+                    "product_detail 2xx": {
+                        "fails": 23407,
+                        "name": "product_detail 2xx",
+                        "path": "::product::product_detail 2xx",
+                        "id": "14936357c312fff9306a5614d4317c84",
+                        "passes": 3393
+                    },
+                    "product_similar 2xx": {
+                        "name": "product_similar 2xx",
+                        "path": "::product::product_similar 2xx",
+                        "id": "cbf4631c79a31ab4a3a679cdd4688202",
+                        "passes": 2108,
+                        "fails": 24512
+                    },
+                    "product_other_sellers 2xx": {
+                        "id": "706efc9d2b61a9756eaa89710971c357",
+                        "passes": 2441,
+                        "fails": 23997,
+                        "name": "product_other_sellers 2xx",
+                        "path": "::product::product_other_sellers 2xx"
+                    },
+                    "product_reviews 2xx": {
+                        "name": "product_reviews 2xx",
+                        "path": "::product::product_reviews 2xx",
+                        "id": "8b2537cbc35fab07ebd49f4faab0b937",
+                        "passes": 2412,
+                        "fails": 23890
+                    }
+                },
+                "name": "product",
+                "path": "::product"
+            },
+            "store_search": {
+                "groups": {},
+                "checks": {
+                    "store_public 2xx": {
+                        "path": "::store_search::store_public 2xx",
+                        "id": "4c8ff96c2fb1f80047715ae293089c43",
+                        "passes": 1335,
+                        "fails": 11800,
+                        "name": "store_public 2xx"
+                    },
+                    "trending 2xx": {
+                        "passes": 1231,
+                        "fails": 11747,
+                        "name": "trending 2xx",
+                        "path": "::store_search::trending 2xx",
+                        "id": "2211ffac85b5290f6c5958a5daa10607"
+                    },
+                    "discover 2xx": {
+                        "path": "::store_search::discover 2xx",
+                        "id": "718f5853dfbca435f750a0d9974878e2",
+                        "passes": 1485,
+                        "fails": 11452,
+                        "name": "discover 2xx"
+                    }
+                },
+                "name": "store_search",
+                "path": "::store_search",
+                "id": "ea6592fbe428369af43dd10bee5912e4"
+            }
+        },
+        "checks": {}
+    },
+    "metrics": {
+        "http_req_tls_handshaking": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs": {
+            "count": 361175,
+            "rate": 1164.91566423963
+        },
+        "ep_products_in_cat": {
+            "min": 0.286232,
+            "med": 2.473221,
+            "max": 47278.806836,
+            "p(90)": 4010.977198,
+            "p(95)": 7870.9871785,
+            "avg": 815.8556291166561
+        },
+        "ep_product_detail": {
+            "avg": 41.89002682682861,
+            "min": 0.320602,
+            "med": 6.3602545,
+            "max": 1146.875241,
+            "p(90)": 130.42975700000002,
+            "p(95)": 174.21391004999998
+        },
+        "ep_product_other_sellers": {
+            "p(90)": 103.35451899999997,
+            "p(95)": 21815.011759399997,
+            "avg": 1950.523588248778,
+            "min": 0.267471,
+            "med": 3.421425,
+            "max": 32083.725747
+        },
+        "ep_offer_sections": {
+            "avg": 6935.19538047596,
+            "min": 0.331462,
+            "med": 896.7453694999999,
+            "max": 60025.783692,
+            "p(90)": 20757.029366,
+            "p(95)": 59981.49742715
+        },
+        "err_discover": {
+            "rate": 36.93670433134143,
+            "count": 11452
+        },
+        "http_req_waiting": {
+            "med": 33.465775,
+            "max": 60033.488845,
+            "p(90)": 7988.879582000001,
+            "p(95)": 21058.547521599998,
+            "avg": 3397.2780559312178,
+            "min": 0.23451
+        },
+        "ep_categories": {
+            "med": 869.4363985,
+            "max": 60026.312783,
+            "p(90)": 20697.180249099998,
+            "p(95)": 59970.2694535,
+            "avg": 6757.172078639668,
+            "min": 0.299011
+        },
+        "http_req_blocked": {
+            "min": 0.00083,
+            "med": 0.00616,
+            "max": 161.535347,
+            "p(90)": 0.39626860000000036,
+            "p(95)": 0.8529406999999998,
+            "avg": 0.45069630088183976
+        },
+        "err_product_reviews": {
+            "count": 23890,
+            "rate": 77.05360342959717
+        },
+        "ep_experience": {
+            "p(90)": 2264.501759599998,
+            "p(95)": 7625.826111499985,
+            "avg": 2019.893630965803,
+            "min": 0.367473,
+            "med": 33.504271,
+            "max": 60020.107804
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 8964.170495049002,
+            "min": 1.118845,
+            "med": 7001.8223215,
+            "max": 59986.043147,
+            "p(90)": 22073.555016899998,
+            "p(95)": 29951.245211449997
+        },
+        "ep_category_seo": {
+            "avg": 1515.5403731349832,
+            "min": 0.299021,
+            "med": 16.2374505,
+            "max": 60003.676588,
+            "p(90)": 6997.580587500001,
+            "p(95)": 7939.1796015
+        },
+        "err_category_seo": {
+            "count": 23625,
+            "rate": 76.19888576911818
+        },
+        "err_products_list": {
+            "count": 25268,
+            "rate": 81.49813526408796
+        },
+        "err_offer_sections": {
+            "count": 25285,
+            "rate": 81.55296620834511
+        },
+        "dropped_iterations": {
+            "count": 10756,
+            "rate": 34.691860966460744
+        },
+        "group_duration": {
+            "avg": 5840.315395301057,
+            "min": 0.893695,
+            "med": 87.58549400000001,
+            "max": 107280.508066,
+            "p(90)": 19821.56470490001,
+            "p(95)": 44969.71581679999
+        },
+        "http_req_sending": {
+            "max": 34.045097,
+            "p(90)": 0.03003,
+            "p(95)": 0.04031,
+            "avg": 0.029831865497334742,
+            "min": 0.002589,
+            "med": 0.01444
+        },
+        "ep_store_public": {
+            "max": 18196.555982,
+            "p(90)": 1438.2602640000082,
+            "p(95)": 14827.197802199995,
+            "avg": 1452.0000651177793,
+            "min": 0.351472,
+            "med": 5.899297
+        },
+        "err_product_similar": {
+            "count": 24512,
+            "rate": 79.05977091947618
+        },
+        "err_products_in_cat": {
+            "count": 23680,
+            "rate": 76.37628000053834
+        },
+        "http_req_duration": {
+            "p(95)": 21058.966018899995,
+            "avg": 3397.8239256368706,
+            "min": 0.261361,
+            "med": 33.588154,
+            "max": 60033.563195,
+            "p(90)": 7996.634356600001
+        },
+        "journey_homepage_ms": {
+            "avg": 10684.976756236583,
+            "min": 2,
+            "med": 1007,
+            "max": 60046,
+            "p(90)": 58896.2,
+            "p(95)": 60001
+        },
+        "iterations": {
+            "count": 25990,
+            "rate": 83.82683772018547
+        },
+        "err_product_other_sellers": {
+            "count": 23997,
+            "rate": 77.39871584345096
+        },
+        "ep_discover": {
+            "med": 3.076294,
+            "max": 10004.075766,
+            "p(90)": 7078.3903792,
+            "p(95)": 7935.555686199999,
+            "avg": 879.121814239238,
+            "min": 0.287112
+        },
+        "iteration_duration": {
+            "p(90)": 68324.25205620001,
+            "p(95)": 81060.9587031,
+            "avg": 25991.20760333354,
+            "min": 3651.617968,
+            "med": 12664.117102,
+            "max": 151357.942407
+        },
+        "err_store_public": {
+            "rate": 38.05912601378178,
+            "count": 11800
+        },
+        "non_2xx": {
+            "passes": 327763,
+            "fails": 33412,
+            "thresholds": {
+                "rate<0.05": true
+            },
+            "value": 0.9074908285457188
+        },
+        "vus_max": {
+            "value": 5000,
+            "min": 800,
+            "max": 5000
+        },
+        "http_req_receiving": {
+            "med": 0.045061,
+            "max": 635.211835,
+            "p(90)": 0.08305,
+            "p(95)": 0.112861,
+            "avg": 0.5160378401578158,
+            "min": 0
+        },
+        "err_hero": {
+            "count": 25078,
+            "rate": 80.88531882827283
+        },
+        "err_trending": {
+            "count": 11747,
+            "rate": 37.88818248168598
+        },
+        "ep_hero": {
+            "avg": 6025.718218554908,
+            "min": 0.347552,
+            "med": 795.6106275,
+            "max": 60023.1923,
+            "p(90)": 20397.133180899997,
+            "p(95)": 46266.095210399966
+        },
+        "ep_recommended_stores": {
+            "avg": 6525.090901205133,
+            "min": 0.338612,
+            "med": 850.164944,
+            "max": 60029.042957,
+            "p(90)": 20619.4150929,
+            "p(95)": 58187.61626499925
+        },
+        "ep_trending": {
+            "avg": 2018.1346514741874,
+            "min": 0.286311,
+            "med": 3.169734,
+            "max": 25094.657664,
+            "p(90)": 128.13756970000014,
+            "p(95)": 21925.691170000002
+        },
+        "err_product_detail": {
+            "count": 23407,
+            "rate": 75.49575954276187
+        },
+        "http_req_connecting": {
+            "avg": 0.4013349697044347,
+            "min": 0,
+            "med": 0,
+            "max": 161.487317,
+            "p(90)": 0.31666880000000097,
+            "p(95)": 0.6968019999999996
+        },
+        "ep_product_similar": {
+            "p(90)": 94.6549501000001,
+            "p(95)": 30939.677066199984,
+            "avg": 2442.7290954297255,
+            "min": 0.277932,
+            "med": 3.6104525,
+            "max": 46050.859401
+        },
+        "err_categories": {
+            "count": 25250,
+            "rate": 81.44007897016864
+        },
+        "vus": {
+            "value": 1031,
+            "min": 8,
+            "max": 5000
+        },
+        "data_received": {
+            "count": 5629703539,
+            "rate": 18157762.407714766
+        },
+        "err_experience": {
+            "count": 23569,
+            "rate": 76.01826618803582
+        },
+        "ep_product_reviews": {
+            "avg": 1310.0537357844235,
+            "min": 0.261361,
+            "med": 3.121174,
+            "max": 25105.132873,
+            "p(90)": 104.23165190000005,
+            "p(95)": 14616.520870699997
+        },
+        "http_req_duration{ep:homepage_fanout}": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "thresholds": {
+                "p(95)<2000": false
+            }
+        },
+        "http_req_failed": {
+            "passes": 327763,
+            "fails": 33412,
+            "thresholds": {
+                "rate<0.05": true
+            },
+            "value": 0.9074908285457188
+        },
+        "checks": {
+            "passes": 33412,
+            "fails": 327763,
+            "value": 0.09250917145428117
+        },
+        "ep_products_list": {
+            "min": 0.425283,
+            "med": 904.7557214999999,
+            "max": 60033.563195,
+            "p(90)": 20793.1077738,
+            "p(95)": 59983.9075293,
+            "avg": 7105.65332337282
+        },
+        "data_sent": {
+            "count": 63984544,
+            "rate": 206372.52737545464
+        },
+        "err_recommended_stores": {
+            "count": 25203,
+            "rate": 81.28848753604595
+        }
+    }
+}

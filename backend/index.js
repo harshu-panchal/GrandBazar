@@ -14,6 +14,7 @@ import { registerOrderSocketGetter } from "./app/services/orderSocketEmitter.js"
 import { registerTicketSocketGetter } from "./app/services/ticketSocketEmitter.js";
 import {
   globalApiRateLimiter,
+  loadShedder,
 } from "./app/middleware/securityMiddlewares.js";
 import { structuredRequestLogger, correlationIdMiddleware } from "./app/middleware/requestLogger.js";
 import { trackInFlightRequests } from "./app/middleware/metricsMiddleware.js";
@@ -173,6 +174,7 @@ function createApp() {
   app.use(structuredRequestLogger);
   app.use(trafficTracker);
   app.use(trackInFlightRequests);
+  app.use(loadShedder); // shed 503 before heavier work when concurrency exceeds the cap
   app.use(compression({
     threshold: 1024, // only compress responses > 1KB
     filter: (req, res) => {

@@ -711,44 +711,40 @@ export const getRecommendedStoresForUser = async (req, res) => {
       return handleResponse(res, 200, "Recommended stores fetched successfully", []);
     }
 
-    const nearbySellerIds = await getNearbySellerIdsForCustomer(customerLat, customerLng, { includeClosed: true });
-    if (!nearbySellerIds || nearbySellerIds.length === 0) {
-      return handleResponse(res, 200, "Recommended stores fetched successfully", []);
-    }
-    const nearbySellerIdSet = new Set(nearbySellerIds.map(String));
-
-    let recommendedStores = [];
     const storeSelect = "shopName slug category description banners storeVideo address locality city state location serviceRadius isActive isOpen isVerified avgRating reviewCount favoriteCount logoUrl";
 
-    if (customerId) {
-      // Pull stores from customer's past orders
-      const userOrders = await Order.find({ customer: customerId, status: { $ne: "cancelled" } })
-        .select("seller")
-        .sort({ createdAt: -1 })
-        .limit(20)
-        .lean();
+    const compute = async () => {
+      const nearbySellerIds = await getNearbySellerIdsForCustomer(customerLat, customerLng, { includeClosed: true });
+      if (!nearbySellerIds || nearbySellerIds.length === 0) return [];
+      const nearbySellerIdSet = new Set(nearbySellerIds.map(String));
 
-      let orderedStoreIds = [...new Set(userOrders.map((o) => o.seller).filter(Boolean))];
-      if (nearbySellerIdSet) {
-        orderedStoreIds = orderedStoreIds.filter((id) => nearbySellerIdSet.has(String(id)));
-      }
-
-      if (orderedStoreIds.length > 0) {
-        recommendedStores = await Store.find({
-          _id: { $in: orderedStoreIds },
-          isActive: true,
-          isVerified: true,
-          applicationStatus: "approved",
-          excludeFromAlternatives: { $ne: true },
-        })
-          .select(storeSelect)
+      let recommendedStores = [];
+      if (customerId) {
+        // Pull stores from customer's past orders
+        const userOrders = await Order.find({ customer: customerId, status: { $ne: "cancelled" } })
+          .select("seller")
+          .sort({ createdAt: -1 })
+          .limit(20)
           .lean();
-      }
-    }
 
-    if (recommendedStores.length < 8) {
-      const excludeSet = new Set(recommendedStores.map((s) => String(s._id)));
-      if (nearbySellerIdSet) {
+        const orderedStoreIds = [...new Set(userOrders.map((o) => o.seller).filter(Boolean))]
+          .filter((id) => nearbySellerIdSet.has(String(id)));
+
+        if (orderedStoreIds.length > 0) {
+          recommendedStores = await Store.find({
+            _id: { $in: orderedStoreIds },
+            isActive: true,
+            isVerified: true,
+            applicationStatus: "approved",
+            excludeFromAlternatives: { $ne: true },
+          })
+            .select(storeSelect)
+            .lean();
+        }
+      }
+
+      if (recommendedStores.length < 8) {
+        const excludeSet = new Set(recommendedStores.map((s) => String(s._id)));
         const remainingNearbyIds = Array.from(nearbySellerIdSet).filter((id) => !excludeSet.has(id));
         if (remainingNearbyIds.length > 0) {
           const topNearby = await Store.find({
@@ -765,33 +761,27 @@ export const getRecommendedStoresForUser = async (req, res) => {
 
           recommendedStores = [...recommendedStores, ...topNearby];
         }
-      } else {
-        const TOP_RATED_POOL_SIZE = 40;
-        const topRatedPool = await getOrSet(
-          buildKey("stores", "topRatedFallback", ""),
-          () =>
-            Store.find({
-              isActive: true,
-              isVerified: true,
-              applicationStatus: "approved",
-              excludeFromAlternatives: { $ne: true },
-            })
-              .select(storeSelect)
-              .sort({ avgRating: -1, reviewCount: -1 })
-              .limit(TOP_RATED_POOL_SIZE)
-              .lean(),
-          getTTL("homepage"),
-        );
-
-        const topRated = topRatedPool
-          .filter((s) => !excludeSet.has(String(s._id)))
-          .slice(0, 10 - recommendedStores.length);
-
-        recommendedStores = [...recommendedStores, ...topRated];
       }
+      return recommendedStores;
+    };
+
+    // Anonymous homepage loads dominate and are purely geo-based, yet this heavy (~2.4MB) query
+    // ran on every load and was the top consumer of the 30-connection DB pool. Cache it by a coarse
+    // ~5km geo bucket so nearby visitors share one result. Logged-in results are personalized by
+    // order history, so compute those fresh.
+    let result;
+    if (customerId) {
+      result = await compute();
+    } else {
+      const bucket = (n) => Math.round(n * 20) / 20; // 0.05deg ~ 5.5km
+      result = await getOrSet(
+        buildKey("experience", "recommendedStores", `${bucket(customerLat)}:${bucket(customerLng)}`),
+        compute,
+        getTTL("homepage"),
+      );
     }
 
-    return handleResponse(res, 200, "Recommended stores fetched successfully", recommendedStores);
+    return handleResponse(res, 200, "Recommended stores fetched successfully", result);
   } catch (error) {
     return handleResponse(res, 500, error.message);
   }
