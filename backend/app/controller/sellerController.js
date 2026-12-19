@@ -113,7 +113,12 @@ export const getNearbySellers = async (req, res) => {
     const storeObjectIds = storeIds.map((id) => new mongoose.Types.ObjectId(id));
     // Aggregated per store in the DB (not one row per product), so cost does not grow with catalogue size.
     const [visibleStores, categoryRows, signatureProducts] = await Promise.all([
-      Store.find({ _id: { $in: storeIds } }).lean(),
+      // Public allowlist: prevents leaking KYC/bank/admin fields and keeps payload small.
+      Store.find({ _id: { $in: storeIds } })
+        .select(
+          "shopName slug category categories description banners storeVideo logoUrl address locality pincode city state location serviceRadius isOpen favoriteCount avgRating reviewCount",
+        )
+        .lean(),
       Product.aggregate([
         { $match: { sellerId: { $in: storeObjectIds }, status: "active" } },
         {
