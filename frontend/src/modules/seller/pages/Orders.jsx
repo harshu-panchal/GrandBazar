@@ -309,7 +309,7 @@ function OrderStatusControl({ order, onStatusUpdate, compact = false, hideDelive
                         </button>
                     )
                 )}
-                {requiresDisplayOnly && !isScheduled && !platformLocked && (
+                {requiresDisplayOnly && !isScheduled && !platformLocked && (isAwaitingApproval || order.priceAdjustment?.status === 'applied') && (
                     <p className="text-[10px] font-medium text-slate-500 mt-0.5 leading-tight">
                         {isAwaitingApproval
                             ? 'Waiting for customer response'

@@ -3,6 +3,8 @@
  * and reduce Google Maps API costs
  */
 
+import { instrumentGoogleMaps } from "./mapsUsageTracker";
+
 let mapsLoadPromise = null;
 let isLoaded = false;
 
@@ -11,6 +13,9 @@ export const GOOGLE_MAPS_SCRIPT_ID = "google-map-script";
 export const GOOGLE_MAPS_LIBRARIES = Object.freeze(["places", "geometry"]);
 
 export function getGoogleMapsJsApiLoaderOptions(apiKey) {
+  // Every useJsApiLoader caller builds its options here on each render, including the render where
+  // isLoaded flips true — before any <GoogleMap> mounts — so usage counting is installed in time.
+  instrumentGoogleMaps();
   return {
     id: GOOGLE_MAPS_SCRIPT_ID,
     googleMapsApiKey:
@@ -23,14 +28,14 @@ export function getGoogleMapsJsApiLoaderOptions(apiKey) {
 
 const ensurePlacesLibrary = async () => {
   if (!window.google?.maps) return;
-  if (window.google.maps.places) return;
-  if (typeof window.google.maps.importLibrary === "function") {
+  if (!window.google.maps.places && typeof window.google.maps.importLibrary === "function") {
     try {
       await window.google.maps.importLibrary("places");
     } catch {
       // ignore; caller can decide fallback behavior
     }
   }
+  instrumentGoogleMaps();
 };
 
 export const loadGoogleMaps = (apiKey) => {

@@ -62,15 +62,36 @@ const dayFormatter = new Intl.DateTimeFormat("en-CA", {
 });
 export const reportDayKey = (ts) => dayFormatter.format(new Date(ts)); // YYYY-MM-DD in REPORT_TZ
 
-function bump(kind, key, ms, status, now = Date.now()) {
+function bump(kind, key, ms, status, now = Date.now(), n = 1) {
   const id = `${Math.floor(now / HOUR_MS) * HOUR_MS}|${kind}|${key}`;
   let s = pending.get(id);
   if (!s) pending.set(id, (s = { count: 0, err4: 0, err5: 0, totalMs: 0, maxMs: 0 }));
-  s.count += 1;
-  if (status >= 500) s.err5 += 1;
-  else if (status >= 400) s.err4 += 1;
-  s.totalMs += ms;
+  s.count += n;
+  if (status >= 500) s.err5 += n;
+  else if (status >= 400) s.err4 += n;
+  s.totalMs += ms * n;
   if (ms > s.maxMs) s.maxMs = ms;
+}
+
+// Google Maps calls made directly by the browser (map loads, Places, JS Geocoder…), reported by the frontend.
+export const BROWSER_MAPS_APIS = Object.freeze([
+  "map_load", "geocode", "directions", "distance_matrix", "places_autocomplete",
+  "places_autocomplete_widget", "places_details", "places_search", "geocode_rest",
+]);
+const MAX_BROWSER_COUNT = 500; // per API per report; a real tab sends a handful every 30s
+
+/** Validates a browser usage report and adds it to the outbound counters. Returns calls recorded. */
+export function recordBrowserMapsUsage(counts) {
+  if (!counts || typeof counts !== "object" || Array.isArray(counts)) return 0;
+  let total = 0;
+  for (const api of BROWSER_MAPS_APIS) {
+    const n = Number(counts[api]);
+    if (!Number.isInteger(n) || n <= 0) continue;
+    const capped = Math.min(n, MAX_BROWSER_COUNT);
+    bump("outbound", `google_maps_browser:${api}`, 0, 200, Date.now(), capped);
+    total += capped;
+  }
+  return total;
 }
 
 function pushCapped(list, item, cap) {

@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { customerApi } from "../services/customerApi";
 import { hasValidStoredAuthToken } from "@core/utils/authStorage";
+import { trackMapsUsage } from "@core/services/mapsUsageTracker";
 
 // Survive Vite HMR: re-evaluating this module must not create a new context
 // identity, or consumers throw "must be used within a LocationProvider".
@@ -158,6 +159,7 @@ export const LocationProvider = ({ children }) => {
               key: apiKey,
             });
 
+            trackMapsUsage("geocode_rest");
             const response = await fetch(
               `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`,
             );

@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import Order from "../models/order.js";
 import { WORKFLOW_STATUS, legacyStatusFromWorkflow } from "../constants/orderWorkflow.js";
-import { emitOrderStatusUpdate } from "./orderSocketEmitter.js";
+import { emitOrderStatusUpdate, emitToCustomer } from "./orderSocketEmitter.js";
 import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
@@ -25,6 +25,17 @@ function generateOtp() {
 
 function generateQrToken() {
   return crypto.randomBytes(16).toString("hex");
+}
+
+// The status goes to everyone watching the order (seller, admins); the code and QR token go only to
+// the customer's own room, since the seller is the party meant to check them in person.
+function emitPickupReady(order, orderId, otp, qrToken, expiresAt) {
+  const status = { workflowStatus: WORKFLOW_STATUS.CUSTOMER_PICKUP_READY, pickupExpiresAt: expiresAt };
+  emitOrderStatusUpdate(orderId, status, order.customer);
+  emitToCustomer(String(order.customer), {
+    event: "order:status:update",
+    payload: { orderId, ...status, customerPickupOtp: otp, customerPickupQr: qrToken, at: new Date().toISOString() },
+  });
 }
 
 export async function markOrderReadyForCustomerPickup(sellerId, orderId) {
@@ -56,6 +67,8 @@ export async function markOrderReadyForCustomerPickup(sellerId, orderId) {
     readyAt: new Date(),
     otpHash: hashToken(otp),
     qrTokenHash: hashToken(qrToken),
+    code: otp,
+    qrToken,
     expiresAt,
     verifiedAt: null,
     verifiedBy: null,
@@ -63,16 +76,7 @@ export async function markOrderReadyForCustomerPickup(sellerId, orderId) {
   };
   await order.save();
 
-  emitOrderStatusUpdate(
-    orderId,
-    {
-      workflowStatus: WORKFLOW_STATUS.CUSTOMER_PICKUP_READY,
-      customerPickupOtp: otp,
-      customerPickupQr: qrToken,
-      pickupExpiresAt: expiresAt,
-    },
-    order.customer,
-  );
+  emitPickupReady(order, orderId, otp, qrToken, expiresAt);
   emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_PACKED, {
     orderId,
     customerId: order.customer,
@@ -131,24 +135,13 @@ export async function resendPickupOtpBySeller(sellerId, orderId) {
 
   order.customerPickup.otpHash = hashToken(otp);
   order.customerPickup.qrTokenHash = hashToken(qrToken);
+  order.customerPickup.code = otp;
+  order.customerPickup.qrToken = qrToken;
   order.customerPickup.expiresAt = expiresAt;
   order.customerPickup.lastOtpSentAt = new Date();
   await order.save();
 
-  // customerPickupOtp/customerPickupQr are pushed only to the CUSTOMER's own
-  // socket room (order.customer) — the seller must never receive the code
-  // itself, since they're the party meant to check it against what the
-  // customer tells them in person.
-  emitOrderStatusUpdate(
-    orderId,
-    {
-      workflowStatus: WORKFLOW_STATUS.CUSTOMER_PICKUP_READY,
-      customerPickupOtp: otp,
-      customerPickupQr: qrToken,
-      pickupExpiresAt: expiresAt,
-    },
-    order.customer,
-  );
+  emitPickupReady(order, orderId, otp, qrToken, expiresAt);
 
   // emitOrderStatusUpdate above is a realtime socket push only — it does
   // nothing for a customer whose app isn't open right now. emitNotificationEvent
@@ -196,7 +189,7 @@ export async function verifyCustomerPickup({
   const order = await Order.findOne({
     orderId,
     seller: { $in: candidateSellerIds },
-  });
+  }).select("+customerPickup.otpHash +customerPickup.qrTokenHash");
   if (!order) {
     const err = new Error("Order not found");
     err.statusCode = 404;
@@ -234,6 +227,8 @@ export async function verifyCustomerPickup({
   order.deliveryProofImages = [photoUrl];
   order.customerPickup = {
     ...pickup,
+    code: null,
+    qrToken: null,
     verifiedAt: new Date(),
     verifiedBy,
     handoverPhotoUrl: photoUrl,
@@ -278,7 +273,7 @@ export async function verifyCustomerPickup({
 export async function getCustomerPickupCredentials(orderId, customerId) {
   orderId = await requireCanonicalOrderId(orderId);
   const order = await Order.findOne({ orderId, customer: customerId })
-    .select("orderId fulfillmentMethod workflowStatus customerPickup")
+    .select("orderId fulfillmentMethod workflowStatus customerPickup.expiresAt customerPickup.code customerPickup.qrToken")
     .lean();
   if (!order || order.fulfillmentMethod !== FULFILLMENT_METHOD.CUSTOMER_PICKUP) {
     return null;
@@ -290,6 +285,8 @@ export async function getCustomerPickupCredentials(orderId, customerId) {
     orderId,
     ready: true,
     expiresAt: order.customerPickup?.expiresAt || null,
-    message: "Use OTP or QR shown when order was marked ready, or verify with order number at shop.",
+    otp: order.customerPickup?.code || null,
+    qrToken: order.customerPickup?.qrToken || null,
+    message: "Show this OTP or QR code at the shop.",
   };
 }

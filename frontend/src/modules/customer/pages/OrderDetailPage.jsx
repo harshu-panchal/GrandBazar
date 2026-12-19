@@ -200,6 +200,24 @@ const OrderDetailPage = () => {
   const [handoffOtp, setHandoffOtp] = useState(null);
   const [pickupOtp, setPickupOtp] = useState("");
   const [pickupQr, setPickupQr] = useState("");
+  const isPickupReady = String(order?.workflowStatus || "").toUpperCase() === "CUSTOMER_PICKUP_READY";
+  // The live push carries the code only once; fetch it after a reload or a missed push.
+  useEffect(() => {
+    if (!isPickupReady || pickupOtp || !order?.orderId) return undefined;
+    let ignore = false;
+    customerApi
+      .getPickupStatus(order.orderId)
+      .then((res) => {
+        const status = res.data?.result;
+        if (ignore || !status?.ready) return;
+        if (status.otp) setPickupOtp(status.otp);
+        if (status.qrToken) setPickupQr(status.qrToken);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [isPickupReady, pickupOtp, order?.orderId]);
   const [clockTick, setClockTick] = useState(Date.now());
   const returnWindowMinutes = useMemo(() => {
     // Prefer the Complaint Window's own hours (Admin Settings > Complaints &
@@ -1296,10 +1314,10 @@ const OrderDetailPage = () => {
                 <p className="text-sm font-mono break-all text-slate-800 mt-2">{pickupQr}</p>
               </div>
             )}
-            {String(order.workflowStatus || "").toUpperCase() === "CUSTOMER_PICKUP_READY" && !pickupOtp && !pickupQr && (
+            {isPickupReady && !pickupOtp && !pickupQr && (
               <div className="rounded-2xl bg-white p-4 text-center">
                 <p className="text-xs font-semibold text-slate-500">
-                  Waiting for the seller to send your pickup code. Ask them to resend it if this doesn't update.
+                  Loading your pickup code… If it doesn't appear, ask the shop to resend it.
                 </p>
               </div>
             )}

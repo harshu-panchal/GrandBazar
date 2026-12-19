@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, AlertTriangle, AlertCircle, RefreshCw, Server, Database, HardDrive, Layers, Clock,
-  Users, Zap, Gauge, Timer, Globe, Search,
+  Users, Zap, Gauge, Timer, Globe, Search, MapPin,
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -53,6 +53,13 @@ const fmtHour = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-di
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 const humanize = (s) => String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 const unwrap = (res) => res?.data?.result ?? null;
+const isBrowserMaps = (key) => key.startsWith('google_maps_browser:');
+const providerLabel = (key) => {
+  const [provider, api] = key.split(':');
+  if (provider === 'google_maps') return `Google Maps · ${humanize(api)} (server)`;
+  if (provider === 'google_maps_browser') return `Google Maps · ${humanize(api)} (browser)`;
+  return humanize(key);
+};
 
 // ---------- compact building blocks (match the Dashboard widgets) ----------
 
@@ -297,7 +304,12 @@ const SystemHealth = () => {
   const liveSeries = live.series.map((s) => ({ ...s, label: fmtHour(s.t) }));
   const tLabel = (l) => (t?.granularity === 'hour' ? fmtHour(l) : fmtDay(l));
   const outbound = t?.outbound || [];
-  const mapsCalls = outbound.filter((r) => r.key.startsWith('google_maps')).reduce((n, r) => n + r.count, 0);
+  const sumCalls = (rows) => rows.reduce((n, r) => n + r.count, 0);
+  const mapsServer = sumCalls(outbound.filter((r) => r.key.startsWith('google_maps:')));
+  const mapsBrowser = sumCalls(outbound.filter((r) => isBrowserMaps(r.key)));
+  const mapsCalls = mapsServer + mapsBrowser;
+  const outboundFailed = outbound.reduce((n, r) => n + r.err4 + r.err5, 0);
+  const rangeLabel = RANGE_OPTIONS.find((r) => r.value === range)?.label.toLowerCase();
   const storageType = (k) => storage?.byType?.find((x) => x.key === k) || { files: 0, bytes: 0 };
   const otherTypes = (storage?.byType || []).filter((x) => !['image', 'pdf', 'video', 'document'].includes(x.key));
   const uvToday = t?.visitors?.available ? t.visitors.series.at(-1)?.total : null;
@@ -311,7 +323,7 @@ const SystemHealth = () => {
       )}
 
       {/* Status strip */}
-      <KpiGrid className="grid-cols-2 md:grid-cols-5">
+      <KpiGrid className="grid-cols-2 md:grid-cols-6">
         {procCell('api', 'API Server', Server)}
         {procCell('worker', 'Queue Worker', Layers)}
         {procCell('scheduler', 'Scheduler', Clock)}
@@ -321,7 +333,9 @@ const SystemHealth = () => {
         <KpiCell icon={Timer} label="p95 Latency (5m)" value={fmtMs(live.last5m.p95Ms)} footnote={`p50 ${fmtMs(live.last5m.p50Ms)} · p99 ${fmtMs(live.last5m.p99Ms)}`} warn={live.last5m.p95Ms >= 2000} />
         <KpiCell icon={AlertTriangle} label="5xx Error Rate (5m)" value={`${live.last5m.errorRate ?? 0}%`} footnote={`${fmtNum(live.last5m.err5)} errors · ${fmtNum(live.last5m.err4)} 4xx`} warn={live.last5m.errorRate >= 1} />
         <KpiCell icon={Users} label="Online Users" value={fmtNum(o?.onlineUsers?.total)} footnote={o?.sockets ? `${fmtNum(o.sockets.connected)} live sockets` : 'active in 15 min'} />
+        <KpiCell icon={MapPin} label="Google Maps Calls" value={t ? fmtNum(mapsCalls) : '—'} footnote={t ? `${fmtNum(mapsServer)} server · ${fmtNum(mapsBrowser)} browser · ${rangeLabel}` : ''} />
         <KpiCell icon={HardDrive} label="Disk Used" value={o?.server?.disk ? `${o.server.disk.usedPercent}%` : '—'} footnote={o?.server?.disk ? `${fmtBytes(o.server.disk.freeBytes)} free` : ''} warn={o?.server?.disk?.usedPercent >= 80} />
+        <KpiCell icon={Globe} label="External API Calls" value={t ? fmtNum(sumCalls(outbound)) : '—'} footnote={t ? `${fmtNum(outboundFailed)} failed · ${rangeLabel}` : ''} warn={outboundFailed > 0} />
       </KpiGrid>
 
       {/* Live + alerts */}
@@ -619,17 +633,17 @@ const SystemHealth = () => {
 
       {/* External APIs + integrations + users */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <Card title="External APIs" subtitle={`${fmtNum(mapsCalls)} Google Maps calls`}>
+        <Card title="External APIs" subtitle={`${fmtNum(mapsCalls)} Google Maps calls (${fmtNum(mapsServer)} server · ${fmtNum(mapsBrowser)} browser)`}>
           <MiniTable
             rowKey={(r) => r.key}
             rows={outbound}
             initialSort={{ key: 'count', dir: 'desc' }}
             empty="No outbound calls in this range"
             columns={[
-              { key: 'key', label: 'Provider / API', className: 'font-mono text-[11px]' },
+              { key: 'key', label: 'Provider / API', sortValue: (r) => providerLabel(r.key), render: (r) => <span title={r.key}>{providerLabel(r.key)}</span> },
               { key: 'count', label: 'Calls', align: 'right', render: (r) => fmtNum(r.count) },
-              { key: 'failed', label: 'Failed', align: 'right', sortValue: (r) => r.err4 + r.err5, render: (r) => <span className={cn(r.err4 + r.err5 > 0 && 'text-red-600')}>{fmtNum(r.err4 + r.err5)}</span> },
-              { key: 'avgMs', label: 'Avg', align: 'right', render: (r) => fmtMs(r.avgMs) },
+              { key: 'failed', label: 'Failed', align: 'right', sortValue: (r) => r.err4 + r.err5, render: (r) => (isBrowserMaps(r.key) ? '—' : <span className={cn(r.err4 + r.err5 > 0 && 'text-red-600')}>{fmtNum(r.err4 + r.err5)}</span>) },
+              { key: 'avgMs', label: 'Avg', align: 'right', render: (r) => (isBrowserMaps(r.key) ? '—' : fmtMs(r.avgMs)) },
             ]}
           />
         </Card>

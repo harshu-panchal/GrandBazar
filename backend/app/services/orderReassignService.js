@@ -790,6 +790,8 @@ export async function adminReassignOrderToStore({
       readyAt: null,
       otpHash: null,
       qrTokenHash: null,
+      code: null,
+      qrToken: null,
       expiresAt: null,
       verifiedAt: null,
       verifiedBy: "",

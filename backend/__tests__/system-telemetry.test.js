@@ -4,7 +4,7 @@ const bulkWrite = jest.fn(async () => ({}));
 jest.unstable_mockModule("../app/models/systemTrafficBucket.js", () => ({ default: { bulkWrite } }));
 
 const mongoose = (await import("mongoose")).default;
-const { trafficTracker, flushTelemetry, getLiveTraffic, parseUserAgent, __testing } = await import(
+const { trafficTracker, flushTelemetry, getLiveTraffic, parseUserAgent, recordBrowserMapsUsage, __testing } = await import(
   "../app/services/systemTelemetry.js"
 );
 const { pending, providerOf } = __testing;
@@ -80,5 +80,22 @@ describe("systemTelemetry", () => {
     expect(parseUserAgent("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537 Edg/120").browser).toBe("Edge");
     expect(parseUserAgent("Googlebot/2.1").device).toBe("Bot");
     expect(parseUserAgent("")).toEqual({ device: "Unknown", browser: "Unknown" });
+  });
+});
+
+describe("browser Google Maps usage reports", () => {
+  beforeEach(() => pending.clear());
+
+  test("records known APIs, caps counts and ignores junk", () => {
+    const n = recordBrowserMapsUsage({ map_load: 3, places_autocomplete: 9999, evil: 50, geocode: -2, directions: 1.5 });
+    expect(n).toBe(503);
+    const get = (api) => [...pending].find(([id]) => id.endsWith(`|outbound|google_maps_browser:${api}`))?.[1];
+    expect(get("map_load")).toMatchObject({ count: 3, err4: 0, err5: 0 });
+    expect(get("places_autocomplete").count).toBe(500);
+    expect(get("geocode")).toBeUndefined();
+    expect(get("directions")).toBeUndefined();
+    expect([...pending.keys()].some((k) => k.includes("evil"))).toBe(false);
+    expect(recordBrowserMapsUsage(null)).toBe(0);
+    expect(recordBrowserMapsUsage([1, 2])).toBe(0);
   });
 });

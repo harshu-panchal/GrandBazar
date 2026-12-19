@@ -6,6 +6,8 @@ import mongoose from "mongoose";
 import { createAdapter } from "@socket.io/redis-adapter";
 import { Emitter } from "@socket.io/redis-emitter";
 import Ticket from "../models/ticket.js";
+import Order from "../models/order.js";
+import { orderMatchQueryFlexible } from "../utils/orderLookup.js";
 import { getRedisClient } from "../config/redis.js";
 import logger from "../services/logger.js";
 
@@ -78,9 +80,13 @@ export const initSocket = (io) => {
       socket.join("admin:support");
     }
 
-    socket.on("join_order", (orderId) => {
+    socket.on("join_order", async (orderId) => {
       if (!orderId || typeof orderId !== "string") return;
-      socket.join(`order:${orderId}`);
+      try {
+        if (await canJoinOrderRoom(socket.user, orderId)) socket.join(`order:${orderId}`);
+      } catch {
+        /* deny on lookup errors */
+      }
     });
 
     socket.on("leave_order", (orderId) => {
@@ -138,6 +144,31 @@ export const notifyDeliveryPartners = (orderData) => {
   if (!_io) return;
   _io.to("delivery:online").emit("new_order_packed", orderData);
 };
+
+// Order rooms carry live status, rider location and chat, so only parties to the order may join.
+export async function canJoinOrderRoom(user, roomId) {
+  const role = String(user?.role || "").toLowerCase();
+  if (role === "admin" || role === "superadmin" || user?.scope === "admin") return true;
+  const match = orderMatchQueryFlexible(roomId);
+  const uid = user?.id ? String(user.id) : "";
+  if (!match || !mongoose.Types.ObjectId.isValid(uid)) return false;
+
+  let party = null;
+  if (role === "customer" || role === "user") {
+    party = { customer: uid };
+  } else if (role === "delivery") {
+    party = { $or: [{ deliveryBoy: uid }, { returnDeliveryBoy: uid }, { "splitDeliveries.assignedDeliveryBoy": uid }] };
+  } else if (role === "seller") {
+    const Store = mongoose.models.Store || mongoose.model("Store");
+    const owned = await Store.find({ ownerId: user.accountId || uid }).distinct("_id");
+    const ids = [uid, user.activeStoreId, user.accountId, ...owned.map(String)]
+      .map((v) => String(v || ""))
+      .filter((v) => mongoose.Types.ObjectId.isValid(v));
+    party = { seller: { $in: ids } };
+  }
+  if (!party) return false;
+  return Boolean(await Order.exists({ $and: [match, party] }));
+}
 
 function withErrorLog(client, label) {
   client.on("error", (err) => logger.error(`[socket.io redis] ${label} error`, { message: err.message }));

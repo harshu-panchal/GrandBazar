@@ -99,6 +99,8 @@ const payoutSchema = new mongoose.Schema(
     // Last status seen from the Razorpay payout webhook (processing/processed/
     // reversed/failed), kept raw for traceability alongside `status`.
     webhookStatus: { type: String, default: "" },
+    // Earliest time the PROCESSING-payout sweep may ask Razorpay about this payout again (backoff).
+    reconcileNextAt: { type: Date, default: null },
     // One key per settlement/bulk settlement so a retried or double-clicked pay
     // request can't create a second payout (BRD "Do make payment idempotent").
     idempotencyKey: { type: String, default: undefined },

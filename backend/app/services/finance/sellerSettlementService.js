@@ -681,12 +681,21 @@ export async function handlePayoutWebhook(payload) {
 // Webhooks remain the primary completion path. This sweep closes the reliability
 // gap when Razorpay has reached a terminal state but a webhook delivery is
 // delayed or missed. Simulated payouts are deliberately excluded.
-export async function reconcileProcessingPayouts({ limit = 50 } = {}) {
+// Backoff between Razorpay checks of one payout: a tenth of its age, clamped to 1 min..6 h, so
+// fresh payouts close fast and long-stuck ones stop costing a Razorpay call every minute.
+export function nextPayoutReconcileAt(createdAt, now = new Date()) {
+  const ageMs = Math.max(0, now.getTime() - new Date(createdAt || now).getTime());
+  const waitMs = Math.min(6 * 3_600_000, Math.max(60_000, Math.round(ageMs / 10)));
+  return new Date(now.getTime() + waitMs);
+}
+
+export async function reconcileProcessingPayouts({ limit = 50, now = new Date() } = {}) {
   if (!isRazorpayConfigured()) return { checked: 0, settled: 0, failed: 0, skipped: "not configured" };
 
   const payouts = await Payout.find({
     status: "PROCESSING",
     razorpayPayoutId: { $type: "string", $regex: /^pout_(?!SIM_)/ },
+    $or: [{ reconcileNextAt: null }, { reconcileNextAt: { $lte: now } }],
   })
     .sort({ updatedAt: 1 })
     .limit(Math.max(1, Math.min(100, Number(limit) || 50)))
@@ -694,6 +703,12 @@ export async function reconcileProcessingPayouts({ limit = 50 } = {}) {
 
   const result = { checked: 0, settled: 0, failed: 0, processing: 0, errors: 0 };
   for (const payout of payouts) {
+    // Set before the call so a failing fetch backs off too; timestamps:false keeps updatedAt meaningful.
+    await Payout.updateOne(
+      { _id: payout._id },
+      { $set: { reconcileNextAt: nextPayoutReconcileAt(payout.createdAt, now) } },
+      { timestamps: false },
+    );
     try {
       const remote = await fetchSellerPayout(payout.razorpayPayoutId);
       result.checked += 1;

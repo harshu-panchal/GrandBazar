@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { getSellerOrderPayout, formatInr } from '@/shared/utils/sellerOrderMoney';
 import { getFulfillmentDisplay } from '@/shared/utils/orderFulfillment';
 import SellerEarningsContext, { defaultEarnings } from '@/modules/seller/context/SellerEarningsContext';
+import { formatOrderId } from '@/shared/utils/orderId';
 import { getOrderSocket, onSellerOrderNew, onSellerOrderReminder, onReturnDropOtp, onOrderStatusUpdate, onSellerReturnRequested, onSellerWalletCredited } from '@/core/services/orderSocket';
 import { getProductImageUrl, handleProductImageError } from "@/core/utils/imageUtils";
 import orderAlertSound from '@/assets/sounds/order_alert.mp3';
@@ -29,11 +30,6 @@ const isApprovedStore = (store) => {
 /** Match server scheduled seller accept window (24h default). */
 const SCHEDULED_ACCEPT_WINDOW_SEC = 24 * 60 * 60;
 
-function formatShortOrderId(orderId) {
-    if (!orderId) return '';
-    const s = String(orderId).replace(/^ORD-/i, '');
-    return s.length > 8 ? `#${s.slice(-6).toUpperCase()}` : `#${s.toUpperCase()}`;
-}
 
 /** Match server `sellerPendingExpiresAt` — never reset to a full 60s when the modal opens late. */
 function secondsLeftUntilSellerExpiry(order) {
@@ -758,7 +754,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                         className="font-mono font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100 text-xs tracking-wider"
                                         title={`Full Order ID: #${newOrderAlert.orderId}`}
                                     >
-                                        {formatShortOrderId(newOrderAlert.orderId)}
+                                        #{formatOrderId(newOrderAlert)}
                                     </span>
                                 </p>
 
@@ -929,7 +925,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                 <p className="text-amber-100 text-xs font-medium">
                                     Order{' '}
                                     <span className="font-mono font-bold text-white bg-white/20 px-2 py-0.5 rounded-md text-xs tracking-wider">
-                                        {formatShortOrderId(newReturnAlert.orderId)}
+                                        #{formatOrderId(newReturnAlert)}
                                     </span>
                                 </p>
                             </div>

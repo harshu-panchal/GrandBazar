@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Store, Truck, Package } from "lucide-react";
 import { customerApi } from "../../services/customerApi";
+import { useToast } from "@shared/components/ui/Toast";
 
 const METHOD_META = {
   customer_pickup: {
@@ -36,6 +37,9 @@ export default function FulfillmentMethodPicker({
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [blockers, setBlockers] = useState([]);
+  const { showToast } = useToast();
+  // Methods offered by the previous load, so a later auto-switch away from one the customer saw is announced.
+  const shownMethodsRef = useRef([]);
 
   useEffect(() => {
     if (!sellerId) return;
@@ -75,8 +79,16 @@ export default function FulfillmentMethodPicker({
 
         const available = list.filter((o) => o.available);
         if (available.length && !available.some((o) => o.method === value)) {
-          onChange?.(available[0].method);
+          const next = available[0].method;
+          onChange?.(next);
+          if (shownMethodsRef.current.includes(value)) {
+            showToast(
+              `${METHOD_META[value]?.label || "Your delivery option"} isn't available for this address. Switched to ${METHOD_META[next]?.label || next} — check the new total.`,
+              "info",
+            );
+          }
         }
+        shownMethodsRef.current = available.map((o) => o.method);
       } catch {
         if (!cancelled) setOptions([]);
       } finally {

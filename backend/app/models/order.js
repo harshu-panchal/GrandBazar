@@ -860,8 +860,12 @@ const orderSchema = new mongoose.Schema(
     },
     customerPickup: {
       readyAt: { type: Date, default: null },
-      otpHash: { type: String, default: null },
-      qrTokenHash: { type: String, default: null },
+      // Hidden from every query by default: the seller must not learn the code (an unsalted 6-digit
+      // hash is trivially reversible). The plain code/qrToken are returned only to the owning customer.
+      otpHash: { type: String, default: null, select: false },
+      qrTokenHash: { type: String, default: null, select: false },
+      code: { type: String, default: null, select: false },
+      qrToken: { type: String, default: null, select: false },
       expiresAt: { type: Date, default: null },
       verifiedAt: { type: Date, default: null },
       verifiedBy: { type: String, enum: ["customer", "seller", ""], default: "" },
