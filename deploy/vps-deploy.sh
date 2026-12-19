@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-shot, re-runnable VPS deploy for GrandBazar (backend in Docker, SPA + TLS via host Nginx).
 # Usage (as root, from the cloned repo):  CERTBOT_EMAIL=you@example.com bash deploy/vps-deploy.sh
+# Pulls the latest code first; SKIP_PULL=1 deploys the current checkout as-is.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-zinto.in}"
@@ -17,6 +18,14 @@ die()  { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "run as root"
 command -v docker >/dev/null || die "docker is not installed (curl -fsSL https://get.docker.com | sh)"
+
+if [ -z "${SKIP_PULL:-}" ]; then
+  step "Pulling latest code"
+  before="$(git -C "$REPO_DIR" rev-parse HEAD)"
+  git -C "$REPO_DIR" pull --ff-only || die "git pull failed (local changes or diverged branch in $REPO_DIR?)"
+  # The pull may have updated this script: restart once so the new version is what runs.
+  [ "$(git -C "$REPO_DIR" rev-parse HEAD)" = "$before" ] || exec env SKIP_PULL=1 bash "$0" "$@"
+fi
 
 step "Checking env files"
 ENV_FILE="$BACKEND/.env.production"
