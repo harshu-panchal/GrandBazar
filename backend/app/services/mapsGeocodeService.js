@@ -1,11 +1,12 @@
-import { Client } from "@googlemaps/google-maps-services-js";
+import axios from "axios";
 import { installOutboundTracking } from "./systemTelemetry.js";
 import crypto from "crypto";
 import { getRedisClient } from "../config/redis.js";
 import GeocodeCache from "../models/geocodeCache.js";
 
-const client = new Client({});
-installOutboundTracking(client.axiosInstance);
+const GEOCODE_V4_BASE = "https://geocode.googleapis.com/v4/geocode";
+const http = axios.create({ timeout: 10000, validateStatus: () => true });
+installOutboundTracking(http);
 
 const GEOCODE_CACHE_TTL_SEC = () =>
   parseInt(process.env.GEOCODE_CACHE_TTL_SEC || "2592000", 10); // 30d
@@ -84,32 +85,28 @@ export async function geocodeAddress(address, { country } = {}) {
     // ignore cache errors
   }
 
-  const params = {
-    address: addr,
-    key: apiKey,
-  };
+  const params = { key: apiKey, languageCode: "en" };
 
   // Optional country bias (e.g. IN). This doesn't hardcode business rules; it just improves accuracy.
   if (country && typeof country === "string" && country.trim()) {
-    params.components = `country:${country.trim().toUpperCase()}`;
+    params.regionCode = country.trim().toUpperCase();
   } else if (process.env.MAPS_DEFAULT_COUNTRY?.trim()) {
-    params.components = `country:${process.env.MAPS_DEFAULT_COUNTRY.trim().toUpperCase()}`;
+    params.regionCode = process.env.MAPS_DEFAULT_COUNTRY.trim().toUpperCase();
   }
 
-  const resp = await client.geocode({ params, timeout: 10000 });
-  const status = resp.data?.status;
-
-  if (status && status !== "OK") {
-    const msg = resp.data?.error_message || status;
-    const err = new Error(`Geocoding failed: ${msg}`);
-    err.statusCode = status === "ZERO_RESULTS" ? 404 : 502;
-    err.code = status;
+  // Geocoding API v4 works on new Google Cloud projects where legacy v3 endpoints are blocked.
+  const resp = await http.get(`${GEOCODE_V4_BASE}/address/${encodeURIComponent(addr)}`, { params });
+  if (resp.status >= 400) {
+    const apiErr = resp.data?.error;
+    const err = new Error(`Geocoding failed: ${apiErr?.message || `HTTP ${resp.status}`}`);
+    err.statusCode = resp.status === 404 ? 404 : 502;
+    err.code = apiErr?.status || "GEOCODE_FAILED";
     throw err;
   }
 
   const first = resp.data?.results?.[0];
-  const loc = first?.geometry?.location;
-  if (!first || !loc || typeof loc.lat !== "number" || typeof loc.lng !== "number") {
+  const loc = first?.location;
+  if (!first || !loc || typeof loc.latitude !== "number" || typeof loc.longitude !== "number") {
     const err = new Error("Geocoding returned no coordinates");
     err.statusCode = 404;
     err.code = "ZERO_RESULTS";
@@ -117,10 +114,10 @@ export async function geocodeAddress(address, { country } = {}) {
   }
 
   const result = {
-    lat: loc.lat,
-    lng: loc.lng,
-    formattedAddress: first.formatted_address || addr,
-    placeId: first.place_id || null,
+    lat: loc.latitude,
+    lng: loc.longitude,
+    formattedAddress: first.formattedAddress || addr,
+    placeId: first.placeId || null,
     types: Array.isArray(first.types) ? first.types : [],
   };
 
@@ -201,24 +198,21 @@ export async function geocodePlaceId(placeId) {
     // ignore
   }
 
-  // Geocoding API supports place_id param.
-  const resp = await client.geocode({
-    params: { place_id: pid, key: apiKey },
-    timeout: 10000,
+  // Geocoding API v4 /places/{placeId} returns the result object at top level.
+  const resp = await http.get(`${GEOCODE_V4_BASE}/places/${encodeURIComponent(pid)}`, {
+    params: { key: apiKey, languageCode: "en" },
   });
-
-  const status = resp.data?.status;
-  if (status && status !== "OK") {
-    const msg = resp.data?.error_message || status;
-    const err = new Error(`Geocoding failed: ${msg}`);
-    err.statusCode = status === "ZERO_RESULTS" ? 404 : 502;
-    err.code = status;
+  if (resp.status >= 400) {
+    const apiErr = resp.data?.error;
+    const err = new Error(`Geocoding failed: ${apiErr?.message || `HTTP ${resp.status}`}`);
+    err.statusCode = resp.status === 404 ? 404 : 502;
+    err.code = apiErr?.status || "GEOCODE_FAILED";
     throw err;
   }
 
-  const first = resp.data?.results?.[0];
-  const loc = first?.geometry?.location;
-  if (!first || !loc || typeof loc.lat !== "number" || typeof loc.lng !== "number") {
+  const first = resp.data?.location ? resp.data : resp.data?.results?.[0];
+  const loc = first?.location;
+  if (!first || !loc || typeof loc.latitude !== "number" || typeof loc.longitude !== "number") {
     const err = new Error("Geocoding returned no coordinates");
     err.statusCode = 404;
     err.code = "ZERO_RESULTS";
@@ -226,10 +220,10 @@ export async function geocodePlaceId(placeId) {
   }
 
   const result = {
-    lat: loc.lat,
-    lng: loc.lng,
-    formattedAddress: first.formatted_address || "",
-    placeId: first.place_id || pid,
+    lat: loc.latitude,
+    lng: loc.longitude,
+    formattedAddress: first.formattedAddress || "",
+    placeId: first.placeId || pid,
     types: Array.isArray(first.types) ? first.types : [],
   };
 

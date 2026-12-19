@@ -8,7 +8,7 @@ import React, {
 } from "react";
 import { customerApi } from "../services/customerApi";
 import { hasValidStoredAuthToken } from "@core/utils/authStorage";
-import { trackMapsUsage } from "@core/services/mapsUsageTracker";
+import { reverseGeocodeV4 } from "@core/services/googleMapsLoader";
 
 // Survive Vite HMR: re-evaluating this module must not create a new context
 // identity, or consumers throw "must be used within a LocationProvider".
@@ -151,46 +151,13 @@ export const LocationProvider = ({ children }) => {
           // even if reverse geocoding fails (key missing / quota / restrictions).
           let liveLocation = fallbackFromCoords(latitude, longitude);
 
-          const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-
-          if (apiKey) {
-            const params = new URLSearchParams({
-              latlng: `${latitude},${longitude}`,
-              key: apiKey,
-            });
-
-            trackMapsUsage("geocode_rest");
-            const response = await fetch(
-              `https://maps.googleapis.com/maps/api/geocode/json?${params.toString()}`,
-            );
-
-            if (!response.ok) {
-              throw new Error("Failed to fetch address from Google Maps");
-            }
-
-            const data = await response.json();
-
-            // Handle Google Geocoding API error responses
-            if (data.status === "REQUEST_DENIED") {
-              const msg =
-                data.error_message ||
-                "Geocoding API rejected (check API key restrictions)";
-              throw new Error(msg);
-            }
-            if (data.status === "OVER_QUERY_LIMIT") {
-              throw new Error("Geocoding API quota exceeded");
-            }
-            if (!data.results || data.results.length === 0) {
-              throw new Error(
-                data.error_message || "No address found for current location",
-              );
-            }
-
-            const components = data.results[0].address_components || [];
+          const first = await reverseGeocodeV4(latitude, longitude);
+          if (first) {
+            const components = first.addressComponents || [];
 
             const getComponent = (types) =>
               components.find((c) => types.every((t) => c.types.includes(t)))
-                ?.long_name;
+                ?.longText;
 
             const premise = getComponent(["premise"]);
             const neighborhood = getComponent(["neighborhood"]);
@@ -218,7 +185,7 @@ export const LocationProvider = ({ children }) => {
             if (country) displayParts.push(country);
 
             const friendlyName =
-              displayParts.join(", ") || data.results[0].formatted_address;
+              displayParts.join(", ") || first.formattedAddress;
 
             liveLocation = {
               name: friendlyName,
@@ -414,7 +381,9 @@ export const LocationProvider = ({ children }) => {
           let hasSavedLocation = false;
           try {
             const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-            hasSavedLocation = Boolean(saved && hasValidCoordinates(saved) && (saved.address || saved.name));
+            const savedName = saved?.address || saved?.name || "";
+            // Re-resolve if only the coordinate fallback was saved during a geocoding failure.
+            hasSavedLocation = Boolean(saved && hasValidCoordinates(saved) && savedName && !/^Lat -?\d/.test(savedName));
           } catch {
             // unreadable saved location counts as none
           }

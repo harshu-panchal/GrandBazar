@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { X, Search, MapPin, Plus, Home, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "../../context/LocationContext";
-import { loadGoogleMaps } from "../../../../core/services/googleMapsLoader";
+import { autocompletePlaces, geocodePlaceIdV4 } from "../../../../core/services/googleMapsLoader";
 import { customerApi } from "../../services/customerApi";
 import { getCachedGeocode, setCachedGeocode } from "@/core/utils/geocodeCache";
 
@@ -30,9 +30,6 @@ const LocationDrawer = ({ isOpen, onClose }) => {
   const MAX_SUGGESTIONS = 5;
   const CACHE_TTL_MS = 3 * 60 * 1000;
 
-  const mapsReadyRef = React.useRef(false);
-  const autocompleteServiceRef = React.useRef(null);
-  const geocoderRef = React.useRef(null);
   const latestPlacesRequestRef = React.useRef(0);
   const autocompleteSessionTokenRef = React.useRef(null);
   const placesCacheRef = React.useRef(new Map());
@@ -42,45 +39,16 @@ const LocationDrawer = ({ isOpen, onClose }) => {
   }, []);
 
   const getAutocompleteSessionToken = React.useCallback(() => {
-    if (
-      !autocompleteSessionTokenRef.current &&
-      window.google?.maps?.places?.AutocompleteSessionToken
-    ) {
+    if (!autocompleteSessionTokenRef.current) {
       autocompleteSessionTokenRef.current =
-        new window.google.maps.places.AutocompleteSessionToken();
+        globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     }
     return autocompleteSessionTokenRef.current;
   }, []);
 
   const getComponent = React.useCallback((components, types) => {
     return components?.find((c) => types.every((t) => c.types.includes(t)))
-      ?.long_name;
-  }, []);
-
-  const initGooglePlaces = React.useCallback(async () => {
-    if (mapsReadyRef.current) return true;
-
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-    if (!apiKey) {
-      setPlacesError("Google Maps API key is missing");
-      return false;
-    }
-
-    try {
-      await loadGoogleMaps(apiKey);
-      if (!window.google?.maps?.places) {
-        setPlacesError("Google Places library is unavailable");
-        return false;
-      }
-      autocompleteServiceRef.current =
-        new window.google.maps.places.AutocompleteService();
-      geocoderRef.current = new window.google.maps.Geocoder();
-      mapsReadyRef.current = true;
-      return true;
-    } catch (err) {
-      setPlacesError(err?.message || "Unable to load Google search");
-      return false;
-    }
+      ?.longText;
   }, []);
 
   // Close drawer when location is successfully fetched
@@ -179,24 +147,13 @@ const LocationDrawer = ({ isOpen, onClose }) => {
   };
 
   const handleSelectPlace = React.useCallback(
-    (prediction) => {
-      const geocoder = geocoderRef.current;
-      if (!geocoder || !prediction?.place_id) return;
+    async (prediction) => {
+      if (!prediction?.place_id) return;
 
-      geocoder.geocode({ placeId: prediction.place_id }, (results, status) => {
-        if (status !== "OK" || !Array.isArray(results) || !results[0]) {
-          setPlacesError("Could not resolve selected location");
-          return;
-        }
-
-        const result = results[0];
-        const geometry = result.geometry?.location;
-        const components = result.address_components || [];
-
-        if (!geometry) {
-          setPlacesError("Location coordinates not available");
-          return;
-        }
+      try {
+        const result = await geocodePlaceIdV4(prediction.place_id);
+        const loc = result.location;
+        const components = result.addressComponents || [];
 
         const city = getComponent(components, ["locality"]);
         const state = getComponent(components, ["administrative_area_level_1"]);
@@ -204,13 +161,13 @@ const LocationDrawer = ({ isOpen, onClose }) => {
 
         updateLocation(
           {
-            name: result.formatted_address || prediction.description,
+            name: result.formattedAddress || prediction.description,
             time: "12-15 mins",
             city: city || currentLocation.city,
             state: state || currentLocation.state,
             pincode: pincode || currentLocation.pincode,
-            latitude: geometry.lat(),
-            longitude: geometry.lng(),
+            latitude: loc.latitude,
+            longitude: loc.longitude,
           },
           { persist: true, updateSavedHome: false },
         );
@@ -221,7 +178,9 @@ const LocationDrawer = ({ isOpen, onClose }) => {
         setIsSearchFocused(false);
         resetAutocompleteSession();
         onClose();
-      });
+      } catch (err) {
+        setPlacesError(err?.message || "Could not resolve selected location");
+      }
     },
     [
       currentLocation.city,
@@ -256,63 +215,34 @@ const LocationDrawer = ({ isOpen, onClose }) => {
     }
 
     const timer = setTimeout(async () => {
-      const ready = await initGooglePlaces();
-      if (!ready || !autocompleteServiceRef.current) return;
-
       const requestId = latestPlacesRequestRef.current + 1;
       latestPlacesRequestRef.current = requestId;
-      const querySnapshot = query;
 
       setIsSearchingPlaces(true);
       setPlacesError("");
 
-      const request = {
-        input: query,
-        types: ["geocode"],
-        componentRestrictions: { country: "in" },
-        sessionToken: getAutocompleteSessionToken(),
-      };
+      try {
+        const predictions = await autocompletePlaces({
+          input: query,
+          lat: currentLocation?.latitude,
+          lng: currentLocation?.longitude,
+          sessionToken: getAutocompleteSessionToken(),
+        });
+        if (requestId !== latestPlacesRequestRef.current) return;
 
-      const lat = Number(currentLocation?.latitude);
-      const lng = Number(currentLocation?.longitude);
-      if (Number.isFinite(lat) && Number.isFinite(lng)) {
-        request.location = new window.google.maps.LatLng(lat, lng);
-        request.radius = 30000;
+        const trimmedPredictions = predictions.slice(0, MAX_SUGGESTIONS);
+        setPlacePredictions(trimmedPredictions);
+        placesCacheRef.current.set(cacheKey, {
+          predictions: trimmedPredictions,
+          expiresAt: Date.now() + CACHE_TTL_MS,
+        });
+      } catch (err) {
+        if (requestId !== latestPlacesRequestRef.current) return;
+        setPlacePredictions([]);
+        setPlacesError(err?.message || "Google search is temporarily unavailable");
+      } finally {
+        if (requestId === latestPlacesRequestRef.current) setIsSearchingPlaces(false);
       }
-
-      autocompleteServiceRef.current.getPlacePredictions(
-        request,
-        (predictions, status) => {
-          // Ignore stale responses from older keystrokes.
-          if (
-            requestId !== latestPlacesRequestRef.current ||
-            querySnapshot !== searchQuery.trim()
-          ) {
-            return;
-          }
-
-          setIsSearchingPlaces(false);
-          if (status === window.google.maps.places.PlacesServiceStatus.OK) {
-            const trimmedPredictions = Array.isArray(predictions)
-              ? predictions.slice(0, MAX_SUGGESTIONS)
-              : [];
-            setPlacePredictions(trimmedPredictions);
-            placesCacheRef.current.set(cacheKey, {
-              predictions: trimmedPredictions,
-              expiresAt: Date.now() + CACHE_TTL_MS,
-            });
-            return;
-          }
-          if (
-            status === window.google.maps.places.PlacesServiceStatus.ZERO_RESULTS
-          ) {
-            setPlacePredictions([]);
-            return;
-          }
-          setPlacePredictions([]);
-          setPlacesError("Google search is temporarily unavailable");
-        },
-      );
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
@@ -324,7 +254,6 @@ const LocationDrawer = ({ isOpen, onClose }) => {
     currentLocation?.latitude,
     currentLocation?.longitude,
     getAutocompleteSessionToken,
-    initGooglePlaces,
     isSearchFocused,
     isOpen,
     searchQuery,

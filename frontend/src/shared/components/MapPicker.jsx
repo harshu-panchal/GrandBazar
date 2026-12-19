@@ -3,12 +3,15 @@ import {
   GoogleMap,
   useJsApiLoader,
   Marker,
-  Autocomplete,
 } from "@react-google-maps/api";
 import { Search, MapPin, Navigation, Loader2 } from "lucide-react";
 import Modal from "./ui/Modal";
 import Button from "./ui/Button";
-import { getGoogleMapsJsApiLoaderOptions } from "@/core/services/googleMapsLoader";
+import AddressAutocompleteInput from "./AddressAutocompleteInput";
+import {
+  getGoogleMapsJsApiLoaderOptions,
+  reverseGeocodeV4,
+} from "@/core/services/googleMapsLoader";
 
 const mapContainerStyle = {
   width: "100%",
@@ -41,11 +44,11 @@ const getAddressComponent = (components = [], types = []) => {
   const match = components.find((component) =>
     types.some((type) => component.types?.includes(type)),
   );
-  return match?.long_name || "";
+  return match?.longText || "";
 };
 
 const extractAddressDetails = (result) => {
-  const components = result?.address_components || [];
+  const components = result?.addressComponents || [];
   const locality =
     getAddressComponent(components, ADDRESS_COMPONENT_PRIORITY.locality) || "";
   const city =
@@ -81,7 +84,6 @@ const MapPicker = ({
   const [address, setAddress] = useState("");
   const [isGeocoding, setIsGeocoding] = useState(false);
   const mapRef = useRef(null);
-  const autocompleteRef = useRef(null);
   const circleRef = useRef(null);
 
   const clearCircleOverlay = useCallback(() => {
@@ -143,20 +145,13 @@ const MapPicker = ({
     setMarker(newPos);
   }, [clearCircleOverlay]);
 
-  const handlePlaceChanged = () => {
-    if (autocompleteRef.current) {
-      const place = autocompleteRef.current.getPlace();
-      if (place.geometry) {
-        clearCircleOverlay();
-        const newPos = {
-          lat: place.geometry.location.lat(),
-          lng: place.geometry.location.lng(),
-        };
-        setCenter(newPos);
-        setMarker(newPos);
-        setAddress(place.formatted_address || "");
-      }
-    }
+  const handlePlaceSelect = ({ lat, lng, formattedAddress }) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    clearCircleOverlay();
+    const newPos = { lat, lng };
+    setCenter(newPos);
+    setMarker(newPos);
+    setAddress(formattedAddress || "");
   };
 
   const getCurrentLocation = ({
@@ -246,18 +241,13 @@ const MapPicker = ({
     setIsGeocoding(true);
     try {
       // Reverse geocode only on confirmation to save costs
-      const geocoder = new window.google.maps.Geocoder();
-      const result = await new Promise((resolve, reject) => {
-        geocoder.geocode({ location: marker }, (results, status) => {
-          if (status === "OK") resolve(results[0]);
-          else reject(status);
-        });
-      });
+      const result = await reverseGeocodeV4(marker.lat, marker.lng);
+      if (!result) throw new Error("Google Maps API key is missing");
 
       onConfirm({
         ...marker,
         radius,
-        address: result.formatted_address,
+        address: result.formattedAddress,
         ...extractAddressDetails(result),
       });
       onClose();
@@ -315,21 +305,14 @@ const MapPicker = ({
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4 z-10 pointer-events-none" />
-            {isLoaded && (
-              <Autocomplete
-                onLoad={(ref) => (autocompleteRef.current = ref)}
-                onPlaceChanged={handlePlaceChanged}
-                options={{
-                  componentRestrictions: { country: "IN" },
-                  fields: ["geometry", "formatted_address"],
-                }}>
-                <input
-                  type="text"
-                  placeholder={searchPlaceholder}
-                  className="flex h-8 w-full rounded-md border border-input bg-transparent pl-10 pr-2.5 py-1 text-xs shadow-sm transition-all duration-300 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </Autocomplete>
-            )}
+            <AddressAutocompleteInput
+              value={address}
+              onChange={setAddress}
+              onSelect={handlePlaceSelect}
+              biasLocation={marker || center}
+              placeholder={searchPlaceholder}
+              className="pl-10 h-8 text-xs"
+            />
           </div>
           <Button
             variant="outline"

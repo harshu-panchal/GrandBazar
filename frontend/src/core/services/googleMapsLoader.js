@@ -3,7 +3,7 @@
  * and reduce Google Maps API costs
  */
 
-import { instrumentGoogleMaps } from "./mapsUsageTracker";
+import { instrumentGoogleMaps, trackMapsUsage } from "./mapsUsageTracker";
 
 let mapsLoadPromise = null;
 let isLoaded = false;
@@ -90,3 +90,85 @@ export const loadGoogleMaps = (apiKey) => {
 export const isGoogleMapsLoaded = () => {
   return isLoaded && window.google?.maps;
 };
+
+const getDefaultKey = (apiKey) =>
+  apiKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
+
+// Places API (New) and Geocoding API v4 work on new Google Cloud projects where legacy v3 endpoints are blocked.
+export async function autocompletePlaces({ input, lat, lng, sessionToken, apiKey } = {}) {
+  const key = getDefaultKey(apiKey);
+  if (!key) throw new Error("Google Maps API key is missing");
+
+  const body = {
+    input,
+    includedPrimaryTypes: ["geocode"],
+    includedRegionCodes: ["in"],
+    languageCode: "en",
+  };
+  if (sessionToken) body.sessionToken = sessionToken;
+  const latN = Number(lat);
+  const lngN = Number(lng);
+  if (Number.isFinite(latN) && Number.isFinite(lngN)) {
+    body.locationBias = { circle: { center: { latitude: latN, longitude: lngN }, radius: 30000 } };
+  }
+
+  trackMapsUsage("places_autocomplete");
+  const resp = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key },
+    body: JSON.stringify(body),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data?.error?.message || "Google search is temporarily unavailable");
+  }
+
+  return (data.suggestions || [])
+    .map((s) => s.placePrediction)
+    .filter((p) => p?.placeId)
+    .map((p) => ({
+      place_id: p.placeId,
+      description: p.text?.text || "",
+      structured_formatting: {
+        main_text: p.structuredFormat?.mainText?.text || p.text?.text || "",
+        secondary_text: p.structuredFormat?.secondaryText?.text || "",
+      },
+    }));
+}
+
+export async function geocodePlaceIdV4(placeId, apiKey) {
+  const key = getDefaultKey(apiKey);
+  if (!key) throw new Error("Google Maps API key is missing");
+
+  trackMapsUsage("geocode_rest");
+  const params = new URLSearchParams({ key, languageCode: "en" });
+  const resp = await fetch(
+    `https://geocode.googleapis.com/v4/geocode/places/${encodeURIComponent(placeId)}?${params.toString()}`,
+  );
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data?.error?.message || "Could not resolve selected location");
+  }
+  const result = data?.location ? data : data?.results?.[0];
+  if (!result?.location) throw new Error("Location coordinates not available");
+  return result;
+}
+
+export async function reverseGeocodeV4(latitude, longitude, apiKey) {
+  const key = getDefaultKey(apiKey);
+  if (!key) return null;
+
+  trackMapsUsage("geocode_rest");
+  const params = new URLSearchParams({ key, languageCode: "en" });
+  const resp = await fetch(
+    `https://geocode.googleapis.com/v4/geocode/location/${Number(latitude)},${Number(longitude)}?${params.toString()}`,
+  );
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    throw new Error(data?.error?.message || "Failed to fetch address from Google Maps");
+  }
+  if (!data.results || data.results.length === 0) {
+    throw new Error(data?.error?.message || "No address found for current location");
+  }
+  return data.results[0];
+}

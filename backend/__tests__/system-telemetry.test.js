@@ -75,6 +75,7 @@ describe("systemTelemetry", () => {
 
   test("classifies outbound providers and user agents", () => {
     expect(providerOf({ url: "https://maps.googleapis.com/maps/api/geocode/json" })).toBe("google_maps:geocode");
+    expect(providerOf({ url: "https://geocode.googleapis.com/v4/geocode/address/Indore" })).toBe("google_maps:geocode");
     expect(providerOf({ url: "/payments", baseURL: "https://api.razorpay.com/v1" })).toBe("razorpay");
     expect(providerOf({ url: "not a url" })).toBe("unknown");
     expect(parseUserAgent("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537 Edg/120").browser).toBe("Edge");
