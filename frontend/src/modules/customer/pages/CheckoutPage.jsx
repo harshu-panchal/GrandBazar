@@ -64,6 +64,7 @@ import CheckoutAddressSection from "./checkout/components/CheckoutAddressSection
 
 import CheckoutCartSummary from "./checkout/components/CheckoutCartSummary";
 import CheckoutProductDisclaimers from "./checkout/components/CheckoutProductDisclaimers";
+import { isProductNonRefundable } from "../utils/productInfo";
 import CheckoutPricingBreakdown from "./checkout/components/CheckoutPricingBreakdown";
 import CheckoutPaymentSelector from "./checkout/components/CheckoutPaymentSelector";
 import CheckoutCouponSection from "./checkout/components/CheckoutCouponSection";
@@ -1727,17 +1728,30 @@ const CheckoutPage = () => {
             />
 
             {/* Return Policy Checkbox */}
-            <div className="flex items-start gap-3 bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
-              <input 
-                type="checkbox" 
-                id="policy-accept" 
-                checked={policyAccepted}
-                onChange={(e) => setPolicyAccepted(e.target.checked)}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
-              />
-              <label htmlFor="policy-accept" className="text-xs text-slate-600 leading-snug cursor-pointer">
-                I agree to the <Link to="/return-policy" className="text-primary font-bold hover:underline">Return & Exchange Policy</Link> and understand that items can only be returned if they meet the criteria.
-              </label>
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2.5">
+              {(() => {
+                const nonRefundableNames = Array.from(
+                  new Set(cart.filter(isProductNonRefundable).map((i) => i.name).filter(Boolean)),
+                );
+                if (nonRefundableNames.length === 0) return null;
+                return (
+                  <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-snug">
+                    Non-refundable {nonRefundableNames.length === 1 ? "item" : "items"}: {nonRefundableNames.join(", ")}. These cannot be returned or refunded after delivery.
+                  </p>
+                );
+              })()}
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="policy-accept"
+                  checked={policyAccepted}
+                  onChange={(e) => setPolicyAccepted(e.target.checked)}
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+                />
+                <label htmlFor="policy-accept" className="text-xs text-slate-600 leading-snug cursor-pointer">
+                  I agree to the <Link to="/return-policy" className="text-primary font-bold hover:underline">Return & Exchange Policy</Link> and understand that items can only be returned if they meet the criteria.
+                </label>
+              </div>
             </div>
 
             {/* Product disclaimers — last block before the pay action */}

@@ -162,14 +162,38 @@ function normalizeTarget(channel, rawValue) {
   throw error;
 }
 
+export function describeSellerConflict(existingSeller, email, phone) {
+  const emailMatch = existingSeller?.email && email && existingSeller.email === email;
+  const phoneMatch = existingSeller?.phone && phone && existingSeller.phone === phone;
+  const fieldLabel =
+    emailMatch && phoneMatch
+      ? "email and phone number"
+      : emailMatch
+        ? "email"
+        : "phone number";
+  const statusLabel =
+    existingSeller?.accountType === "staff"
+      ? "registered as store staff"
+      : existingSeller?.applicationStatus === "pending"
+        ? "pending admin approval"
+        : existingSeller?.applicationStatus === "rejected"
+          ? "previously rejected"
+          : "already active";
+  return `A seller account with this ${fieldLabel} already exists (${statusLabel})`;
+}
+
 async function ensureTargetAvailable(channel, target) {
   const query = channel === "email" ? { email: target } : { phone: target };
-  const existingSeller = await Seller.findOne(query).select("_id").lean();
-  if (existingSeller) {
+  const existingSeller = await Seller.findOne(query)
+    .select("_id applicationStatus accountType email phone")
+    .lean();
+  if (existingSeller && existingSeller.applicationStatus !== "rejected") {
     const error = new Error(
-      channel === "email"
-        ? "A seller with this email already exists"
-        : "A seller with this phone number already exists",
+      describeSellerConflict(
+        existingSeller,
+        channel === "email" ? target : "",
+        channel === "phone" ? target : "",
+      ),
     );
     error.statusCode = 400;
     throw error;

@@ -4,6 +4,8 @@ import {
     createCategory,
     updateCategory,
     bulkUpdateCategoryCharges,
+    bulkUploadCategories,
+    downloadSampleCategorySheet,
     deleteCategory
 } from "../controller/categoryController.js";
 import { verifyToken, allowRoles } from "../middleware/authMiddleware.js";
@@ -26,7 +28,22 @@ router.post(
     createCategory
 );
 
-// Must be registered before "/:id" so "bulk-charges" isn't read as an id.
+// Must be registered before "/:id" so "bulk-charges" and "bulk-upload" aren't read as an id.
+router.get(
+    "/bulk-upload/sample",
+    verifyToken,
+    allowRoles("admin"),
+    downloadSampleCategorySheet
+);
+
+router.post(
+    "/bulk-upload",
+    verifyToken,
+    allowRoles("admin"),
+    upload.single("file"),
+    bulkUploadCategories
+);
+
 router.put(
     "/bulk-charges",
     verifyToken,

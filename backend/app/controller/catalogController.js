@@ -18,6 +18,10 @@ import {
   catalogSyncFields,
 } from "../services/productFormService.js";
 import { recordAuditLog } from "../services/auditTrailService.js";
+import {
+  buildSampleCatalogWorkbookBuffer,
+  bulkUploadCatalogProductsFromBuffer,
+} from "../services/catalogBulkUploadService.js";
 
 // Helper to auto-generate SKU prefix
 function makeProductSku(name, index = 1) {
@@ -399,6 +403,40 @@ export const createCatalogProductsBulk = async (req, res) => {
   } catch (error) {
     console.error("Bulk Create Catalog Error:", error);
     return handleResponse(res, 500, error.message);
+  }
+};
+
+export const downloadSampleCatalogSheet = async (req, res) => {
+  try {
+    const buffer = await buildSampleCatalogWorkbookBuffer();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="zinto-catalog-sample.xlsx"',
+    );
+    return res.send(Buffer.from(buffer));
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
+
+export const bulkUploadCatalogProducts = async (req, res) => {
+  try {
+    if (!req.file?.buffer) {
+      return handleResponse(res, 400, "Please upload an Excel (.xlsx) file");
+    }
+    const result = await bulkUploadCatalogProductsFromBuffer(req.file.buffer, req.user.id);
+    return handleResponse(
+      res,
+      201,
+      `${result.createdCount} catalog products imported successfully`,
+      result,
+    );
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message, error.errors ? { errors: error.errors } : undefined);
   }
 };
 

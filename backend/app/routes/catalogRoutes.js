@@ -2,6 +2,8 @@ import express from "express";
 import {
   createCatalogProduct,
   createCatalogProductsBulk,
+  downloadSampleCatalogSheet,
+  bulkUploadCatalogProducts,
   getCatalogProducts,
   getCatalogProductById,
   updateCatalogProduct,
@@ -116,6 +118,21 @@ router.delete(
 );
 
 // General Catalog Browsing (shared by Admin and Sellers)
+router.get(
+  "/bulk-upload/sample",
+  verifyToken,
+  allowRoles("admin"),
+  downloadSampleCatalogSheet,
+);
+
+router.post(
+  "/bulk-upload",
+  verifyToken,
+  allowRoles("admin"),
+  upload.single("file"),
+  bulkUploadCatalogProducts,
+);
+
 router.get(
   "/",
   verifyToken,

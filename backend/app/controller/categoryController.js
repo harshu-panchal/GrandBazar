@@ -8,6 +8,10 @@ import mongoose from "mongoose";
 import { invalidateCategoryName } from "../services/entityNameCache.js";
 import { enqueueRecalcByCategory } from "../queues/pricingQueueProcessors.js";
 import { getNearbySellerIdsForCustomer } from "../services/customerVisibilityService.js";
+import {
+  bulkUploadCategoriesFromBuffer,
+  buildSampleCategoryWorkbookBuffer,
+} from "../services/categoryBulkUploadService.js";
 
 function normalizeUrl(value) {
   if (!value || typeof value !== "string") return "";
@@ -61,7 +65,7 @@ export const getCategories = async (req, res) => {
       let categories = await getOrSet(
         cacheKey,
         async () => {
-          const selectFields = "name slug image iconId type parentId headerColor headerFontColor headerIconColor";
+          const selectFields = "code name slug image iconId type parentId headerColor headerFontColor headerIconColor";
           return Category.find({ type: "header" })
             .select(selectFields)
             .populate({
@@ -140,6 +144,7 @@ export const getCategories = async (req, res) => {
 
       if (search) {
         query.$or = [
+          { code: { $regex: search, $options: "i" } },
           { name: { $regex: search, $options: "i" } },
           { slug: { $regex: search, $options: "i" } },
         ];
@@ -189,7 +194,7 @@ export const getCategories = async (req, res) => {
 export const createCategory = async (req, res) => {
   try {
     const categoryData = {};
-    const allowedKeys = ["name", "slug", "description", "type", "parentId", "status", "iconId", "headerColor", "headerFontColor", "headerIconColor", "applyCommission", "adminCommission", "adminCommissionType", "adminCommissionValue", "handlingFees", "handlingFeeType", "handlingFeeValue", "packingFees", "packingFeeType", "packingFeeValue", "returnEligible", "refundWindowHours", "restockFeePercent", "gstSlab", "packagingType"];
+    const allowedKeys = ["code", "name", "slug", "description", "type", "parentId", "status", "iconId", "headerColor", "headerFontColor", "headerIconColor", "applyCommission", "adminCommission", "adminCommissionType", "adminCommissionValue", "handlingFees", "handlingFeeType", "handlingFeeValue", "packingFees", "packingFeeType", "packingFeeValue", "returnEligible", "refundWindowHours", "restockFeePercent", "gstSlab", "packagingType"];
     
     // Strict Whitelisting and Sanitization
     for (const key of allowedKeys) {
@@ -211,6 +216,12 @@ export const createCategory = async (req, res) => {
       }
     }
     
+    // Sparse unique index on code only skips undefined/null, not empty string.
+    if (typeof categoryData.code === "string") {
+      categoryData.code = categoryData.code.trim().toUpperCase();
+      if (!categoryData.code) delete categoryData.code;
+    }
+
     // Handle Images
     if (req.file) {
       try {
@@ -278,7 +289,7 @@ export const updateCategory = async (req, res) => {
     }
 
     const categoryData = {};
-    const allowedKeys = ["name", "slug", "description", "type", "parentId", "status", "iconId", "headerColor", "headerFontColor", "headerIconColor", "applyCommission", "adminCommission", "adminCommissionType", "adminCommissionValue", "handlingFees", "handlingFeeType", "handlingFeeValue", "packingFees", "packingFeeType", "packingFeeValue", "returnEligible", "refundWindowHours", "restockFeePercent", "gstSlab", "packagingType"];
+    const allowedKeys = ["code", "name", "slug", "description", "type", "parentId", "status", "iconId", "headerColor", "headerFontColor", "headerIconColor", "applyCommission", "adminCommission", "adminCommissionType", "adminCommissionValue", "handlingFees", "handlingFeeType", "handlingFeeValue", "packingFees", "packingFeeType", "packingFeeValue", "returnEligible", "refundWindowHours", "restockFeePercent", "gstSlab", "packagingType"];
     
     for (const key of allowedKeys) {
       if (Object.prototype.hasOwnProperty.call(req.body, key)) {
@@ -336,9 +347,20 @@ export const updateCategory = async (req, res) => {
       if (type === "subcategory") return handleResponse(res, 400, "Level 3 Subcategory must be linked to a Level 2 Category");
     }
 
+    const updateOps = { $set: categoryData };
+    if (Object.prototype.hasOwnProperty.call(categoryData, "code")) {
+      const normalizedCode = String(categoryData.code || "").trim().toUpperCase();
+      if (!normalizedCode) {
+        delete categoryData.code;
+        updateOps.$unset = { code: 1 };
+      } else {
+        categoryData.code = normalizedCode;
+      }
+    }
+
     const updatedCategory = await Category.findByIdAndUpdate(
       id,
-      { $set: categoryData },
+      updateOps,
       { new: true, runValidators: true },
     );
 
@@ -473,6 +495,38 @@ export const bulkUpdateCategoryCharges = async (req, res) => {
     });
   } catch (error) {
     return handleResponse(res, 500, `Bulk category update failed: ${error.message}`);
+  }
+};
+
+export const downloadSampleCategorySheet = async (req, res) => {
+  try {
+    const buffer = await buildSampleCategoryWorkbookBuffer();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="zinto-categories-sample.xlsx"',
+    );
+    return res.send(Buffer.from(buffer));
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
+
+export const bulkUploadCategories = async (req, res) => {
+  try {
+    if (!req.file?.buffer) {
+      return handleResponse(res, 400, "Please upload an Excel (.xlsx) file");
+    }
+    const result = await bulkUploadCategoriesFromBuffer(req.file.buffer);
+    return handleResponse(res, 200, "Categories imported successfully", result);
+  } catch (error) {
+    if (error.code === 11000) {
+      return handleResponse(res, 400, "Duplicate category ID or slug encountered during import");
+    }
+    return handleResponse(res, error.statusCode || 500, error.message);
   }
 };
 

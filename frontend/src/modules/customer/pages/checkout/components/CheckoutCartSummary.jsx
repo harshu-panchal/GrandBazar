@@ -1,6 +1,7 @@
 import React from "react";
 import { Plus, Minus } from "lucide-react";
 import { applyCloudinaryTransform } from "@/core/utils/imageUtils";
+import { isProductNonRefundable } from "../../../utils/productInfo";
 import { fmt } from "./CheckoutPricingBreakdown";
 
 /**
@@ -36,6 +37,11 @@ const CheckoutCartSummary = React.memo(function CheckoutCartSummary({
           </div>
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-slate-800 mb-1">{item.name}</h4>
+            {isProductNonRefundable(item) && (
+              <span className="inline-block mb-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black uppercase tracking-wider">
+                Non-Refundable
+              </span>
+            )}
             {(item.variantName || item.variantSku) && (
               <p className="text-xs text-slate-500 mb-1">
                 Variant: {item.variantName || item.variantSku}

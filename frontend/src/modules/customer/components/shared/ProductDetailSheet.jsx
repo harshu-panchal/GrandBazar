@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import { buildProductPath } from '@/core/seo/url';
 import OtherSellersSection from '../product/OtherSellersSection';
-import { buildProductDetailRows } from '../../utils/productInfo';
+import { buildProductDetailRows, isProductNonRefundable } from '../../utils/productInfo';
 import LocalizedNamesTable from './LocalizedNamesTable';
 
 const ProductDetailSheet = () => {
@@ -734,9 +734,14 @@ const ProductDetailSheet = () => {
                                             transition={{ delay: 0.15 }}
                                         >
                                             {selectedProduct.brand && (
-                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-1.5 border border-slate-200">
+                                                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-1.5 border border-slate-200 mr-1.5">
                                                     <span>Brand:</span>
                                                     <span className="text-slate-900 font-extrabold">{selectedProduct.brand}</span>
+                                                </div>
+                                            )}
+                                            {isProductNonRefundable(selectedProduct) && (
+                                                <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 text-xs font-black uppercase tracking-wider mb-1.5 border border-amber-200">
+                                                    Non-Refundable
                                                 </div>
                                             )}
                                             <h1 className="text-[19px] lg:text-[22px] font-black text-[#111827] leading-[1.2] tracking-tight mb-1">
@@ -1165,9 +1170,16 @@ const ProductDetailSheet = () => {
                             {/* Product Info Container */}
                             <div className="px-5 pt-2 pb-6">
                                 {/* Delivery Time Badge */}
-                                <div className="inline-flex items-center gap-1.5 bg-[#F0FDF4] border border-brand-100 text-primary px-2.5 py-1 rounded-lg text-[10px] font-black uppercase mb-3">
-                                    <Clock size={12} strokeWidth={3} />
-                                    {selectedProduct.deliveryTime || "8 Mins"}
+                                <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                                    <div className="inline-flex items-center gap-1.5 bg-[#F0FDF4] border border-brand-100 text-primary px-2.5 py-1 rounded-lg text-[10px] font-black uppercase">
+                                        <Clock size={12} strokeWidth={3} />
+                                        {selectedProduct.deliveryTime || "8 Mins"}
+                                    </div>
+                                    {isProductNonRefundable(selectedProduct) && (
+                                        <span className="inline-flex items-center bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase">
+                                            Non-Refundable
+                                        </span>
+                                    )}
                                 </div>
 
                                 <h2 className="text-xl font-black text-[#1A1A1A] leading-tight mb-2">

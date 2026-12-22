@@ -7,6 +7,13 @@ import {
 
 const categorySchema = new mongoose.Schema(
   {
+    code: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+    },
     name: {
       type: String,
       required: [true, "Category name is required"],

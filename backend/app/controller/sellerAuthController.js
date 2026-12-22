@@ -8,6 +8,7 @@ import {
     issueSellerVerificationOtp,
     verifySellerOtpCode,
     verifySellerVerificationToken,
+    describeSellerConflict,
 } from "../services/sellerVerificationService.js";
 import {
     sendPasswordResetOtp,
@@ -76,24 +77,55 @@ export const signupSeller = async (req, res) => {
             token: phoneVerificationToken,
         });
 
-        const existingAccount = await Seller.findOne({ $or: [{ email }, { phone }] });
-        if (existingAccount) {
-            return handleResponse(res, 400, "Seller with this email or phone already exists");
+        const normalizedEmail = String(email).trim().toLowerCase();
+        const normalizedPhone = String(phone).trim();
+        const existingAccount = await Seller.findOne({
+            $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+        });
+
+        const canReapplyRejected =
+            existingAccount &&
+            existingAccount.applicationStatus === "rejected" &&
+            existingAccount.accountType !== "staff" &&
+            existingAccount.email === normalizedEmail &&
+            existingAccount.phone === normalizedPhone;
+
+        if (existingAccount && !canReapplyRejected) {
+            return handleResponse(
+                res,
+                400,
+                describeSellerConflict(existingAccount, normalizedEmail, normalizedPhone),
+            );
         }
 
-        const account = await Seller.create({
-            name,
-            email,
-            phone,
-            password,
-            accountType: "owner",
-            role: "seller",
-            emailVerified: true,
-            phoneVerified: true,
-            isVerified: false,
-            applicationStatus: "pending",
-            isActive: true,
-        });
+        let account;
+        if (canReapplyRejected) {
+            existingAccount.name = name;
+            existingAccount.password = password;
+            existingAccount.accountType = "owner";
+            existingAccount.role = "seller";
+            existingAccount.emailVerified = true;
+            existingAccount.phoneVerified = true;
+            existingAccount.isVerified = false;
+            existingAccount.applicationStatus = "pending";
+            existingAccount.isActive = true;
+            existingAccount.rejectionReason = undefined;
+            account = await existingAccount.save();
+        } else {
+            account = await Seller.create({
+                name,
+                email: normalizedEmail,
+                phone: normalizedPhone,
+                password,
+                accountType: "owner",
+                role: "seller",
+                emailVerified: true,
+                phoneVerified: true,
+                isVerified: false,
+                applicationStatus: "pending",
+                isActive: true,
+            });
+        }
 
         // Best-effort — an invalid/expired/already-used invite token should
         // never block signup itself, it just loses the traceability link.

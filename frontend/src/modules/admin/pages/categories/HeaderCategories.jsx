@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useAuth } from "@core/context/AuthContext";
 import Card from "@shared/components/ui/Card";
 import {
   Plus,
@@ -12,7 +11,9 @@ import {
   Image,
   Sparkles,
   Percent,
+  FileSpreadsheet,
 } from "lucide-react";
+import CategoryBulkUploadModal from "../../components/CategoryBulkUploadModal";
 import { handleCategoryImageError } from "@core/utils/imageUtils";
 import { motion, AnimatePresence } from "framer-motion";
 import { adminApi } from "../../services/adminApi";
@@ -61,15 +62,6 @@ const makeSlug = (value) =>
     .replace(/-+/g, "-");
 
 const HeaderCategories = () => {
-  const { user } = useAuth();
-  // `role` from useAuth()/user.role is the literal 'admin' app-section role
-  // for every admin-panel login (owner or staff) — adminRole carries the
-  // real Admin document role, which is where "superadmin" actually shows up.
-  const effectiveRole = user?.adminRole ?? user?.role;
-  const isSuperAdmin =
-    effectiveRole === "superadmin" ||
-    effectiveRole === "SUPER_ADMIN";
-
   const [categories, setCategories] = useState([]);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -85,6 +77,7 @@ const HeaderCategories = () => {
   const [selectedItems, setSelectedItems] = useState([]);
 
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const { saveInlineCharge, toggleStatus, statusUpdatingIds, bulkUpdate } =
     useCategoryRateActions(setCategories);
 
@@ -193,14 +186,26 @@ const HeaderCategories = () => {
     }
   };
 
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (selectedItems.length === 0) return;
-    // In a real app, you would have a bulk delete API endpoint
-    // For now, we'll just show a toast
-    toast.info(
-      `Bulk delete functionality for ${selectedItems.length} items would be triggered here.`,
-    );
-    setSelectedItems([]);
+    if (
+      !window.confirm(
+        `Are you sure you want to delete ${selectedItems.length} items?`,
+      )
+    )
+      return;
+
+    try {
+      await Promise.all(
+        selectedItems.map((id) => adminApi.deleteCategory(id)),
+      );
+      toast.success("Header categories deleted");
+      setSelectedItems([]);
+      fetchCategories(page);
+    } catch (error) {
+      console.error("Bulk delete error:", error);
+      toast.error("Failed to delete some categories");
+    }
   };
 
   const handleImageChange = (e) => {
@@ -208,6 +213,8 @@ const HeaderCategories = () => {
     if (file) {
       setImageFile(file);
       setPreviewUrl(URL.createObjectURL(file));
+      // Custom image and icon are mutually exclusive; clear iconId so the uploaded image renders.
+      setFormData((prev) => ({ ...prev, iconId: "" }));
     }
   };
 
@@ -239,6 +246,8 @@ const HeaderCategories = () => {
         data.append("image", imageFile);
       } else if (previewUrl && !previewUrl.startsWith("blob:")) {
         data.append("image", previewUrl);
+      } else if (editingItem) {
+        data.append("image", "");
       }
 
       if (editingItem) {
@@ -335,12 +344,20 @@ const HeaderCategories = () => {
           </h1>
           <p className="text-gray-500 mt-1">Manage top-level categories</p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="flex items-center gap-2 bg-black text-primary-foreground px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
-          <Plus className="w-5 h-5" />
-          Add New Header
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsBulkUploadOpen(true)}
+            className="flex items-center gap-2 border border-gray-300 bg-white text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors">
+            <FileSpreadsheet className="w-5 h-5" />
+            Bulk Upload
+          </button>
+          <button
+            onClick={openAddModal}
+            className="flex items-center gap-2 bg-black text-primary-foreground px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
+            <Plus className="w-5 h-5" />
+            Add New Header
+          </button>
+        </div>
       </div>
 
       <Card className="border-none shadow-sm">
@@ -353,7 +370,7 @@ const HeaderCategories = () => {
               Edit Rates ({selectedItems.length})
             </button>
           )}
-          {isSuperAdmin && selectedItems.length > 0 && (
+          {selectedItems.length > 0 && (
             <button
               onClick={handleBulkDelete}
               className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-xl hover:bg-red-100 transition-colors text-sm font-medium">
@@ -393,6 +410,9 @@ const HeaderCategories = () => {
                   Image
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  ID
+                </th>
+                <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Name
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -421,13 +441,13 @@ const HeaderCategories = () => {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan="10" className="text-center py-8 text-gray-500">
+                  <td colSpan="11" className="text-center py-8 text-gray-500">
                     Loading...
                   </td>
                 </tr>
               ) : categories.length === 0 ? (
                 <tr>
-                  <td colSpan="10" className="text-center py-8 text-gray-500">
+                  <td colSpan="11" className="text-center py-8 text-gray-500">
                     No header categories found
                   </td>
                 </tr>
@@ -446,7 +466,14 @@ const HeaderCategories = () => {
                     </td>
                     <td className="py-3 px-4">
                       <div className="w-10 h-10 rounded-lg bg-gray-100 overflow-hidden flex items-center justify-center border border-gray-200">
-                        {cat.iconId && iconComponents[cat.iconId] ? (
+                        {cat.image ? (
+                          <img
+                            src={cat.image}
+                            alt={cat.name}
+                            onError={handleCategoryImageError}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : cat.iconId && iconComponents[cat.iconId] ? (
                           <div className="w-6 h-6 text-brand-600 flex items-center justify-center">
                             {(() => {
                               const IconComp = iconComponents[cat.iconId];
@@ -460,17 +487,17 @@ const HeaderCategories = () => {
                               __html: getIconSvg(cat.iconId),
                             }}
                           />
-                        ) : cat.image ? (
-                          <img
-                            src={cat.image}
-                            alt={cat.name}
-                            onError={handleCategoryImageError}
-                            className="w-full h-full object-cover"
-                          />
                         ) : (
                           <Image className="w-5 h-5 text-gray-400" />
                         )}
                       </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs text-gray-600">
+                      {cat.code ? (
+                        <span className="px-2 py-0.5 rounded bg-gray-100 border border-gray-200 font-semibold text-gray-800">
+                          {cat.code}
+                        </span>
+                      ) : "—"}
                     </td>
                     <td className="py-3 px-4 font-medium text-gray-900">
                       {cat.name}
@@ -525,18 +552,16 @@ const HeaderCategories = () => {
                         className="p-1 text-gray-500 hover:text-brand-600 transition-colors">
                         <Edit className="w-5 h-5" />
                       </button>
-                      {isSuperAdmin && (
-                        <button
-                          onClick={() => {
-                            setDeleteTarget(cat);
-                            setIsDeleteModalOpen(true);
-                          }}
-                          className="p-1 text-gray-500 hover:text-red-600 transition-colors"
-                          title="Delete Category"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => {
+                          setDeleteTarget(cat);
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="p-1 text-gray-500 hover:text-red-600 transition-colors"
+                        title="Delete Category"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
                       </div>
                     </td>
                   </tr>
@@ -938,13 +963,22 @@ const HeaderCategories = () => {
         }}
       />
 
+      <CategoryBulkUploadModal
+        open={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={() => fetchCategories(1)}
+      />
+
       {/* Icon Selector Modal */}
       <AnimatePresence>
         {isIconSelectorOpen && (
           <IconSelector
             selectedIcon={formData.iconId}
             onSelect={(iconId) => {
-              setFormData({ ...formData, iconId });
+              setFormData((prev) => ({ ...prev, iconId }));
+              setImageFile(null);
+              setPreviewUrl(null);
+              if (fileInputRef.current) fileInputRef.current.value = "";
               setIsIconSelectorOpen(false);
             }}
             onClose={() => setIsIconSelectorOpen(false)}

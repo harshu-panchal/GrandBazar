@@ -44,7 +44,15 @@ function CategoryNavColumn({
       onClick={() => onCategorySelect && onCategorySelect(cat)}
       className="relative z-[2] flex min-w-[48px] shrink-0 cursor-pointer flex-col items-center gap-0.5 px-2 pb-1.5 pt-0.5 snap-start md:min-w-[58px]">
       <div className="relative z-10 flex h-9 w-9 items-center justify-center md:h-11 md:w-11">
-        {typeof cat.icon === "function" ||
+        {cat.image ? (
+          <img
+            src={applyCloudinaryTransform(cat.image, "f_auto,q_auto,w_100")}
+            alt={cat.name}
+            loading="lazy"
+            className="h-6 w-6 rounded-md object-cover md:h-7 md:w-7"
+            style={{ opacity: isActive ? 1 : 0.85 }}
+          />
+        ) : typeof cat.icon === "function" ||
         (typeof cat.icon === "object" && cat.icon.$$typeof) ? (
           <cat.icon
             sx={{

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useAuth } from "@core/context/AuthContext";
 import Card from "@shared/components/ui/Card";
 import Pagination from "@shared/components/ui/Pagination";
 import { handleCategoryImageError } from "@core/utils/imageUtils";
@@ -14,7 +13,9 @@ import {
   Image,
   Filter,
   Percent,
+  FileSpreadsheet,
 } from "lucide-react";
+import CategoryBulkUploadModal from "../../components/CategoryBulkUploadModal";
 import {
   BulkRatesModal,
   EditableCell,
@@ -36,15 +37,6 @@ const makeSlug = (value) =>
     .replace(/-+/g, "-");
 
 const SubCategories = () => {
-  const { user } = useAuth();
-  // `role`/user.role is the literal 'admin' app-section role for every
-  // admin-panel login (owner or staff) — adminRole carries the real Admin
-  // document role, which is where "superadmin" actually shows up.
-  const effectiveRole = user?.adminRole ?? user?.role;
-  const isSuperAdmin =
-    effectiveRole === "superadmin" ||
-    effectiveRole === "SUPER_ADMIN";
-
   const [categories, setCategories] = useState([]);
   const [level2Categories, setLevel2Categories] = useState([]);
   const [headerCategories, setHeaderCategories] = useState([]);
@@ -61,6 +53,7 @@ const SubCategories = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [selectedItems, setSelectedItems] = useState([]);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const { saveInlineCharge, toggleStatus, statusUpdatingIds, bulkUpdate } =
     useCategoryRateActions(setCategories);
 
@@ -142,9 +135,10 @@ const SubCategories = () => {
 
   const filteredCategories = useMemo(() => {
     const filtered = categories.filter((cat) => {
-      const matchesSearch = cat.name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        cat.name.toLowerCase().includes(q) ||
+        String(cat.code || "").toLowerCase().includes(q);
       const matchesParent =
         filterLevel2 === "all" ||
         (cat.parentId && cat.parentId._id === filterLevel2) ||
@@ -372,12 +366,20 @@ const SubCategories = () => {
             Manage level 3 categories linked to secondary categories
           </p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
-          <Plus className="w-5 h-5" />
-          Add New Subcategory
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsBulkUploadOpen(true)}
+            className="flex items-center gap-2 border border-gray-300 bg-white text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors">
+            <FileSpreadsheet className="w-5 h-5" />
+            Bulk Upload
+          </button>
+          <button
+            onClick={openAddModal}
+            className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
+            <Plus className="w-5 h-5" />
+            Add New Subcategory
+          </button>
+        </div>
       </div>
 
       <Card className="border-none shadow-sm">
@@ -388,6 +390,14 @@ const SubCategories = () => {
               className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors text-sm font-medium whitespace-nowrap">
               <Percent className="w-4 h-4" />
               Edit Rates ({selectedItems.length})
+            </button>
+          )}
+          {selectedItems.length > 0 && (
+            <button
+              onClick={handleBulkDelete}
+              className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium">
+              <Trash2 className="w-4 h-4" />
+              Delete ({selectedItems.length})
             </button>
           )}
           <div className="relative flex-1 min-w-[200px]">
@@ -449,6 +459,9 @@ const SubCategories = () => {
                   Image
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  ID
+                </th>
+                <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Name
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -480,13 +493,13 @@ const SubCategories = () => {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-8 text-gray-500">
+                  <td colSpan="12" className="text-center py-8 text-gray-500">
                     Loading...
                   </td>
                 </tr>
               ) : filteredCategories.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="text-center py-8 text-gray-500">
+                  <td colSpan="12" className="text-center py-8 text-gray-500">
                     No subcategories found
                   </td>
                 </tr>
@@ -518,6 +531,13 @@ const SubCategories = () => {
                             <Image className="w-5 h-5 text-gray-400" />
                           )}
                         </div>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-gray-600">
+                        {cat.code ? (
+                          <span className="px-2 py-0.5 rounded bg-gray-100 border border-gray-200 font-semibold text-gray-800">
+                            {cat.code}
+                          </span>
+                        ) : "—"}
                       </td>
                       <td className="py-3 px-4 font-medium text-gray-900">
                         {cat.name}
@@ -583,18 +603,16 @@ const SubCategories = () => {
                           className="p-1 text-gray-500 hover:text-brand-600 transition-colors">
                           <Edit className="w-5 h-5" />
                         </button>
-                        {isSuperAdmin && (
-                          <button
-                            onClick={() => {
-                              setDeleteTarget(cat);
-                              setIsDeleteModalOpen(true);
-                            }}
-                            className="p-1 text-gray-500 hover:text-red-600 transition-colors"
-                            title="Delete Category"
-                          >
-                            <Trash className="w-5 h-5" />
-                          </button>
-                        )}
+                        <button
+                          onClick={() => {
+                            setDeleteTarget(cat);
+                            setIsDeleteModalOpen(true);
+                          }}
+                          className="p-1 text-gray-500 hover:text-red-600 transition-colors"
+                          title="Delete Category"
+                        >
+                          <Trash className="w-5 h-5" />
+                        </button>
                         </div>
                       </td>
                     </tr>
@@ -870,6 +888,12 @@ const SubCategories = () => {
           </div>
         )}
       </AnimatePresence>
+
+      <CategoryBulkUploadModal
+        open={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={fetchCategories}
+      />
 
       {/* Delete Confirmation Modal */}
       <AnimatePresence>

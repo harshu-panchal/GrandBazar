@@ -16,7 +16,7 @@ import { buildProductPath, extractObjectIdFromSlugAndId } from '@core/seo/url';
 import { useSeoMeta } from '@core/seo/useSeoMeta';
 import SimilarProductsSection from '../components/product/SimilarProductsSection';
 import OtherSellersSection from '../components/product/OtherSellersSection';
-import { buildProductDetailRows } from '../utils/productInfo';
+import { buildProductDetailRows, isProductNonRefundable } from '../utils/productInfo';
 import LocalizedNamesTable from '../components/shared/LocalizedNamesTable';
 
 const distanceKm = (lat1, lon1, lat2, lon2) => {
@@ -435,6 +435,11 @@ const ProductDetailPage = () => {
                             {product.brand && (
                                 <span className="bg-slate-100 text-slate-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-slate-200">
                                     Brand: {product.brand}
+                                </span>
+                            )}
+                            {isProductNonRefundable(product) && (
+                                <span className="bg-amber-50 text-amber-800 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-amber-200">
+                                    Non-Refundable
                                 </span>
                             )}
                             <div className="flex items-center gap-1 text-orange-500 font-bold bg-orange-50 px-3 py-0.5 rounded-full text-xs">

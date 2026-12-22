@@ -8,6 +8,7 @@ import {
 import { emitNotificationEvent } from "../../modules/notifications/notification.emitter.js";
 import { NOTIFICATION_EVENTS } from "../../modules/notifications/notification.constants.js";
 import { sendVendorWelcomeEmail, sendSellerInviteEmail } from "../emailService.js";
+import { describeSellerConflict } from "../sellerVerificationService.js";
 import SellerInvite from "../../models/sellerInvite.js";
 import { recordAuditLog } from "../auditTrailService.js";
 
@@ -366,31 +367,55 @@ export async function createVendorAccountByAdmin({
   commissionConfig,
   subscriptionPlanId,
 }) {
+  const normalizedEmail = String(email || "").trim().toLowerCase();
+  const normalizedPhone = String(phone || "").trim();
   const existingSeller = await Seller.findOne({
-    $or: [{ email: email.toLowerCase() }, { phone }],
+    $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
   });
 
-  if (existingSeller) {
-    throw new Error("Seller with this email or phone already exists");
+  const canReonboardRejected =
+    existingSeller &&
+    existingSeller.applicationStatus === "rejected" &&
+    existingSeller.accountType !== "staff" &&
+    existingSeller.email === normalizedEmail &&
+    existingSeller.phone === normalizedPhone;
+
+  if (existingSeller && !canReonboardRejected) {
+    throw new Error(describeSellerConflict(existingSeller, normalizedEmail, normalizedPhone));
   }
 
   const generatedPassword = password || Math.random().toString(36).slice(-8) + "@Gb1";
 
-  const seller = await Seller.create({
-    name,
-    email: email.toLowerCase(),
-    phone,
-    password: generatedPassword,
-    accountType: "owner",
-    role: "seller",
-    isVerified: true,
-    isActive: true,
-    applicationStatus: "approved",
-    reviewedAt: new Date(),
-    reviewedBy,
-    // Business model left unset on purpose — the seller picks it themselves
-    // at /seller/choose-model on first login, same as a self-registered one.
-  });
+  let seller;
+  if (canReonboardRejected) {
+    existingSeller.name = name;
+    existingSeller.password = generatedPassword;
+    existingSeller.accountType = "owner";
+    existingSeller.role = "seller";
+    existingSeller.isVerified = true;
+    existingSeller.isActive = true;
+    existingSeller.applicationStatus = "approved";
+    existingSeller.reviewedAt = new Date();
+    existingSeller.reviewedBy = reviewedBy;
+    existingSeller.rejectionReason = undefined;
+    seller = await existingSeller.save();
+  } else {
+    seller = await Seller.create({
+      name,
+      email: normalizedEmail,
+      phone: normalizedPhone,
+      password: generatedPassword,
+      accountType: "owner",
+      role: "seller",
+      isVerified: true,
+      isActive: true,
+      applicationStatus: "approved",
+      reviewedAt: new Date(),
+      reviewedBy,
+      // Business model left unset on purpose — the seller picks it themselves
+      // at /seller/choose-model on first login, same as a self-registered one.
+    });
+  }
 
   if (seller && subscriptionPlanId) {
     try {
@@ -691,9 +716,11 @@ export async function inviteSellerByAdmin({ email, phone = "", invitedBy }) {
     throw err;
   }
 
-  const existingSeller = await Seller.findOne({ email: normalizedEmail }).select("_id").lean();
-  if (existingSeller) {
-    const err = new Error("A seller account with this email already exists");
+  const existingSeller = await Seller.findOne({ email: normalizedEmail })
+    .select("_id applicationStatus accountType email phone")
+    .lean();
+  if (existingSeller && existingSeller.applicationStatus !== "rejected") {
+    const err = new Error(describeSellerConflict(existingSeller, normalizedEmail, ""));
     err.statusCode = 409;
     throw err;
   }

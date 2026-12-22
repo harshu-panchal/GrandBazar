@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useAuth } from "@core/context/AuthContext";
 import { createPortal } from "react-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
@@ -16,7 +15,9 @@ import {
   Image,
   Filter,
   Percent,
+  FileSpreadsheet,
 } from "lucide-react";
+import CategoryBulkUploadModal from "../../components/CategoryBulkUploadModal";
 import {
   BulkRatesModal,
   EditableCell,
@@ -38,15 +39,6 @@ const makeSlug = (value) =>
     .replace(/-+/g, "-");
 
 const Level2Categories = () => {
-  const { user } = useAuth();
-  // `role`/user.role is the literal 'admin' app-section role for every
-  // admin-panel login (owner or staff) — adminRole carries the real Admin
-  // document role, which is where "superadmin" actually shows up.
-  const effectiveRole = user?.adminRole ?? user?.role;
-  const isSuperAdmin =
-    effectiveRole === "superadmin" ||
-    effectiveRole === "SUPER_ADMIN";
-
   const [categories, setCategories] = useState([]);
   const [headerCategories, setHeaderCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -62,6 +54,7 @@ const Level2Categories = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [selectedItems, setSelectedItems] = useState([]);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const { saveInlineCharge, toggleStatus, statusUpdatingIds, bulkUpdate } =
     useCategoryRateActions(setCategories);
 
@@ -132,9 +125,10 @@ const Level2Categories = () => {
 
   const filteredCategories = useMemo(() => {
     const filtered = categories.filter((cat) => {
-      const matchesSearch = cat.name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      const q = searchTerm.toLowerCase();
+      const matchesSearch =
+        cat.name.toLowerCase().includes(q) ||
+        String(cat.code || "").toLowerCase().includes(q);
       const matchesHeader =
         filterHeader === "all" ||
         (cat.parentId && cat.parentId._id === filterHeader) ||
@@ -368,12 +362,20 @@ const Level2Categories = () => {
             Manage secondary categories linked to headers
           </p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
-          <Plus className="w-5 h-5" />
-          Add New Category
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsBulkUploadOpen(true)}
+            className="flex items-center gap-2 border border-gray-300 bg-white text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors">
+            <FileSpreadsheet className="w-5 h-5" />
+            Bulk Upload
+          </button>
+          <button
+            onClick={openAddModal}
+            className="flex items-center gap-2 bg-brand-600 text-white px-4 py-2 rounded-lg hover:bg-brand-700 transition-colors">
+            <Plus className="w-5 h-5" />
+            Add New Category
+          </button>
+        </div>
       </div>
 
       <Card className="border-none shadow-sm">
@@ -386,7 +388,7 @@ const Level2Categories = () => {
               Edit Rates ({selectedItems.length})
             </button>
           )}
-          {isSuperAdmin && selectedItems.length > 0 && (
+          {selectedItems.length > 0 && (
             <button
               onClick={handleBulkDelete}
               className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium">
@@ -453,6 +455,9 @@ const Level2Categories = () => {
                   Image
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  ID
+                </th>
+                <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   Name
                 </th>
                 <th className="text-left py-3 px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider">
@@ -487,13 +492,13 @@ const Level2Categories = () => {
             <tbody className="divide-y divide-gray-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-8 text-gray-500">
+                  <td colSpan="13" className="text-center py-8 text-gray-500">
                     Loading...
                   </td>
                 </tr>
               ) : filteredCategories.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="text-center py-8 text-gray-500">
+                  <td colSpan="13" className="text-center py-8 text-gray-500">
                     No categories found
                   </td>
                 </tr>
@@ -523,6 +528,13 @@ const Level2Categories = () => {
                           <Image className="w-5 h-5 text-gray-400" />
                         )}
                       </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs text-gray-600">
+                      {cat.code ? (
+                        <span className="px-2 py-0.5 rounded bg-gray-100 border border-gray-200 font-semibold text-gray-800">
+                          {cat.code}
+                        </span>
+                      ) : "—"}
                     </td>
                     <td className="py-3 px-4 font-medium text-gray-900">
                       {cat.name}
@@ -598,18 +610,16 @@ const Level2Categories = () => {
                         className="p-1 text-gray-500 hover:text-brand-600 transition-colors">
                         <Edit className="w-5 h-5" />
                       </button>
-                      {isSuperAdmin && (
-                        <button
-                          onClick={() => {
-                            setDeleteTarget(cat);
-                            setIsDeleteModalOpen(true);
-                          }}
-                          className="p-1 text-gray-500 hover:text-red-600 transition-colors"
-                          title="Delete Category"
-                        >
-                          <Trash className="w-5 h-5" />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => {
+                          setDeleteTarget(cat);
+                          setIsDeleteModalOpen(true);
+                        }}
+                        className="p-1 text-gray-500 hover:text-red-600 transition-colors"
+                        title="Delete Category"
+                      >
+                        <Trash className="w-5 h-5" />
+                      </button>
                       </div>
                     </td>
                   </tr>
@@ -969,6 +979,12 @@ const Level2Categories = () => {
         </AnimatePresence>,
         document.body,
       )}
+
+      <CategoryBulkUploadModal
+        open={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={fetchCategories}
+      />
 
       {/* Delete Confirmation Modal */}
       {createPortal(

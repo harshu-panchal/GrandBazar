@@ -665,7 +665,7 @@ export const getProducts = async (req, res) => {
       // Resolve names in parallel via cache-backed service
       const [categoryDocs, sellerDocs] = await Promise.all([
         categoryIdSet.size
-          ? Category.find({ _id: { $in: [...categoryIdSet] } }).select("name").lean()
+          ? Category.find({ _id: { $in: [...categoryIdSet] } }).select("name returnEligible").lean()
           : [],
         sellerIdSet.size
           ? Store.find({ _id: { $in: [...sellerIdSet] } }).select("shopName").lean()
@@ -673,7 +673,11 @@ export const getProducts = async (req, res) => {
       ]);
 
       const nameMap = {};
-      for (const c of categoryDocs) nameMap[String(c._id)] = c.name ?? null;
+      const categoryReturnMap = {};
+      for (const c of categoryDocs) {
+        nameMap[String(c._id)] = c.name ?? null;
+        categoryReturnMap[String(c._id)] = c.returnEligible !== false;
+      }
       for (const s of sellerDocs) nameMap[String(s._id)] = s.shopName ?? null;
 
       // Enrich products to match the shape previously returned by .populate()
@@ -686,7 +690,11 @@ export const getProducts = async (req, res) => {
             ? { _id: p.headerId, name: nameMap[String(p.headerId)] ?? null }
             : null,
           categoryId: p.categoryId
-            ? { _id: p.categoryId, name: nameMap[String(p.categoryId)] ?? null }
+            ? {
+                _id: p.categoryId,
+                name: nameMap[String(p.categoryId)] ?? null,
+                returnEligible: categoryReturnMap[String(p.categoryId)] !== false,
+              }
             : null,
           subcategoryId: p.subcategoryId
             ? { _id: p.subcategoryId, name: nameMap[String(p.subcategoryId)] ?? null }
@@ -2143,7 +2151,7 @@ export const getProductById = async (req, res) => {
             "name slug description sku price salePrice customerPrice customerSalePrice stock lowStockAlert brand weight unit netQuantity barcode hsnCode foodType searchSynonyms localizedNames productDisclaimer mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured isSignatureProduct isPreorderEligible preorderExpectedDate displayOrder variants addons applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule commissionOverrideReason commissionEffectiveFrom packagingCharge minOrderQuantity maxOrderQuantity variableWeight gstStatus gstSlabOverride isTaxInclusive legal preparationTimeMinutes dimensions returnPolicy handlingFlags deliveryOptions relatedProducts marketingFlag catalogProductId createdAt",
           )
           .populate("headerId", "name")
-          .populate("categoryId", "name")
+          .populate("categoryId", "name returnEligible")
           .populate("subcategoryId", "name")
           .populate("sellerId", "shopName")
           .lean(),
@@ -2317,7 +2325,7 @@ export const getModerationProducts = async (req, res) => {
             "name slug description sku price salePrice customerPrice customerSalePrice stock lowStockAlert brand weight unit netQuantity barcode hsnCode foodType searchSynonyms localizedNames productDisclaimer mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured isSignatureProduct isPreorderEligible preorderExpectedDate displayOrder variants applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule commissionOverrideReason commissionEffectiveFrom packagingCharge minOrderQuantity maxOrderQuantity variableWeight gstStatus gstSlabOverride isTaxInclusive legal preparationTimeMinutes dimensions returnPolicy handlingFlags deliveryOptions relatedProducts marketingFlag catalogProductId createdAt",
           )
           .populate("headerId", "name")
-          .populate("categoryId", "name")
+          .populate("categoryId", "name returnEligible")
           .populate("subcategoryId", "name")
           .populate("sellerId", "shopName name")
           .populate("approvalReviewedBy", "name email")

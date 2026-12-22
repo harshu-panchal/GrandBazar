@@ -11,7 +11,7 @@ import {
 } from "../services/preOrderCampaignService.js";
 
 const CART_POPULATE_FIELDS =
-  "name slug price salePrice customerPrice customerSalePrice mainImage stock status headerId categoryId subcategoryId sellerId variants addons weight productDisclaimer isCurrentlyAvailable isPublished isHidden minOrderQuantity maxOrderQuantity preorderExpectedDate";
+  "name slug price salePrice customerPrice customerSalePrice mainImage stock status headerId categoryId subcategoryId sellerId variants addons weight productDisclaimer returnPolicy isCurrentlyAvailable isPublished isHidden minOrderQuantity maxOrderQuantity preorderExpectedDate";
 
 const CUSTOMER_VISIBLE_PRODUCT_MATCH = {
   status: "active",
@@ -95,6 +95,7 @@ async function fetchPopulatedCart(cartId) {
       path: "items.productId",
       select: CART_POPULATE_FIELDS,
       match: CUSTOMER_VISIBLE_PRODUCT_MATCH,
+      populate: { path: "categoryId", select: "name returnEligible" },
     })
     .lean();
 
@@ -112,6 +113,7 @@ export const getCart = async (req, res) => {
       .populate({
         path: "items.productId",
         select: CART_POPULATE_FIELDS,
+        populate: { path: "categoryId", select: "name returnEligible" },
       })
       .lean();
 

@@ -26,6 +26,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import axiosInstance from '@core/api/axios'; // Direct import for uploading images to media upload
 import { getProductImageUrl, handleProductImageError } from '@core/utils/imageUtils';
 import { BulkRatesModal, EditableCell, parsePercent } from "../components/RateControls";
+import CatalogBulkUploadModal from "../components/CatalogBulkUploadModal";
+import { FileSpreadsheet } from "lucide-react";
 import UnifiedProductForm from "@shared/components/product-form/UnifiedProductForm";
 import { productPayload } from "@shared/components/product-form/productFormModel";
 
@@ -93,6 +95,7 @@ const CatalogManagement = () => {
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBulkUploadOpen, setIsBulkUploadOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
@@ -560,13 +563,22 @@ const CatalogManagement = () => {
             Create standard catalog items that sellers can pick, price, and sell.
           </p>
         </div>
-        <button
-          onClick={() => openModal(null)}
-          className="flex items-center gap-2 bg-black text-white px-4 py-2.5 rounded-lg hover:bg-brand-700 transition-colors text-sm font-semibold"
-        >
-          <HiOutlinePlus className="h-5 w-5" />
-          Create Catalog Item
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setIsBulkUploadOpen(true)}
+            className="flex items-center gap-2 border border-slate-300 bg-white text-slate-800 px-4 py-2.5 rounded-lg hover:bg-slate-50 transition-colors text-sm font-semibold"
+          >
+            <FileSpreadsheet className="h-5 w-5" />
+            Bulk Excel Upload
+          </button>
+          <button
+            onClick={() => openModal(null)}
+            className="flex items-center gap-2 bg-black text-white px-4 py-2.5 rounded-lg hover:bg-brand-700 transition-colors text-sm font-semibold"
+          >
+            <HiOutlinePlus className="h-5 w-5" />
+            Create Catalog Item
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Section */}
@@ -776,6 +788,12 @@ const CatalogManagement = () => {
         gst={false}
         onClose={() => setIsBulkModalOpen(false)}
         onSubmit={handleBulkRatesSubmit}
+      />
+
+      <CatalogBulkUploadModal
+        open={isBulkUploadOpen}
+        onClose={() => setIsBulkUploadOpen(false)}
+        onSuccess={() => fetchCatalog(1)}
       />
 
       {/* Main Creation/Edit Modal */}
