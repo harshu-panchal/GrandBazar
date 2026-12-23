@@ -34,14 +34,14 @@ export const getCatalogBundle = async (req, res) => {
 
 export const createCatalogBundleHandler = async (req, res) => {
   try {
-    const { name, headerId, subcategoryIds, catalogProductIds, description, isActive } = req.body;
+    const { name, headerId, subcategoryIds, catalogProductIds, childBundleIds, description, isActive } = req.body;
 
     if (!name || !String(name).trim()) {
       return handleResponse(res, 400, "Bundle name is required");
     }
 
     const bundle = await createCatalogBundle({
-      payload: { name, headerId, subcategoryIds, catalogProductIds, description, isActive },
+      payload: { name, headerId, subcategoryIds, catalogProductIds, childBundleIds, description, isActive },
       adminId: req.user.id,
     });
 

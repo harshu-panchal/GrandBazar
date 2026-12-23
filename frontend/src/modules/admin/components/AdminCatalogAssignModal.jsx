@@ -315,6 +315,7 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-slate-800">{bundle.name}</p>
                           <p className="text-[10px] text-slate-500">
+                            {bundle.isComposite ? `Bundle of ${bundle.childBundleCount || bundle.childBundleIds?.length || 0} packs · ` : ''}
                             {bundle.subcategoryNames?.length
                               ? `${bundle.subcategoryNames.slice(0, 3).join(", ")}${bundle.subcategoryNames.length > 3 ? ` +${bundle.subcategoryNames.length - 3}` : ""}`
                               : bundle.headerName} · {bundle.productCount || 0} products

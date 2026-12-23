@@ -29,6 +29,10 @@ const catalogBundleSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Category",
     }],
+    childBundleIds: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CatalogBundle",
+    }],
     catalogProductIds: [{
       type: mongoose.Schema.Types.ObjectId,
       ref: "CatalogProduct",
@@ -54,6 +58,7 @@ const catalogBundleSchema = new mongoose.Schema(
 catalogBundleSchema.index({ headerId: 1, isActive: 1 });
 catalogBundleSchema.index({ headerIds: 1, isActive: 1 });
 catalogBundleSchema.index({ subcategoryIds: 1, isActive: 1 });
+catalogBundleSchema.index({ childBundleIds: 1 });
 
 catalogBundleSchema.pre("save", async function () {
   if (!this.code) {

@@ -4,7 +4,10 @@ const mockCategoryFind = jest.fn();
 const mockCategoryFindOne = jest.fn();
 const mockCatalogBundleFind = jest.fn();
 const mockCatalogBundleFindOne = jest.fn();
+const mockCatalogBundleFindById = jest.fn();
 const mockCatalogBundleCreate = jest.fn();
+const mockCatalogBundleUpdateOne = jest.fn();
+const mockCatalogBundleUpdateMany = jest.fn();
 const mockCatalogBundleFindByIdAndDelete = jest.fn();
 const mockStoreBundleImportFind = jest.fn();
 const mockStoreBundleImportFindOne = jest.fn();
@@ -25,7 +28,10 @@ jest.unstable_mockModule("../app/models/catalogBundle.js", () => ({
   default: {
     find: mockCatalogBundleFind,
     findOne: mockCatalogBundleFindOne,
+    findById: mockCatalogBundleFindById,
     create: mockCatalogBundleCreate,
+    updateOne: mockCatalogBundleUpdateOne,
+    updateMany: mockCatalogBundleUpdateMany,
     findByIdAndDelete: mockCatalogBundleFindByIdAndDelete,
   },
 }));
@@ -71,6 +77,7 @@ jest.unstable_mockModule("../app/services/cacheService.js", () => ({
 const {
   resolveStoreHeaderIds,
   createCatalogBundle,
+  updateCatalogBundle,
   getAvailableBundlesForStore,
   importBundlesForStore,
   deleteCatalogBundle,
@@ -369,5 +376,116 @@ describe("catalogBundleService", () => {
     });
 
     expect(result.imported).toBe(1);
+  });
+
+  it("createCatalogBundle supports creating a bundle of bundles with deduplicated products and categories", async () => {
+    const childDocs = [
+      {
+        _id: "bundle-1",
+        code: "CB0001",
+        name: "Fruits",
+        headerId: "header-1",
+        headerIds: ["header-1"],
+        subcategoryIds: ["sub-1", "sub-2"],
+        catalogProductIds: ["prod-1", "prod-2"],
+        childBundleIds: [],
+        isActive: true,
+      },
+      {
+        _id: "bundle-2",
+        code: "CB0002",
+        name: "Fresh Combos",
+        headerId: "header-2",
+        headerIds: ["header-2"],
+        subcategoryIds: ["sub-2", "sub-3"],
+        catalogProductIds: ["prod-2", "prod-3"],
+        childBundleIds: [],
+        isActive: true,
+      },
+    ];
+
+    mockCatalogBundleFind
+      .mockReturnValueOnce({ lean: jest.fn().mockResolvedValue(childDocs) })
+      .mockReturnValueOnce({ lean: jest.fn().mockResolvedValue(childDocs) });
+
+    mockCatalogProductFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([
+        { _id: "prod-1" },
+        { _id: "prod-2" },
+        { _id: "prod-3" },
+      ]),
+    });
+
+    mockCatalogBundleCreate.mockImplementation(async (doc) => ({
+      ...doc,
+      _id: "bundle-combo",
+      code: "CB0003",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      toObject() {
+        return this;
+      },
+    }));
+
+    const result = await createCatalogBundle({
+      payload: {
+        name: "Master Grocery Pack",
+        description: "Fruits + Fresh Combos",
+        childBundleIds: ["bundle-1", "bundle-2"],
+        isActive: true,
+      },
+      adminId: "admin-1",
+    });
+
+    expect(mockCatalogBundleCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Master Grocery Pack",
+        headerId: "header-1",
+        headerIds: ["header-1", "header-2"],
+        subcategoryIds: ["sub-1", "sub-2", "sub-3"],
+        childBundleIds: ["bundle-1", "bundle-2"],
+        catalogProductIds: ["prod-1", "prod-2", "prod-3"],
+      }),
+    );
+    expect(result.isComposite).toBe(true);
+    expect(result.childBundleCount).toBe(2);
+    expect(result.childBundles).toHaveLength(2);
+    expect(result.productCount).toBe(3);
+  });
+
+  it("rejects nested bundle of bundles when a selected child bundle is itself composite", async () => {
+    mockCatalogBundleFind.mockReturnValueOnce({
+      lean: jest.fn().mockResolvedValue([
+        {
+          _id: "bundle-combo",
+          name: "Existing Combo",
+          childBundleIds: ["bundle-1"],
+          catalogProductIds: ["prod-1"],
+        },
+      ]),
+    });
+
+    await expect(createCatalogBundle({
+      payload: {
+        name: "Nested Combo",
+        childBundleIds: ["bundle-combo"],
+      },
+      adminId: "admin-1",
+    })).rejects.toThrow("Nested bundle of bundles is not supported");
+    expect(mockCatalogBundleCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects updating a bundle to contain itself", async () => {
+    mockCatalogBundleFindById.mockResolvedValue({
+      _id: "bundle-1",
+      name: "Fruits",
+      childBundleIds: [],
+      subcategoryIds: ["sub-1"],
+      catalogProductIds: ["prod-1"],
+    });
+
+    await expect(updateCatalogBundle("bundle-1", {
+      childBundleIds: ["bundle-1"],
+    })).rejects.toThrow("A bundle cannot contain itself");
   });
 });

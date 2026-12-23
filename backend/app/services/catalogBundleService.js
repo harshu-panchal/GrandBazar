@@ -24,6 +24,60 @@ export async function resolveStoreHeaderIds(store) {
   return headers;
 }
 
+function aggregateChildBundles(childBundles = []) {
+  const headerIds = [...new Set(
+    childBundles.flatMap((cb) => (
+      Array.isArray(cb.headerIds) && cb.headerIds.length
+        ? cb.headerIds
+        : cb.headerId
+          ? [cb.headerId]
+          : []
+    )).map(String).filter(Boolean),
+  )];
+  const subcategoryIds = [...new Set(
+    childBundles.flatMap((cb) => cb.subcategoryIds || []).map(String).filter(Boolean),
+  )];
+  const catalogProductIds = [...new Set(
+    childBundles.flatMap((cb) => cb.catalogProductIds || []).map(String).filter(Boolean),
+  )];
+  return { headerIds, subcategoryIds, catalogProductIds };
+}
+
+async function buildChildBundleMap(bundles = []) {
+  const allChildIds = [...new Set(
+    bundles.flatMap((b) => b.childBundleIds || []).map(String).filter(Boolean),
+  )];
+  if (!allChildIds.length) return new Map();
+
+  const childDocs = await CatalogBundle.find({ _id: { $in: allChildIds } }).lean();
+  return new Map((childDocs || []).map((doc) => [String(doc._id), doc]));
+}
+
+async function syncParentBundles(childBundleId) {
+  const query = CatalogBundle.find?.({ childBundleIds: childBundleId });
+  const parents = query && typeof query.lean === "function" ? await query.lean() : [];
+  if (!parents?.length) return;
+
+  for (const parent of parents) {
+    const remainingIds = (parent.childBundleIds || []).map(String);
+    const childDocs = remainingIds.length
+      ? await CatalogBundle.find({ _id: { $in: remainingIds } }).lean()
+      : [];
+    const { headerIds, subcategoryIds, catalogProductIds } = aggregateChildBundles(childDocs);
+    await CatalogBundle.updateOne?.(
+      { _id: parent._id },
+      {
+        $set: {
+          headerId: headerIds[0] || null,
+          headerIds,
+          subcategoryIds,
+          catalogProductIds,
+        },
+      },
+    );
+  }
+}
+
 export async function formatBundleRecord(bundle, options = {}) {
   const rawHeaderIds = Array.isArray(bundle.headerIds) && bundle.headerIds.length
     ? bundle.headerIds
@@ -32,6 +86,7 @@ export async function formatBundleRecord(bundle, options = {}) {
       : [];
   const headerIds = [...new Set(rawHeaderIds.map(String))];
   const subcategoryIds = [...new Set((bundle.subcategoryIds || []).map(String))];
+  const childBundleIds = [...new Set((bundle.childBundleIds || []).map(String))];
 
   const [resolvedHeaderNames, resolvedSubcategoryNames] = await Promise.all([
     Promise.all(headerIds.map((id) => resolveCategoryName(id))),
@@ -45,6 +100,20 @@ export async function formatBundleRecord(bundle, options = {}) {
     _id: id,
     name: resolvedSubcategoryNames[idx] || "Unknown",
   }));
+
+  const childBundles = options.childBundleMap
+    ? childBundleIds
+        .map((id) => options.childBundleMap.get(id))
+        .filter(Boolean)
+        .map((cb) => ({
+          id: String(cb._id),
+          _id: cb._id,
+          code: cb.code || "",
+          name: cb.name,
+          productCount: (cb.catalogProductIds || []).length,
+          isActive: cb.isActive !== false,
+        }))
+    : [];
 
   const productIds = (bundle.catalogProductIds || []).map((id) => String(id));
   let imported = false;
@@ -69,6 +138,10 @@ export async function formatBundleRecord(bundle, options = {}) {
     subcategoryIds,
     subcategoryNames,
     subcategories,
+    childBundleIds,
+    childBundles,
+    childBundleCount: childBundleIds.length,
+    isComposite: childBundleIds.length > 0,
     catalogProductIds: productIds,
     productCount: productIds.length,
     isActive: bundle.isActive !== false,
@@ -108,14 +181,16 @@ export async function listCatalogBundles({ headerId, subcategoryId, isActive, se
   }
 
   const bundles = await CatalogBundle.find(query).sort({ updatedAt: -1 }).lean();
-  return Promise.all(bundles.map((bundle) => formatBundleRecord(bundle)));
+  const childBundleMap = await buildChildBundleMap(bundles);
+  return Promise.all(bundles.map((bundle) => formatBundleRecord(bundle, { childBundleMap })));
 }
 
 export async function getCatalogBundleById(bundleId) {
   const bundle = await CatalogBundle.findById(bundleId).lean();
   if (!bundle) return null;
 
-  const formatted = await formatBundleRecord(bundle);
+  const childBundleMap = await buildChildBundleMap([bundle]);
+  const formatted = await formatBundleRecord(bundle, { childBundleMap });
   const products = await CatalogProduct.find({
     _id: { $in: bundle.catalogProductIds || [] },
   }).lean();
@@ -123,7 +198,48 @@ export async function getCatalogBundleById(bundleId) {
   return { ...formatted, products };
 }
 
-export async function validateBundlePayload({ headerId, subcategoryIds, catalogProductIds }) {
+export async function validateBundlePayload({
+  headerId,
+  subcategoryIds,
+  catalogProductIds,
+  childBundleIds,
+  excludeBundleId,
+}) {
+  const childIds = [...new Set((Array.isArray(childBundleIds) ? childBundleIds : []).map(String).filter(Boolean))];
+  if (childIds.length) {
+    if (excludeBundleId && childIds.includes(String(excludeBundleId))) {
+      throw new Error("A bundle cannot contain itself");
+    }
+
+    const childBundles = await CatalogBundle.find({ _id: { $in: childIds } }).lean();
+    if (childBundles.length !== childIds.length) {
+      throw new Error("One or more selected bundles were not found");
+    }
+
+    const nestedComposite = childBundles.find(
+      (cb) => Array.isArray(cb.childBundleIds) && cb.childBundleIds.length > 0,
+    );
+    if (nestedComposite) {
+      throw new Error("Nested bundle of bundles is not supported; select individual catalog bundles");
+    }
+
+    const { headerIds, subcategoryIds: derivedSubIds, catalogProductIds: aggregatedProductIds } =
+      aggregateChildBundles(childBundles);
+
+    if (!aggregatedProductIds.length) {
+      throw new Error("Selected bundles do not contain any catalog products");
+    }
+
+    const products = await CatalogProduct.find({ _id: { $in: aggregatedProductIds } }).lean();
+    return {
+      headerId: headerIds[0] || null,
+      headerIds,
+      subcategoryIds: derivedSubIds,
+      childBundleIds: childIds,
+      products,
+    };
+  }
+
   const subIds = [...new Set((Array.isArray(subcategoryIds) ? subcategoryIds : []).map(String).filter(Boolean))];
   const ids = [...new Set((Array.isArray(catalogProductIds) ? catalogProductIds : []).map(String).filter(Boolean))];
 
@@ -168,6 +284,7 @@ export async function validateBundlePayload({ headerId, subcategoryIds, catalogP
       headerId: headerIds[0] || null,
       headerIds,
       subcategoryIds: subIds,
+      childBundleIds: [],
       products,
     };
   }
@@ -190,24 +307,27 @@ export async function validateBundlePayload({ headerId, subcategoryIds, catalogP
     headerId: header._id,
     headerIds: [String(header._id)],
     subcategoryIds: derivedSubIds,
+    childBundleIds: [],
     products,
   };
 }
 
 export async function createCatalogBundle({ payload, adminId }) {
-  const { headerId, headerIds, subcategoryIds, products } = await validateBundlePayload(payload);
+  const { headerId, headerIds, subcategoryIds, childBundleIds, products } = await validateBundlePayload(payload);
   const bundle = await CatalogBundle.create({
     name: payload.name.trim(),
     description: payload.description?.trim() || "",
     headerId,
     headerIds,
     subcategoryIds,
+    childBundleIds,
     catalogProductIds: products.map((product) => product._id),
     isActive: payload.isActive !== false,
     createdBy: adminId,
   });
 
-  return formatBundleRecord(bundle.toObject());
+  const childBundleMap = await buildChildBundleMap([bundle.toObject()]);
+  return formatBundleRecord(bundle.toObject(), { childBundleMap });
 }
 
 export async function updateCatalogBundle(bundleId, payload) {
@@ -216,6 +336,9 @@ export async function updateCatalogBundle(bundleId, payload) {
     throw new Error("Catalog bundle not found");
   }
 
+  const childBundleIds = payload.childBundleIds !== undefined
+    ? payload.childBundleIds
+    : (bundle.childBundleIds || []);
   const subcategoryIds = payload.subcategoryIds !== undefined
     ? payload.subcategoryIds
     : (bundle.subcategoryIds || []);
@@ -228,6 +351,8 @@ export async function updateCatalogBundle(bundleId, payload) {
     headerId,
     subcategoryIds,
     catalogProductIds,
+    childBundleIds,
+    excludeBundleId: bundleId,
   });
 
   if (payload.name !== undefined) bundle.name = String(payload.name).trim();
@@ -235,13 +360,19 @@ export async function updateCatalogBundle(bundleId, payload) {
   bundle.headerId = validated.headerId;
   bundle.headerIds = validated.headerIds;
   bundle.subcategoryIds = validated.subcategoryIds;
-  if (payload.catalogProductIds !== undefined) {
+  bundle.childBundleIds = validated.childBundleIds;
+  if (payload.catalogProductIds !== undefined || validated.childBundleIds.length) {
     bundle.catalogProductIds = validated.products.map((p) => p._id);
   }
   if (payload.isActive !== undefined) bundle.isActive = payload.isActive !== false;
 
   await bundle.save();
-  return formatBundleRecord(bundle.toObject());
+  if (!validated.childBundleIds.length) {
+    await syncParentBundles(bundle._id);
+  }
+  const plain = bundle.toObject();
+  const childBundleMap = await buildChildBundleMap([plain]);
+  return formatBundleRecord(plain, { childBundleMap });
 }
 
 export async function deleteCatalogBundle(bundleId) {
@@ -254,6 +385,35 @@ export async function deleteCatalogBundle(bundleId) {
   // remove tracking records that reference the catalog bundle that no longer
   // exists.
   await StoreBundleImport.deleteMany({ bundleId: bundle._id });
+
+  const parentQuery = CatalogBundle.find?.({ childBundleIds: bundle._id });
+  const parents = parentQuery && typeof parentQuery.lean === "function" ? await parentQuery.lean() : [];
+  if (parents?.length) {
+    await CatalogBundle.updateMany?.(
+      { childBundleIds: bundle._id },
+      { $pull: { childBundleIds: bundle._id } },
+    );
+    for (const parent of parents) {
+      const remainingIds = (parent.childBundleIds || [])
+        .map(String)
+        .filter((id) => id !== String(bundle._id));
+      const childDocs = remainingIds.length
+        ? await CatalogBundle.find({ _id: { $in: remainingIds } }).lean()
+        : [];
+      const { headerIds, subcategoryIds, catalogProductIds } = aggregateChildBundles(childDocs);
+      await CatalogBundle.updateOne?.(
+        { _id: parent._id },
+        {
+          $set: {
+            headerId: headerIds[0] || null,
+            headerIds,
+            subcategoryIds,
+            catalogProductIds,
+          },
+        },
+      );
+    }
+  }
 
   return {
     id: String(bundle._id),
@@ -285,8 +445,9 @@ export async function getAvailableBundlesForStore(storeId) {
   const importRecords = await StoreBundleImport.find({ storeId }).lean();
   const importedBundleIds = new Set(importRecords.map((record) => String(record.bundleId)));
 
+  const childBundleMap = await buildChildBundleMap(bundles);
   const formatted = await Promise.all(
-    bundles.map((bundle) => formatBundleRecord(bundle, { storeId })),
+    bundles.map((bundle) => formatBundleRecord(bundle, { storeId, childBundleMap })),
   );
 
   return {
