@@ -282,7 +282,11 @@ const CustomerAuth = () => {
     }, [navigate, showOtp]);
 
     const handlePhoneChange = (e) => {
-        const val = e.target.value.replace(/\D/g, '');
+        let val = e.target.value.replace(/\D/g, '');
+        if (val.length > 10 && val.startsWith('91')) {
+            val = val.slice(2);
+        }
+        val = val.slice(0, 10);
         if (val.length > 0 && !/^[6-9]/.test(val)) {
             toast.error('Indian mobile numbers must start with 6, 7, 8, or 9');
             return;
@@ -678,7 +682,6 @@ const CustomerAuth = () => {
                                             <input
                                                 required
                                                 name="phone"
-                                                maxLength={10}
                                                 placeholder="Mobile Number"
                                                 value={formData.phone}
                                                 className="w-full bg-gray-50 border border-gray-105 rounded-2xl pl-20 pr-4 py-4 text-sm font-bold text-gray-805 outline-none focus:bg-white transition-all"

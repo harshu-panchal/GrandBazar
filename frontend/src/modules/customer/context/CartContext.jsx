@@ -383,6 +383,7 @@ export const CartProvider = ({ children }) => {
       } catch (error) {
         pendingRequestsRef.current -= 1;
         console.error("Error updating quantity on backend", error);
+        toast.error(error?.response?.data?.message || "Could not update quantity");
         if (pendingRequestsRef.current === 0) {
           await fetchCart();
         }

@@ -3,6 +3,7 @@ import {
   verifyToken,
   allowRoles,
   checkAnyAdminPermission,
+  checkSubSellerPermission,
 } from "../middleware/authMiddleware.js";
 import {
   listSettlementsHandler,
@@ -31,8 +32,8 @@ const router = express.Router();
 router.post("/webhooks/razorpay/payout", razorpayPayoutWebhookHandler);
 
 // Seller: own settlements (store-scoped server-side).
-router.get("/seller/mine", verifyToken, allowRoles("seller"), listSellerSettlementsHandler);
-router.get("/seller/:orderId/invoice", verifyToken, allowRoles("seller"), getSellerSettlementInvoiceHandler);
+router.get("/seller/mine", verifyToken, allowRoles("seller"), checkSubSellerPermission("withdrawals", "read"), listSellerSettlementsHandler);
+router.get("/seller/:orderId/invoice", verifyToken, allowRoles("seller"), checkSubSellerPermission("withdrawals", "read"), getSellerSettlementInvoiceHandler);
 
 // Everything else is Admin/Finance only (SEC-01). "accountant"/"seller_payments"
 // are the existing finance permission keys.

@@ -1,7 +1,13 @@
 import Joi from "joi";
 
 export const sendSignupOtpSchema = Joi.object({
-  name: Joi.string().trim().min(2).max(80).required(),
+  name: Joi.string()
+    .trim()
+    .min(2)
+    .max(80)
+    .pattern(/^[^<>]+$/)
+    .messages({ "string.pattern.base": "Name cannot contain < or > characters" })
+    .required(),
   phone: Joi.string().trim().min(7).max(24).required(),
   email: Joi.string().trim().lowercase().email().allow("", null).optional(),
   agreedToTerms: Joi.boolean().optional(),

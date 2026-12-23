@@ -62,6 +62,12 @@ export function validateCampaignPayload(body, { isSellerCampaign = false, isUpda
     }
   }
 
+  const totalBudget = Number(body.budgetLimit ?? body.limits?.budgetLimit);
+  const dailyBudget = Number(body.dailyLimit ?? body.limits?.dailyLimit);
+  if (Number.isFinite(totalBudget) && totalBudget > 0 && Number.isFinite(dailyBudget) && dailyBudget > totalBudget) {
+    return { valid: false, message: "Daily limit cannot exceed total campaign budget" };
+  }
+
   switch (subtype) {
     case REWARD_SUBTYPE.PRODUCT_CASHBACK:
       if (!hasIds(rules.productIds)) {

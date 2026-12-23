@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AccountLayout from '../components/layout/AccountLayout';
 import { Bell, Package, Truck, Wallet, XCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -29,6 +30,7 @@ function formatTimestamp(value) {
 }
 
 const NotificationsPage = () => {
+    const navigate = useNavigate();
     const [notifications, setNotifications] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -51,14 +53,19 @@ const NotificationsPage = () => {
     }, []);
 
     const handleOpenNotification = async (notification) => {
-        if (notification.isRead) return;
-        setNotifications((current) =>
-            current.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)),
-        );
-        try {
-            await customerApi.markNotificationRead(notification.id);
-        } catch (error) {
-            // Non-fatal — the list still reflects the read state locally.
+        if (!notification.isRead) {
+            setNotifications((current) =>
+                current.map((n) => (n.id === notification.id ? { ...n, isRead: true } : n)),
+            );
+            try {
+                await customerApi.markNotificationRead(notification.id);
+            } catch (error) {
+                // Non-fatal — the list still reflects the read state locally.
+            }
+        }
+        const targetOrderId = notification.data?.orderId || notification.orderId;
+        if (targetOrderId) {
+            navigate(`/orders/${targetOrderId}`);
         }
     };
 

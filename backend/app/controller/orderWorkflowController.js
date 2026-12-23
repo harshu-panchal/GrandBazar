@@ -236,6 +236,12 @@ export const getOrderRoute = async (req, res) => {
 export const requestReturnPickupOtp = async (req, res) => {
   try {
     const { orderId } = req.params;
+    const proofCheck = await Order.findOne(orderMatchQueryFromRouteParam(orderId))
+      .select("returnPickupImages")
+      .lean();
+    if (proofCheck && (!Array.isArray(proofCheck.returnPickupImages) || proofCheck.returnPickupImages.length === 0)) {
+      return handleResponse(res, 400, "Please upload return pickup photo proof before requesting OTP");
+    }
     const result = await generateReturnPickupOtp(orderId);
     if (!result.success) {
       return handleResponse(res, 400, result.error);

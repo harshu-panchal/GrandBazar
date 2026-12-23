@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { PRODUCT_FORM_TABS, createProductFormState, validateProductForm } from "./productFormModel";
+import { PRODUCT_FORM_TABS, createProductFormState, getProductFormErrorsByTab } from "./productFormModel";
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100";
 const Field = ({ label, required, hint, children, className = "" }) => <label className={`block ${className}`}><span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}{required && <b className="text-rose-600"> *</b>}</span>{children}{hint && <small className="mt-1 block text-xs text-slate-500">{hint}</small>}</label>;
@@ -16,7 +16,7 @@ function categoryLevels(tree = []) {
 export default function UnifiedProductForm({ initialData, categories = [], products = [], sellerOptions = [], catalog = false, admin = false, linkedCatalog = false, title = "Add product", onCancel, onSave, saving = false }) {
   const [tab, setTab] = useState("general");
   const [state, setState] = useState(() => createProductFormState(initialData));
-  const [error, setError] = useState("");
+  const [submittedIntent, setSubmittedIntent] = useState(null);
   const set = (field, value) => setState((prev) => ({ ...prev, [field]: value }));
   const setNested = (group, field, value) => setState((prev) => ({ ...prev, [group]: { ...prev[group], [field]: value } }));
   const roots = useMemo(() => categoryLevels(categories), [categories]);
@@ -27,10 +27,21 @@ export default function UnifiedProductForm({ initialData, categories = [], produ
   const locked = linkedCatalog && !admin;
   const completion = [state.name, state.description, state.headerId, state.categoryId, state.subcategoryId, state.foodType, state.unit, state.netQuantity, state.hsnCode, state.gstStatus, state.mainImage || state.mainImageFile, state.returnPolicy].filter(Boolean).length;
 
+  const missingByTab = useMemo(() => getProductFormErrorsByTab(state, { draft: false, catalog, admin }), [state, catalog, admin]);
+  const activeTabErrors = useMemo(() => {
+    if (!submittedIntent) return {};
+    return getProductFormErrorsByTab(state, { draft: submittedIntent === "draft", catalog, admin });
+  }, [submittedIntent, state, catalog, admin]);
+
   const submit = async (intent) => {
-    const validation = validateProductForm(state, { draft: intent === "draft", catalog });
-    if (validation) { setError(validation); return; }
-    setError("");
+    const errorsByTab = getProductFormErrorsByTab(state, { draft: intent === "draft", catalog, admin });
+    const firstErrorTab = PRODUCT_FORM_TABS.find(([id]) => errorsByTab[id]?.length)?.[0];
+    if (firstErrorTab) {
+      setSubmittedIntent(intent);
+      setTab(firstErrorTab);
+      return;
+    }
+    setSubmittedIntent(null);
     await onSave(state, intent);
   };
   const variant = (index, field, value) => set("variants", state.variants.map((item, i) => i === index ? { ...item, [field]: value } : item));
@@ -42,8 +53,12 @@ export default function UnifiedProductForm({ initialData, categories = [], produ
   return <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
     <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div><h2 className="text-xl font-bold text-slate-900">{title}</h2><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Product form v2 · {initialData?._id ? "Edit" : "New"}</p></div><button type="button" onClick={onCancel} className="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100">✕</button></header>
     <div className="grid min-h-[620px] lg:grid-cols-[245px_1fr]">
-      <aside className="border-r border-slate-200 bg-slate-50 p-4"><nav className="space-y-1">{PRODUCT_FORM_TABS.map(([id, label]) => <button key={id} type="button" onClick={() => setTab(id)} className={`w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${tab === id ? "bg-white text-rose-600 shadow-sm" : "text-slate-500 hover:bg-white"}`}>{label}</button>)}</nav><div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-700"><b>Publish checklist</b><div className="mt-2 h-1.5 overflow-hidden rounded bg-rose-100"><i className="block h-full bg-emerald-500" style={{ width: `${completion / 12 * 100}%` }} /></div><span>{completion}/12 core fields</span></div></aside>
-      <main className="max-h-[70vh] overflow-y-auto p-5 md:p-7">{error && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</div>}
+      <aside className="border-r border-slate-200 bg-slate-50 p-4"><nav className="space-y-1">{PRODUCT_FORM_TABS.map(([id, label]) => {
+        const errCount = activeTabErrors[id]?.length || 0;
+        const missingCount = missingByTab[id]?.length || 0;
+        return <button key={id} type="button" onClick={() => setTab(id)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold ${tab === id ? "bg-white text-rose-600 shadow-sm" : "text-slate-500 hover:bg-white"}`}><span>{label}</span>{errCount > 0 ? <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white" title={`${errCount} error(s)`}>{errCount}</span> : missingCount > 0 ? <span className="ml-2 h-2 w-2 rounded-full bg-amber-500" title={`${missingCount} required field(s) missing`} /> : null}</button>;
+      })}</nav><div className="mt-4 rounded-xl bg-rose-50 p-3 text-xs text-rose-700"><b>Publish checklist</b><div className="mt-2 h-1.5 overflow-hidden rounded bg-rose-100"><i className="block h-full bg-emerald-500" style={{ width: `${completion / 12 * 100}%` }} /></div><span>{completion}/12 core fields</span></div></aside>
+      <main className="max-h-[70vh] overflow-y-auto p-5 md:p-7">{activeTabErrors[tab]?.length > 0 && <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-semibold text-rose-700"><ul className="list-disc pl-4 space-y-0.5">{activeTabErrors[tab].map((msg) => <li key={msg}>{msg}</li>)}</ul></div>}
         {tab === "general" && <section className="grid gap-4 md:grid-cols-2">{admin && !catalog && <Field label="Seller / store" required className="md:col-span-2"><Select disabled={Boolean(initialData?._id)} value={state.sellerId} onChange={(e) => set("sellerId", e.target.value)}><option value="">Select seller…</option>{sellerOptions.map((seller) => <option key={idOf(seller)} value={idOf(seller)}>{seller.shopName || seller.storeName || seller.name || seller.email}</option>)}</Select></Field>}<Field label="Product title" required className="md:col-span-2"><textarea className={inputClass} rows={2} value={state.name} disabled={locked} onChange={(e) => set("name", e.target.value)} /></Field><Field label="About this item" required className="md:col-span-2"><textarea className={inputClass} rows={4} value={state.description} disabled={locked} onChange={(e) => set("description", e.target.value)} /></Field><Field label="Brand"><Text value={state.brand} onChange={(e) => set("brand", e.target.value)} /></Field><Field label="Barcode / GTIN"><Text value={state.barcode} onChange={(e) => set("barcode", e.target.value)} /></Field><Field label="Food type" required><Select value={state.foodType} onChange={(e) => set("foodType", e.target.value)}><option value="">Select…</option><option value="veg">Veg</option><option value="non_veg">Non-veg</option><option value="egg">Egg</option><option value="non_food">Not a food item</option></Select></Field><Field label="Packaging charge (₹)"><Text type="number" min="0" value={state.packagingCharge} onChange={(e) => set("packagingCharge", e.target.value)} /></Field><Field label="Product disclaimer" hint="Displayed at checkout; no acknowledgement is required." className="md:col-span-2"><textarea maxLength={1000} className={inputClass} value={state.productDisclaimer} onChange={(e) => set("productDisclaimer", e.target.value)} /></Field></section>}
         {tab === "search" && <section className="space-y-5"><Field label="Synonyms / regional names" hint="Comma-separated spellings customers may search."><Text value={state.searchSynonyms} onChange={(e) => set("searchSynonyms", e.target.value)} /></Field><Field label="Search tags"><Text value={state.tags} onChange={(e) => set("tags", e.target.value)} /></Field><div className="rounded-xl border border-slate-200 p-4"><div className="mb-3 flex items-center justify-between"><b>Names in other languages</b><button type="button" className="text-sm font-semibold text-rose-600" onClick={() => set("localizedNames", [...state.localizedNames, { languageCode: "hi", name: "" }])}>+ Add language</button></div>{state.localizedNames.map((item, index) => <div key={index} className="mb-2 grid grid-cols-[120px_1fr_auto] gap-2"><Text value={item.languageCode} placeholder="hi" onChange={(e) => set("localizedNames", state.localizedNames.map((v, i) => i === index ? { ...v, languageCode: e.target.value } : v))} /><Text value={item.name} placeholder="Localized name" onChange={(e) => set("localizedNames", state.localizedNames.map((v, i) => i === index ? { ...v, name: e.target.value } : v))} /><button type="button" onClick={() => set("localizedNames", state.localizedNames.filter((_, i) => i !== index))}>✕</button></div>)}</div></section>}
         {tab === "price" && <section className="grid gap-4 md:grid-cols-2"><Field label="HSN code" required><Text value={state.hsnCode} onChange={(e) => set("hsnCode", e.target.value)} /></Field><Field label="GST status" required><Select value={state.gstStatus} onChange={(e) => set("gstStatus", e.target.value)}><option value="taxable">Taxable</option><option value="exempt">Exempt</option><option value="nil_rated">Nil-rated</option><option value="non_gst">Non-GST</option></Select></Field><Field label="GST rate"><input type="number" min="0" max="100" step="any" placeholder="Inherit category" value={state.gstSlabOverride} onChange={(e) => set("gstSlabOverride", e.target.value)} className={inputClass} /></Field><div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Prices are tax-exclusive. GST is added by the existing checkout calculation. Unregistered or exempt shops are charged 0%.</div>{admin && <div className="md:col-span-2 rounded-xl border border-slate-200 p-4"><b>Product commission · Admin only</b><div className="mt-3 grid gap-3 md:grid-cols-2"><Check label="Override category commission" checked={state.applyCommission} onChange={(e) => set("applyCommission", e.target.checked)} /><Text type="number" placeholder="Commission value" value={state.adminCommissionValue} onChange={(e) => set("adminCommissionValue", e.target.value)} /><Text placeholder="Reason for override" value={state.commissionOverrideReason} onChange={(e) => set("commissionOverrideReason", e.target.value)} /><Text type="date" value={state.commissionEffectiveFrom} onChange={(e) => set("commissionEffectiveFrom", e.target.value)} /></div></div>}</section>}

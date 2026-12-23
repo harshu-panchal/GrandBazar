@@ -55,6 +55,11 @@ export const SELLER_PERMISSION_MODULES = [
     description: 'Discounts and coupon management',
   },
   {
+    id: 'rewards',
+    label: 'Rewards & Cashback',
+    description: 'Store reward campaigns and analytics',
+  },
+  {
     id: 'analytics',
     label: 'Sales Reports',
     description: 'Analytics and performance metrics',

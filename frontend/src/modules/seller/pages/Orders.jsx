@@ -663,8 +663,10 @@ const Orders = () => {
     );
 
     const matchesView = (order) => {
-        const matchesSearch = order.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            order.customer.name.toLowerCase().includes(searchTerm.toLowerCase());
+        const q = searchTerm.toLowerCase();
+        const matchesSearch = order.id.toLowerCase().includes(q) ||
+            (order.customer?.name || '').toLowerCase().includes(q) ||
+            String(order.customer?.phone || '').toLowerCase().includes(q);
         const statusToMatch = activeTab === 'Out for Delivery'
             ? 'out_for_delivery'
             : activeTab === 'Handed over to logistics'

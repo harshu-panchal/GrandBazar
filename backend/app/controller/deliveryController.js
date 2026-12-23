@@ -56,9 +56,15 @@ export const getDeliveryStats = async (req, res) => {
     try {
         const deliveryBoyId = new mongoose.Types.ObjectId(req.user.id);
 
-        const orders = await Order.find({ deliveryBoy: deliveryBoyId, status: 'delivered' })
-            .select("_id")
-            .lean();
+        const [orders, activeOrdersCount] = await Promise.all([
+            Order.find({ deliveryBoy: deliveryBoyId, status: 'delivered' })
+                .select("_id")
+                .lean(),
+            Order.countDocuments({
+                deliveryBoy: deliveryBoyId,
+                status: { $in: ["assigned", "accepted", "picked_up", "out_for_delivery"] },
+            }),
+        ]);
         const totalDeliveries = orders.length;
 
         // Today's earnings - Using a more robust date check
@@ -90,6 +96,7 @@ export const getDeliveryStats = async (req, res) => {
         return handleResponse(res, 200, "Stats fetched", {
             today: todayEarnings,
             deliveries: totalDeliveries,
+            activeOrders: activeOrdersCount,
             incentives,
             cashCollected
         });

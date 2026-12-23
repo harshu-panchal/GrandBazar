@@ -495,6 +495,8 @@ router.get(
   "/workflow/:orderId/route",
   verifyToken,
   allowRoles("customer", "user", "delivery", "seller", "admin"),
+  resolveActiveStore,
+  checkSubSellerPermission("tracking", "read"),
   requireApprovedSeller,
   getOrderRoute,
 );
@@ -549,6 +551,8 @@ router.put(
   "/reschedule/:orderId/approve",
   verifyToken,
   allowRoles("seller", "admin"),
+  resolveActiveStore,
+  checkSubSellerPermission("scheduling", "write"),
   requireApprovedSeller,
   approveReschedule,
 );
@@ -556,6 +560,8 @@ router.put(
   "/reschedule/:orderId/reject",
   verifyToken,
   allowRoles("seller", "admin"),
+  resolveActiveStore,
+  checkSubSellerPermission("scheduling", "write"),
   requireApprovedSeller,
   rejectReschedule,
 );
@@ -703,6 +709,8 @@ router.get(
   "/:orderId/modifications",
   verifyToken,
   allowRoles("customer", "user", "seller", "admin"),
+  resolveActiveStore,
+  checkSubSellerPermission("adjustments", "read"),
   getOrderModificationHistory,
 );
 

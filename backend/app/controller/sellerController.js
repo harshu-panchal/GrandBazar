@@ -238,6 +238,10 @@ export const requestWithdrawal = async (req, res) => {
     if (!amount || amount <= 0) {
       return handleResponse(res, 400, "Please enter a valid amount");
     }
+    const minWithdrawal = Number(process.env.MIN_WITHDRAWAL_AMOUNT || 100);
+    if (Number(amount) < minWithdrawal) {
+      return handleResponse(res, 400, `Minimum withdrawal amount is ₹${minWithdrawal}`);
+    }
 
     const transactions = await Transaction.find({
       user: { $in: candidateOids },

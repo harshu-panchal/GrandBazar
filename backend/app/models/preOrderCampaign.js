@@ -36,7 +36,7 @@ const preOrderCampaignSchema = new mongoose.Schema(
     description: { type: String, default: "", trim: true },
     status: {
       type: String,
-      enum: ["draft", "active", "sale_started", "completed", "cancelled"],
+      enum: ["draft", "active", "paused", "sale_started", "completed", "cancelled"],
       default: "draft",
       index: true,
     },

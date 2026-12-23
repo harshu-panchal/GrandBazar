@@ -103,6 +103,7 @@ const SubscriptionManagement = React.lazy(() => import("../pages/SubscriptionMan
 const SupportTickets = React.lazy(() => import("../pages/SupportTickets"));
 const ReviewModeration = React.lazy(() => import("../pages/ReviewModeration"));
 const FleetTracking = React.lazy(() => import("../pages/FleetTracking"));
+const FleetRadar = React.lazy(() => import("../pages/FleetRadar"));
 const CouponManagement = React.lazy(() => import("../pages/CouponManagement"));
 const RewardCampaigns = React.lazy(() => import("../pages/RewardCampaigns"));
 const RewardAnalytics = React.lazy(() => import("../pages/RewardAnalytics"));
@@ -249,6 +250,7 @@ const navItems = [
       { label: "Active Drivers", path: "/admin/delivery-boys/active", permission: "delivery.active" },
       { label: "Waiting for Review", path: "/admin/delivery-boys/pending", permission: "delivery.pending" },
       { label: "Track Drivers", path: "/admin/tracking", permission: "delivery.tracking" },
+      { label: "Fleet Radar", path: "/admin/fleet-radar", permission: "delivery.tracking" },
       { label: "Send Money", path: "/admin/delivery-funds", permission: "delivery.funds" },
     ],
   },
@@ -672,6 +674,7 @@ const AdminRoutes = () => {
             <Route path="/delivery-boys/active" element={<ActiveDeliveryBoys />} />
             <Route path="/delivery-boys/pending" element={<PendingDeliveryBoys />} />
             <Route path="/tracking" element={<FleetTracking />} />
+            <Route path="/fleet-radar" element={<FleetRadar />} />
             <Route path="/delivery-funds" element={<DeliveryFunds />} />
           </>
         )}

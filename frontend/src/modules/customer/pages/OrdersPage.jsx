@@ -17,6 +17,7 @@ const OrdersPage = () => {
     const { addToCart } = useCart();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [statusFilter, setStatusFilter] = useState('All');
     const [reorderingId, setReorderingId] = useState('');
 
     const handleReorder = async (e, order) => {
@@ -135,7 +136,30 @@ const OrdersPage = () => {
                         </Link>
                     </div>
                 ) : (
-                    orders.map((order) => {
+                    <>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                        {['All', 'Active', 'Delivered', 'Cancelled'].map((tab) => (
+                            <button
+                                key={tab}
+                                type="button"
+                                onClick={() => setStatusFilter(tab)}
+                                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                                    statusFilter === tab
+                                        ? 'bg-primary text-white'
+                                        : 'bg-white border border-slate-200 text-slate-600'
+                                }`}
+                            >
+                                {tab}
+                            </button>
+                        ))}
+                    </div>
+                    {orders.filter((order) => {
+                        if (statusFilter === 'All') return true;
+                        const st = String(getLegacyStatusFromOrder(order) || '').toLowerCase();
+                        if (statusFilter === 'Delivered') return st === 'delivered';
+                        if (statusFilter === 'Cancelled') return st === 'cancelled';
+                        return st !== 'delivered' && st !== 'cancelled';
+                    }).map((order) => {
                         const legacy = getLegacyStatusFromOrder(order);
                         return (
                         <div
@@ -247,7 +271,8 @@ const OrdersPage = () => {
                             )}
                         </div>
                     );
-                    })
+                    })}
+                    </>
                 )}
             </div>
         </AccountLayout>

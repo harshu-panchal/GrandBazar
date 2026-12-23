@@ -562,7 +562,7 @@ const ActiveSellers = () => {
               type="text"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search by store name, owner, email, phone or location..."
+              placeholder="Search by shop ID, store name, owner, email, phone or location..."
               className="w-full pl-11 pr-4 py-3 bg-slate-50 border-none rounded-2xl text-xs font-semibold outline-none ring-1 ring-transparent focus:ring-primary/20"
             />
           </div>
@@ -697,6 +697,11 @@ const ActiveSellers = () => {
                             {seller.shopName}
                           </button>
                           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                            {seller.code && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                                {seller.code}
+                              </span>
+                            )}
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60">
                               {seller.category || "General"}
                             </span>

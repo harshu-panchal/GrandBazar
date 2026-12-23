@@ -16,7 +16,14 @@ const addressSchema = new mongoose.Schema({
     landmark: String,
     city: String,
     state: String,
-    pincode: String,
+    pincode: {
+        type: String,
+        trim: true,
+        validate: {
+            validator: (v) => !v || /^\d{6}$/.test(String(v).trim()),
+            message: "Pincode must be a valid 6-digit number",
+        },
+    },
     location: {
         lat: Number,
         lng: Number,

@@ -328,6 +328,7 @@ export async function getActiveSellersData({
 
     if (searchRegex) {
       const matchesStore =
+        searchRegex.test(store.code || "") ||
         searchRegex.test(store.shopName || "") ||
         searchRegex.test(store.address || "") ||
         searchRegex.test(store.category || "");
@@ -444,6 +445,7 @@ export async function getActiveSellersData({
     return {
       id: String(store._id),
       _id: store._id,
+      code: store.code || "",
       shopName: store.shopName || "Unnamed Store",
       ownerId: owner._id ? String(owner._id) : "",
       ownerName: owner.name || "Unnamed Owner",

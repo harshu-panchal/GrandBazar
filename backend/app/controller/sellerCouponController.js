@@ -43,6 +43,29 @@ export const createSellerCoupon = async (req, res) => {
             });
         }
 
+        const numDiscount = Number(discountValue);
+        if (!Number.isFinite(numDiscount) || numDiscount <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Discount value must be greater than 0",
+            });
+        }
+        if (discountType === "percentage" && numDiscount > 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Percentage discount cannot exceed 100%",
+            });
+        }
+
+        const parsedFrom = normalizeCouponDateInput(validFrom, "start");
+        const parsedTill = normalizeCouponDateInput(validTill, "end");
+        if (parsedFrom && parsedTill && parsedTill < parsedFrom) {
+            return res.status(400).json({
+                success: false,
+                message: "End date cannot be earlier than start date",
+            });
+        }
+
         const existing = await Coupon.findOne({
             code: normalizedCode,
             sellerId,

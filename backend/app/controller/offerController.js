@@ -3,7 +3,11 @@ import handleResponse from "../utils/helper.js";
 
 export const getPublicOffers = async (req, res) => {
   try {
-    const offers = await Offer.find({ status: "active" })
+    const now = new Date();
+    const offers = await Offer.find({
+      status: "active",
+      $or: [{ validTo: null }, { validTo: { $exists: false } }, { validTo: { $gte: now } }],
+    })
       .sort({ order: 1, createdAt: 1 })
       .populate("categoryIds", "name")
       .lean();

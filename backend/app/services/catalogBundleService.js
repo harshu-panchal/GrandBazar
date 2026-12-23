@@ -42,6 +42,7 @@ export async function formatBundleRecord(bundle, options = {}) {
   return {
     id: String(bundle._id),
     _id: bundle._id,
+    code: bundle.code || "",
     name: bundle.name,
     description: bundle.description || "",
     headerId: bundle.headerId,
@@ -55,13 +56,20 @@ export async function formatBundleRecord(bundle, options = {}) {
   };
 }
 
-export async function listCatalogBundles({ headerId, isActive } = {}) {
+export async function listCatalogBundles({ headerId, isActive, search } = {}) {
   const query = {};
   if (headerId && headerId !== "all") {
     query.headerId = headerId;
   }
   if (isActive !== undefined && isActive !== "all") {
     query.isActive = isActive === true || isActive === "true";
+  }
+  if (search && String(search).trim()) {
+    const term = String(search).trim();
+    query.$or = [
+      { code: { $regex: term, $options: "i" } },
+      { name: { $regex: term, $options: "i" } },
+    ];
   }
 
   const bundles = await CatalogBundle.find(query).sort({ updatedAt: -1 }).lean();

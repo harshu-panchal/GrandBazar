@@ -1,5 +1,13 @@
 import axios from 'axios';
+import { toast } from 'sonner';
 import { resolveApiBaseUrl } from './resolveApiBaseUrl';
+
+if (typeof window !== 'undefined' && !window.__zintoOfflineListenerAttached) {
+    window.__zintoOfflineListenerAttached = true;
+    window.addEventListener('offline', () => {
+        toast.error('You are offline. Check your internet connection.');
+    });
+}
 import { getStoredAuthToken } from '@core/utils/authStorage';
 import { getRoleToken } from '@core/utils/authSession';
 

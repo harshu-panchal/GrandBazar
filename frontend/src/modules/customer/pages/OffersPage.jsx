@@ -118,7 +118,16 @@ const OffersPage = () => {
                         </span>
                       )}
                     </div>
-                    <button className="h-12 w-12 bg-white rounded-full flex items-center justify-center text-primary transform transition-transform group-hover:rotate-[-45deg]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (offer.code) {
+                          navigator.clipboard?.writeText(offer.code).catch(() => {});
+                        }
+                        navigate("/stores");
+                      }}
+                      className="h-12 w-12 bg-white rounded-full flex items-center justify-center text-primary transform transition-transform group-hover:rotate-[-45deg]"
+                    >
                       <ArrowRight size={24} />
                     </button>
                   </div>

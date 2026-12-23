@@ -3,6 +3,7 @@ import CatalogProduct from "../models/catalogProduct.js";
 import Product from "../models/product.js";
 import { handleResponse } from "../utils/helper.js";
 import { slugify } from "../utils/slugify.js";
+import { nextEntityCodes } from "../utils/codeGenerator.js";
 import getPagination from "../utils/pagination.js";
 import { uploadMedia } from "../services/mediaService.js";
 import { resolveCategoryName } from "../services/entityNameCache.js";
@@ -398,6 +399,11 @@ export const createCatalogProductsBulk = async (req, res) => {
       });
     }
 
+    const codes = await nextEntityCodes("catalogProduct", validatedProducts.length);
+    validatedProducts.forEach((doc, i) => {
+      doc.code = codes[i];
+    });
+
     const result = await CatalogProduct.insertMany(validatedProducts);
     return handleResponse(res, 201, `${result.length} catalog products created in bulk`, result);
   } catch (error) {
@@ -456,6 +462,7 @@ export const getCatalogProducts = async (req, res) => {
 
     if (search) {
       query.$or = [
+        { code: { $regex: search, $options: "i" } },
         { name: { $regex: search, $options: "i" } },
         { brand: { $regex: search, $options: "i" } },
         { tags: { $regex: search, $options: "i" } },

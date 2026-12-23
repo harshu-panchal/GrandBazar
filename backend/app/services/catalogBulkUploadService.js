@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import CatalogProduct from "../models/catalogProduct.js";
 import Category from "../models/category.js";
 import { slugify } from "../utils/slugify.js";
+import { nextEntityCodes } from "../utils/codeGenerator.js";
 import {
   normalizeProductFormPayload,
   validateProductFormPayload,
@@ -446,6 +447,11 @@ export async function bulkUploadCatalogProductsFromBuffer(buffer, createdBy) {
     err.errors = errors;
     throw err;
   }
+
+  const codes = await nextEntityCodes("catalogProduct", docsToInsert.length);
+  docsToInsert.forEach((doc, i) => {
+    doc.code = codes[i];
+  });
 
   const inserted = await CatalogProduct.insertMany(docsToInsert);
   return {

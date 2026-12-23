@@ -55,25 +55,62 @@ export function createProductFormState(source = {}) {
   };
 }
 
-export function validateProductForm(state, { draft = false, catalog = false } = {}) {
-  if (!state.name.trim()) return "Product title is required";
-  if (draft) return "";
-  const required = [
-    [state.description, "Description"], [state.headerId, "Main group"], [state.categoryId, "Category"],
-    [state.subcategoryId, "Sub-category"], [state.foodType, "Food type"], [state.unit, "Unit"],
-    [state.netQuantity, "Net quantity"], [state.hsnCode, "HSN code"], [state.gstStatus, "GST status"],
-    [state.mainImage || state.mainImageFile, "Main image"], [state.returnPolicy, "Return policy"],
-  ];
-  const missing = required.find(([value]) => value === "" || value === null || value === undefined);
-  if (missing) return `${missing[1]} is required`;
-  if (!catalog && !state.variants.some((variant) => Number(variant.price) > 0)) return "At least one priced variant is required";
-  if (state.galleryImages.length + state.galleryFiles.length > 6) return "Only six gallery images are allowed";
-  if (state.maxOrderQuantity && Number(state.maxOrderQuantity) < Number(state.minOrderQuantity || 1)) return "Maximum quantity cannot be below minimum quantity";
+export function getProductFormErrorsByTab(state, { draft = false, catalog = false, admin = false } = {}) {
+  const byTab = {};
+  const add = (tab, msg) => {
+    if (!byTab[tab]) byTab[tab] = [];
+    byTab[tab].push(msg);
+  };
+
+  if (admin && !catalog && !state.sellerId) add("general", "Seller / store is required");
+  if (!String(state.name || "").trim()) add("general", "Product title is required");
+  if (draft) return byTab;
+
+  if (!String(state.description || "").trim()) add("general", "Description is required");
+  if (!state.foodType) add("general", "Food type is required");
+
+  if (!String(state.hsnCode || "").trim()) add("price", "HSN code is required");
+  if (!state.gstStatus) add("price", "GST status is required");
+
+  if (!state.unit) add("stock", "Unit is required");
+  if (!(Number(state.netQuantity) > 0)) add("stock", "Net quantity must be greater than zero");
+  if (state.maxOrderQuantity && Number(state.maxOrderQuantity) < Number(state.minOrderQuantity || 1)) {
+    add("stock", "Maximum quantity cannot be below minimum quantity");
+  }
+
   const food = ["veg", "non_veg", "egg"].includes(state.foodType);
-  if (food && !state.legal.inheritStoreFssai && !state.legal.fssaiLicenseNumber) return "FSSAI licence is required";
-  if (food && !state.legal.ingredients) return "Ingredients are required";
-  if (food && !state.legal.expiryDate) return "Expiry or best-before date is required";
-  return "";
+  if (food && !state.legal?.inheritStoreFssai && !String(state.legal?.fssaiLicenseNumber || "").trim()) {
+    add("legal", "FSSAI licence is required");
+  }
+  if (food && !String(state.legal?.ingredients || "").trim()) add("legal", "Ingredients are required");
+  if (food && !state.legal?.expiryDate) add("legal", "Expiry or best-before date is required");
+  if (!String(state.legal?.countryOfOrigin || "").trim()) add("legal", "Country of origin is required");
+
+  if (state.preparationTimeMinutes === "" || state.preparationTimeMinutes === null || !(Number(state.preparationTimeMinutes) >= 0)) {
+    add("delivery", "Preparation time is required");
+  }
+  if (!state.returnPolicy) add("delivery", "Return policy is required");
+
+  if (!catalog && !state.variants?.some((variant) => Number(variant.price) > 0)) {
+    add("variants", "At least one priced variant is required");
+  }
+
+  if (!state.headerId) add("groups", "Main group is required");
+  if (!state.categoryId) add("groups", "Category is required");
+  if (!state.subcategoryId) add("groups", "Sub-category is required");
+
+  if (!(state.mainImage || state.mainImageFile)) add("photos", "Main image is required");
+  if ((state.galleryImages?.length || 0) + (state.galleryFiles?.length || 0) > 6) {
+    add("photos", "Only six gallery images are allowed");
+  }
+
+  return byTab;
+}
+
+export function validateProductForm(state, options = {}) {
+  const byTab = getProductFormErrorsByTab(state, options);
+  const firstTab = PRODUCT_FORM_TABS.find(([id]) => byTab[id]?.length)?.[0];
+  return firstTab ? byTab[firstTab][0] : "";
 }
 
 export function productPayload(state, { catalog = false, intent = "publish" } = {}) {

@@ -11,6 +11,7 @@ import {
   HiOutlineTrash,
   HiOutlineInboxStack,
   HiOutlineXMark,
+  HiOutlineMagnifyingGlass,
 } from "react-icons/hi2";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ const CatalogBundleManagement = () => {
   const [editingBundle, setEditingBundle] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
   const [filterHeaderId, setFilterHeaderId] = useState("all");
+  const [bundleSearch, setBundleSearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
 
   const loadHeaders = async () => {
@@ -87,11 +89,23 @@ const CatalogBundleManagement = () => {
     }
   }, [isModalOpen, formData.headerId]);
 
+  const filteredBundles = useMemo(() => {
+    const term = bundleSearch.trim().toLowerCase();
+    if (!term) return bundles;
+    return bundles.filter(
+      (b) =>
+        String(b.name || "").toLowerCase().includes(term) ||
+        String(b.code || "").toLowerCase().includes(term),
+    );
+  }, [bundles, bundleSearch]);
+
   const filteredCatalogProducts = useMemo(() => {
     const term = productSearch.trim().toLowerCase();
     if (!term) return catalogProducts;
-    return catalogProducts.filter((product) =>
-      String(product.name || "").toLowerCase().includes(term),
+    return catalogProducts.filter(
+      (product) =>
+        String(product.name || "").toLowerCase().includes(term) ||
+        String(product.code || "").toLowerCase().includes(term),
     );
   }, [catalogProducts, productSearch]);
 
@@ -192,18 +206,30 @@ const CatalogBundleManagement = () => {
 
       <Card className="border-none shadow-sm ring-1 ring-slate-100 p-4">
         <div className="flex flex-col md:flex-row gap-3 md:items-center md:justify-between">
-          <select
-            value={filterHeaderId}
-            onChange={(e) => setFilterHeaderId(e.target.value)}
-            className="px-4 py-2.5 bg-slate-50 rounded-xl text-xs font-bold text-slate-700 outline-none"
-          >
-            <option value="all">All headers</option>
-            {headers.map((header) => (
-              <option key={header._id || header.id} value={header._id || header.id}>
-                {header.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-col sm:flex-row gap-3 flex-1">
+            <div className="relative flex-1 max-w-sm">
+              <HiOutlineMagnifyingGlass className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={bundleSearch}
+                onChange={(e) => setBundleSearch(e.target.value)}
+                placeholder="Search bundles by ID or name..."
+                className="w-full pl-9 pr-4 py-2.5 bg-slate-50 rounded-xl text-xs font-semibold text-slate-700 outline-none"
+              />
+            </div>
+            <select
+              value={filterHeaderId}
+              onChange={(e) => setFilterHeaderId(e.target.value)}
+              className="px-4 py-2.5 bg-slate-50 rounded-xl text-xs font-bold text-slate-700 outline-none"
+            >
+              <option value="all">All headers</option>
+              {headers.map((header) => (
+                <option key={header._id || header.id} value={header._id || header.id}>
+                  {header.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             onClick={loadBundles}
             className="inline-flex items-center gap-2 px-4 py-2.5 bg-white ring-1 ring-slate-200 rounded-xl text-xs font-bold text-slate-600"
@@ -233,11 +259,18 @@ const CatalogBundleManagement = () => {
                     Loading catalog bundles...
                   </td>
                 </tr>
-              ) : bundles.length ? (
-                bundles.map((bundle) => (
+              ) : filteredBundles.length ? (
+                filteredBundles.map((bundle) => (
                   <tr key={bundle.id || bundle._id} className="hover:bg-slate-50/40">
                     <td className="px-6 py-4">
-                      <p className="text-sm font-bold text-slate-900">{bundle.name}</p>
+                      <div className="flex items-center gap-2">
+                        {bundle.code && (
+                          <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                            {bundle.code}
+                          </span>
+                        )}
+                        <p className="text-sm font-bold text-slate-900">{bundle.name}</p>
+                      </div>
                       <p className="text-xs text-slate-500 mt-1 line-clamp-2">{bundle.description || "No description"}</p>
                     </td>
                     <td className="px-6 py-4 text-sm font-semibold text-slate-700">{bundle.headerName}</td>

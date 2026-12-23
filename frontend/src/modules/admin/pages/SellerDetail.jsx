@@ -1197,7 +1197,19 @@ const SellerDetail = () => {
                                                 Safety Controls
                                             </h5>
                                             <p className="text-[10px] font-bold text-slate-500 leading-relaxed">Suspend this store immediately from the consumer app in case of policy violations.</p>
-                                            <button className="w-full mt-4 py-3 bg-rose-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-200 hover:bg-rose-700 transition-all">
+                                            <button
+                                                type="button"
+                                                onClick={async () => {
+                                                    if (!window.confirm('Suspend this store from the consumer app?')) return;
+                                                    try {
+                                                        await adminApi.updateSellerStoreSetup(id, { isActive: false });
+                                                        toast.success('Store suspended');
+                                                    } catch (err) {
+                                                        toast.error(err?.response?.data?.message || 'Failed to suspend store');
+                                                    }
+                                                }}
+                                                className="w-full mt-4 py-3 bg-rose-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-lg shadow-rose-200 hover:bg-rose-700 transition-all"
+                                            >
                                                 SUSPEND STORE
                                             </button>
                                         </div>

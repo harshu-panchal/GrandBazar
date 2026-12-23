@@ -162,7 +162,12 @@ const categorySchema = new mongoose.Schema(
 function normalizeNonNegativeNumber(value) {
   const num = Number(value);
   if (isNaN(num) || !Number.isFinite(num)) return 0;
-  return Math.max(num, 0);
+  if (num < 0) {
+    const err = new Error("Commission, GST, and fee values must be non-negative");
+    err.statusCode = 400;
+    throw err;
+  }
+  return num;
 }
 
 function getUpdateSet(update) {

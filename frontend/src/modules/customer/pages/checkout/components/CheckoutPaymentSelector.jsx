@@ -43,9 +43,15 @@ const CheckoutPaymentSelector = React.memo(function CheckoutPaymentSelector({
               </div>
             </div>
             <button
+              type="button"
               onClick={onToggleWallet}
+              disabled={Number(walletBalance || 0) <= 0}
               className={`w-12 h-6 rounded-full transition-all duration-300 relative flex items-center px-1 ${
-                useWallet ? "bg-primary" : "bg-slate-200"
+                Number(walletBalance || 0) <= 0
+                  ? "bg-slate-200 opacity-50 cursor-not-allowed"
+                  : useWallet
+                  ? "bg-primary"
+                  : "bg-slate-200"
               }`}>
               <motion.div
                 animate={{ x: useWallet ? 24 : 0 }}

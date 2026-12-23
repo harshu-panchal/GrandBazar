@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { slugify } from "../utils/slugify.js";
+import { nextEntityCode } from "../utils/codeGenerator.js";
 import {
   ALL_COMMISSION_FIXED_RULES,
   ALL_COMMISSION_TYPES,
@@ -7,6 +8,13 @@ import {
 
 const storeSchema = new mongoose.Schema(
   {
+    code: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+    },
     ownerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Seller",
@@ -422,6 +430,12 @@ storeSchema.pre("save", function syncStoreCommissionFields() {
     }
   } catch (error) {
     throw error;
+  }
+});
+
+storeSchema.pre("save", async function () {
+  if (!this.code) {
+    this.code = await nextEntityCode("store");
   }
 });
 

@@ -480,7 +480,7 @@ const orderSchema = new mongoose.Schema(
     outForDeliveryAt: Date,
     deliveryRiderStep: {
       type: Number,
-      min: 1,
+      min: 0,
       max: 4,
     },
     timeSlot: {

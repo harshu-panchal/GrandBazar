@@ -291,6 +291,10 @@ function validateItems(order, items, config) {
     seen.add(id);
 
     const reason = ALL_COMPLAINT_REASONS.includes(raw.reason) ? raw.reason : "other";
+    const reasonText = String(raw.reasonText || "").trim();
+    if (reason === "other" && !reasonText) {
+      throw httpError("Please describe the issue when selecting 'Other'", 400);
+    }
     const photos = Array.isArray(raw.photos) ? raw.photos.filter(Boolean).map(String) : [];
     if (photos.length > config.maxPhotosPerItem) {
       throw httpError(`At most ${config.maxPhotosPerItem} photos per product`, 400);

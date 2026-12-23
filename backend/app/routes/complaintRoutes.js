@@ -3,6 +3,7 @@ import {
   verifyToken,
   allowRoles,
   checkAdminPermission,
+  checkSubSellerPermission,
 } from "../middleware/authMiddleware.js";
 import {
   raiseComplaintHandler,
@@ -53,12 +54,13 @@ router.get(
 );
 
 // ---- Seller: own-store complaints (scoped server-side) --------------------
-router.get("/seller/mine", verifyToken, allowRoles("seller"), listSellerComplaintsHandler);
-router.get("/seller/:complaintId", verifyToken, allowRoles("seller"), getSellerComplaintHandler);
+router.get("/seller/mine", verifyToken, allowRoles("seller"), checkSubSellerPermission("disputes", "read"), listSellerComplaintsHandler);
+router.get("/seller/:complaintId", verifyToken, allowRoles("seller"), checkSubSellerPermission("disputes", "read"), getSellerComplaintHandler);
 router.post(
   "/:complaintId/seller-decision",
   verifyToken,
   allowRoles("seller"),
+  checkSubSellerPermission("disputes", "write"),
   sellerDecisionHandler,
 );
 

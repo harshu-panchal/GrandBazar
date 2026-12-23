@@ -29,6 +29,9 @@ export async function publishProductPricing({
   if (!Number.isFinite(parsedStock) || parsedStock < 0) {
     throw new Error("Stock must be 0 or greater");
   }
+  if (parsedSalePrice > parsedPrice) {
+    throw new Error("Sale price cannot exceed MRP");
+  }
 
   await assertCanPublishProduct(storeId, 1);
   // No-op unless admin has switched Setting.freeTierEnforcementMode to

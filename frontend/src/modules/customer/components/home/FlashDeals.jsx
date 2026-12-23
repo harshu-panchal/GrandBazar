@@ -1,8 +1,11 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Timer, Zap, ArrowRight } from 'lucide-react';
 import ProductCard from '../shared/ProductCard';
 
-const FlashDeals = ({ products }) => {
+const FlashDeals = ({ products = [] }) => {
+    const navigate = useNavigate();
+    if (!Array.isArray(products) || products.length === 0) return null;
     return (
         <section className="py-12 bg-slate-50 relative overflow-hidden">
             {/* Background Decoration */}
@@ -28,7 +31,11 @@ const FlashDeals = ({ products }) => {
                         </div>
                     </div>
 
-                    <button className="flex items-center gap-2 bg-slate-900 text-white px-8 py-4 rounded-2xl font-bold hover:bg-black transition-all hover:shadow-xl active:scale-95 group">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/offers')}
+                        className="flex items-center gap-2 bg-slate-900 text-white px-8 py-4 rounded-2xl font-bold hover:bg-black transition-all hover:shadow-xl active:scale-95 group"
+                    >
                         View All Deals <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
                     </button>
                 </div>

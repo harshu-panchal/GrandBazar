@@ -1,27 +1,35 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import Card from '@shared/components/ui/Card';
-import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
+import PageHeader from '@shared/components/ui/PageHeader';
+import { DashCard, KpiGrid, KpiCell } from '@shared/components/dashboard/common';
 import { adminApi } from '../services/adminApi';
 import { toast } from 'sonner';
 import {
+    Package,
+    CheckCircle2,
+    AlertTriangle,
+    PackageX,
+    Search,
+    SlidersHorizontal,
+    Tag,
+    Pencil,
+    Trash2,
+    Check,
+    X,
+    Layers,
+    Loader2,
+} from 'lucide-react';
+import {
     HiOutlinePlus,
     HiOutlineCube,
-    HiOutlineMagnifyingGlass,
-    HiOutlineFunnel,
     HiOutlineTrash,
-    HiOutlinePencilSquare,
     HiOutlinePhoto,
-    HiOutlineArchiveBox,
-    HiOutlineTag,
     HiOutlineArrowPath,
     HiOutlineXMark,
     HiOutlineChevronRight,
-    HiOutlineCheckCircle,
     HiOutlineExclamationCircle,
     HiOutlineFolderOpen,
-    HiOutlineSwatch,
     HiOutlineSquaresPlus,
     HiOutlineArrowTrendingUp
 } from 'react-icons/hi2';
@@ -763,92 +771,109 @@ const ProductManagement = () => {
     };
 
     return (
-        <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-2 duration-700 pb-16">
-            {/* Page Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <h1 className="ds-h1 flex items-center gap-2">
-                        Product List
-                        <Badge variant="primary" className="text-[9px] px-1.5 py-0 font-bold tracking-wider uppercase">Live</Badge>
-                    </h1>
-                    <p className="ds-description mt-0.5">Track your items, prices, and how many are left in stock.</p>
-                </div>
-                <button
-                    type="button"
-                    onClick={() => openModal(null)}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 transition-colors shadow-sm"
-                >
-                    <HiOutlinePlus className="h-5 w-5" />
-                    Add Product
-                </button>
-            </div>
+        <div className="flex flex-col gap-3 pb-10">
+            <PageHeader
+                className="!mb-0"
+                title="Product List"
+                description="Track your items, prices, and how many are left in stock."
+                badge={
+                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Live
+                    </span>
+                }
+            />
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                    { label: 'All Items', val: stats.total, icon: HiOutlineCube, color: 'text-brand-600', bg: 'bg-brand-50' },
-                    { label: 'Active Items', val: stats.active, icon: HiOutlineCheckCircle, color: 'text-brand-600', bg: 'bg-brand-50' },
-                    { label: 'Low Stock', val: stats.lowStock, icon: HiOutlineExclamationCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
-                    { label: 'Out of Stock', val: stats.outOfStock, icon: HiOutlineArchiveBox, color: 'text-rose-600', bg: 'bg-rose-50' }
-                ].map((stat, i) => (
-                    <StatCard key={i} label={stat.label} value={stat.val} icon={stat.icon} color={stat.color} bg={stat.bg} />
-                ))}
-            </div>
+            {/* KPI Strip — matches Admin Dashboard KpiGrid */}
+            <KpiGrid className="grid-cols-2 lg:grid-cols-4">
+                <KpiCell
+                    icon={Package}
+                    label="All Items"
+                    value={stats.total}
+                    footnote="in catalog"
+                />
+                <KpiCell
+                    icon={CheckCircle2}
+                    label="Active Items"
+                    value={stats.active}
+                    footnote="live on page"
+                />
+                <KpiCell
+                    icon={AlertTriangle}
+                    label="Low Stock"
+                    value={stats.lowStock}
+                    footnote={stats.lowStock > 0 ? "need restock" : "stock healthy"}
+                    warn={stats.lowStock > 0}
+                />
+                <KpiCell
+                    icon={PackageX}
+                    label="Out of Stock"
+                    value={stats.outOfStock}
+                    footnote={stats.outOfStock > 0 ? "unavailable" : "all stocked"}
+                    warn={stats.outOfStock > 0}
+                />
+            </KpiGrid>
 
             {isApprovalRequired && (
-                <Card className="border-none shadow-sm ring-1 ring-slate-100 p-3 bg-white/60 backdrop-blur-xl">
-                    <div className="flex flex-wrap gap-2">
-                        {[
-                            { key: 'all', label: 'All', count: moderationCounts.all },
-                            { key: 'approved', label: 'Approved', count: moderationCounts.approved },
-                            { key: 'pending', label: 'Pending Approval', count: moderationCounts.pending },
-                            { key: 'rejected', label: 'Rejected', count: moderationCounts.rejected },
-                        ].map((item) => (
-                            <button
-                                key={item.key}
-                                type="button"
-                                onClick={() => setFilterApprovalStatus(item.key)}
-                                className={cn(
-                                    "rounded-xl px-4 py-2 text-xs font-bold transition-all",
-                                    filterApprovalStatus === item.key
-                                        ? "bg-slate-900 text-white"
-                                        : "bg-white ring-1 ring-slate-200 text-slate-600 hover:bg-slate-50"
-                                )}
-                            >
-                                {item.label} ({item.count})
-                            </button>
-                        ))}
-                    </div>
-                </Card>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                    {[
+                        { key: 'all', label: 'All', count: moderationCounts.all },
+                        { key: 'approved', label: 'Approved', count: moderationCounts.approved },
+                        { key: 'pending', label: 'Pending Approval', count: moderationCounts.pending },
+                        { key: 'rejected', label: 'Rejected', count: moderationCounts.rejected },
+                    ].map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setFilterApprovalStatus(item.key)}
+                            className={cn(
+                                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+                                filterApprovalStatus === item.key
+                                    ? "bg-slate-900 text-white"
+                                    : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                            )}
+                        >
+                            {item.label} ({item.count})
+                        </button>
+                    ))}
+                </div>
             )}
 
-            {/* Toolbox */}
-            <Card className="border-none shadow-sm ring-1 ring-slate-100 p-3 bg-white/60 backdrop-blur-xl">
-                <div className="flex flex-col lg:flex-row gap-3 items-center">
-                    {selectedIds.length > 0 && (
+            {/* Catalog Inventory Panel */}
+            <DashCard
+                title="Catalog Inventory"
+                subtitle={`${total} ${total === 1 ? 'item' : 'items'} total`}
+                headerAction={
+                    selectedIds.length > 0 ? (
                         <button
+                            type="button"
                             onClick={() => setIsBulkModalOpen(true)}
-                            className="w-full lg:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-all whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors whitespace-nowrap"
                         >
-                            <HiOutlineTag className="h-4 w-4" />
+                            <Tag className="h-3.5 w-3.5" />
                             Edit Rates ({selectedIds.length})
                         </button>
-                    )}
-                    <div className="relative flex-1 group w-full">
-                        <HiOutlineMagnifyingGlass className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-primary transition-all" />
+                    ) : null
+                }
+                contentClassName="p-0"
+            >
+                {/* Compact Filter Toolbar */}
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2 border-b border-slate-100 px-3 py-2">
+                    <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                         <input
                             type="text"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Search by name, SKU or slug..."
-                            className="w-full pl-10 pr-4 py-2.5 bg-slate-100/50 border-none rounded-xl text-xs font-semibold text-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-primary/5 transition-all outline-none"
+                            placeholder="Search by ID, name, SKU or slug..."
+                            className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs font-medium text-slate-700 placeholder:text-slate-400 outline-none hover:border-slate-300 focus:border-primary focus:ring-2 focus:ring-primary/15"
                         />
                     </div>
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap gap-2 shrink-0 w-full lg:w-auto">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
                         <select
                             value={filterCategory}
                             onChange={(e) => setFilterCategory(e.target.value)}
-                            className="w-full sm:w-auto flex-1 lg:flex-none px-3 sm:px-4 py-2.5 bg-white ring-1 ring-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-primary/5 outline-none appearance-none cursor-pointer truncate"
+                            className="w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 outline-none cursor-pointer hover:border-slate-300 focus:ring-2 focus:ring-primary/20 truncate"
                         >
                             <option value="all">All Categories</option>
                             {categories.map(h => (
@@ -861,28 +886,31 @@ const ProductManagement = () => {
                             ))}
                         </select>
                         <button
+                            type="button"
                             onClick={() => {
                                 const nextStatus = filterStatus === 'all' ? 'active' : filterStatus === 'active' ? 'inactive' : 'all';
                                 setFilterStatus(nextStatus);
                             }}
                             className={cn(
-                                "w-full sm:w-auto flex items-center justify-center space-x-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0",
-                                filterStatus === 'active' ? "bg-emerald-600 text-white shadow-md shadow-emerald-100" :
-                                    filterStatus === 'inactive' ? "bg-amber-500 text-white shadow-md shadow-amber-100" :
-                                        "bg-white ring-1 ring-slate-200 text-slate-700 hover:bg-slate-50"
+                                "w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap",
+                                filterStatus === 'active'
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                    : filterStatus === 'inactive'
+                                        ? "border-amber-200 bg-amber-50 text-amber-700"
+                                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
                             )}
-                            >
-                            <HiOutlineFunnel className="h-4 w-4" />
+                        >
+                            <SlidersHorizontal className="h-3.5 w-3.5" />
                             <span>
-                                {filterStatus === 'active' ? 'ONLY LIVE' :
-                                    filterStatus === 'inactive' ? 'ONLY DRAFT' :
-                                        'SHOW ALL'}
+                                {filterStatus === 'active' ? 'Only Live' :
+                                    filterStatus === 'inactive' ? 'Only Draft' :
+                                        'Show All'}
                             </span>
                         </button>
                         <select
                             value={sortBy}
                             onChange={(e) => setSortBy(e.target.value)}
-                            className="w-full sm:w-auto flex-1 lg:flex-none px-3 sm:px-4 py-2.5 bg-white ring-1 ring-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-primary/5 outline-none appearance-none cursor-pointer truncate"
+                            className="col-span-2 sm:col-span-1 w-full sm:w-auto rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 outline-none cursor-pointer hover:border-slate-300 focus:ring-2 focus:ring-primary/20 truncate"
                         >
                             <option value="newest">Newest first</option>
                             <option value="oldest">Oldest first</option>
@@ -896,29 +924,27 @@ const ProductManagement = () => {
                         </select>
                     </div>
                 </div>
-            </Card>
 
-            {/* Product Table */}
-            <Card className="border-none shadow-xl ring-1 ring-slate-100 overflow-hidden rounded-xl">
+                {/* Product Table */}
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1420px] table-fixed text-left border-collapse">
+                    <table className="w-full min-w-[1320px] table-fixed text-left border-collapse">
                         <colgroup>
                             <col className="w-[3%]" />
-                            <col className="w-[15%]" />
-                            <col className="w-[8%]" />
-                            <col className="w-[7%]" />
-                            <col className="w-[8%]" />
+                            <col className="w-[17%]" />
+                            <col className="w-[9%]" />
                             <col className="w-[8%]" />
                             <col className="w-[8%]" />
-                            <col className="w-[10%]" />
-                            <col className="w-[7%]" />
                             <col className="w-[8%]" />
+                            <col className="w-[8%]" />
+                            <col className="w-[9%]" />
+                            <col className="w-[6%]" />
+                            <col className="w-[6%]" />
                             <col className="w-[9%]" />
                             <col className="w-[9%]" />
                         </colgroup>
                         <thead>
-                            <tr className="bg-slate-50/50 border-b border-slate-100">
-                                <th className="pl-4 pr-0 py-3 text-left">
+                            <tr className="border-b border-slate-100 bg-slate-50/60 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                <th className="pl-3 pr-0 py-2 text-left">
                                     <input
                                         type="checkbox"
                                         className="rounded border-slate-300 text-primary focus:ring-primary"
@@ -927,32 +953,32 @@ const ProductManagement = () => {
                                         onChange={toggleSelectAll}
                                     />
                                 </th>
-                                <th className="px-6 py-3 text-left text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em]">Product</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em]">Seller</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em]">Variant</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">Stock</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em]">Category</th>
-                                <th className="px-6 py-3 text-left text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em]">Subcategory</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">Commission</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">GST</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">Pack</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">Status</th>
-                                <th className="px-4 py-3 text-center text-[10px] font-medium text-slate-500 uppercase tracking-[0.18em] whitespace-nowrap">Actions</th>
+                                <th className="px-3 py-2 text-left">Product</th>
+                                <th className="px-3 py-2 text-left">Seller</th>
+                                <th className="px-3 py-2 text-left">Variant</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">Stock</th>
+                                <th className="px-3 py-2 text-left">Category</th>
+                                <th className="px-3 py-2 text-left">Subcategory</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">Commission</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">GST</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">Pack</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">Status</th>
+                                <th className="px-3 py-2 text-center whitespace-nowrap">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-50">
+                        <tbody className="divide-y divide-slate-100">
                             {isLoading ? (
                                 <tr>
-                                    <td colSpan="12" className="px-6 py-20 text-center">
-                                        <div className="flex flex-col items-center gap-3">
-                                            <HiOutlineArrowPath className="h-8 w-8 text-primary animate-spin" />
-                                            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Loading Products...</p>
+                                    <td colSpan="12" className="px-4 py-14 text-center">
+                                        <div className="flex flex-col items-center gap-2">
+                                            <Loader2 className="h-5 w-5 text-primary animate-spin" />
+                                            <p className="text-xs font-medium text-slate-500">Loading products...</p>
                                         </div>
                                     </td>
                                 </tr>
                             ) : productsList.length === 0 ? (
                                 <tr>
-                                    <td colSpan="12" className="px-6 py-20 text-center text-slate-400 font-bold text-xs uppercase tracking-widest">No products found</td>
+                                    <td colSpan="12" className="px-4 py-14 text-center text-xs font-medium text-slate-400">No products found</td>
                                 </tr>
                             ) : productsList.map((p, idx) => {
                                 const isGrouped = sortBy === 'seller-asc';
@@ -962,10 +988,10 @@ const ProductManagement = () => {
                                 return (
                                 <React.Fragment key={p._id}>
                                     {showSellerHeader && (
-                                        <tr className="bg-slate-100/80">
-                                            <td colSpan="12" className="px-6 py-2 text-[10px] font-black uppercase tracking-widest text-slate-600">
+                                        <tr className="bg-slate-50">
+                                            <td colSpan="12" className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                                                 {p.sellerId?.shopName || 'Admin'}
-                                                <span className="ml-2 font-medium normal-case text-slate-400">
+                                                <span className="ml-2 font-normal normal-case text-slate-400">
                                                     {productsList.filter((item) => (item.sellerId?._id || item.sellerId) === currentSellerId).length} product(s) on this page
                                                 </span>
                                             </td>
@@ -973,12 +999,12 @@ const ProductManagement = () => {
                                     )}
                                 <tr
                                     className={cn(
-                                        "group transition-colors hover:bg-slate-50/60",
+                                        "group transition-colors hover:bg-slate-50/70",
                                         String(p.approvalStatus || '').toLowerCase() === 'pending' && "bg-amber-50/40"
                                     )}
                                 >
                                     {/* Select Column */}
-                                    <td className="pl-4 pr-0 py-5 align-middle">
+                                    <td className="pl-3 pr-0 py-2.5 align-middle">
                                         <input
                                             type="checkbox"
                                             className="rounded border-slate-300 text-primary focus:ring-primary"
@@ -989,16 +1015,23 @@ const ProductManagement = () => {
                                     </td>
 
                                     {/* Product Column */}
-                                    <td className="px-6 py-5 align-middle">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="h-11 w-11 shrink-0 rounded-xl overflow-hidden bg-slate-100 ring-1 ring-slate-200 shadow-sm">
-                                                <img src={getProductImageUrl(p.mainImage || p.images?.[0])} alt={p.name} onError={handleProductImageError} className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                                    <td className="px-3 py-2.5 align-middle">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <div className="h-9 w-9 shrink-0 rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
+                                                <img src={getProductImageUrl(p.mainImage || p.images?.[0])} alt={p.name} onError={handleProductImageError} className="h-full w-full object-cover" />
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="truncate text-[13px] font-semibold leading-5 text-slate-900" title={p.name}>{p.name}</p>
-                                                <p className="truncate text-[10px] font-medium uppercase tracking-widest text-slate-400" title={p.unit}>{p.unit}</p>
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    {p.code && (
+                                                        <span className="shrink-0 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                                                            {p.code}
+                                                        </span>
+                                                    )}
+                                                    <p className="truncate text-xs font-semibold text-slate-900" title={p.name}>{p.name}</p>
+                                                </div>
+                                                <p className="truncate text-[10px] font-medium uppercase tracking-wider text-slate-400" title={p.unit}>{p.unit}</p>
                                                 {p.approvalStatus === 'rejected' && p.approvalNote ? (
-                                                    <p className="truncate text-[10px] font-medium text-rose-500" title={p.approvalNote}>
+                                                    <p className="truncate text-[10px] font-medium text-rose-600" title={p.approvalNote}>
                                                         Note: {p.approvalNote}
                                                     </p>
                                                 ) : null}
@@ -1007,10 +1040,10 @@ const ProductManagement = () => {
                                     </td>
 
                                     {/* Seller Column */}
-                                    <td className="px-6 py-5 align-middle">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <div className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand-500 shadow-[0_0_0_4px_rgba(59,130,246,0.12)]" />
-                                            <span className="truncate text-[13px] font-medium text-slate-700" title={p.sellerId?.shopName || 'Admin'}>
+                                    <td className="px-3 py-2.5 align-middle">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                                            <span className="truncate text-xs font-medium text-slate-700" title={p.sellerId?.shopName || 'Admin'}>
                                                 {p.sellerId?.shopName || 'Admin'}
                                             </span>
                                         </div>
@@ -1018,7 +1051,7 @@ const ProductManagement = () => {
 
                                     {/* Variant Column */}
                                     <td
-                                        className="px-6 py-5 cursor-pointer align-middle transition-colors group/variant hover:bg-purple-50/60"
+                                        className="px-3 py-2.5 cursor-pointer align-middle transition-colors hover:bg-purple-50/50"
                                         onClick={(e) => {
                                             e.stopPropagation();
                                             setViewingVariants(p);
@@ -1026,19 +1059,17 @@ const ProductManagement = () => {
                                         }}
                                     >
                                         {p.variants && p.variants.length > 0 ? (
-                                            <div className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-purple-700 ring-1 ring-purple-100 transition-transform group-hover/variant:-translate-y-0.5">
-                                                <HiOutlineSwatch className="h-3.5 w-3.5 shrink-0 text-purple-500" />
-                                                <span className="text-[12px] font-medium whitespace-nowrap">
-                                                    {p.variants.length} Variant{p.variants.length > 1 ? 's' : ''}
-                                                </span>
-                                            </div>
+                                            <span className="inline-flex items-center gap-1 rounded-md border border-purple-200/80 bg-purple-50 px-2 py-0.5 text-[11px] font-medium text-purple-700 whitespace-nowrap">
+                                                <Layers className="h-3 w-3 shrink-0 text-purple-500" />
+                                                {p.variants.length} Variant{p.variants.length > 1 ? 's' : ''}
+                                            </span>
                                         ) : (
-                                            <span className="text-[12px] font-medium text-slate-400">No variants</span>
+                                            <span className="text-xs text-slate-400">No variants</span>
                                         )}
                                     </td>
 
                                     {/* Stock Column */}
-                                    <td className="px-4 py-5 text-center align-middle">
+                                    <td className="px-3 py-2.5 text-center align-middle">
                                         {p.variants && p.variants.length > 0 ? (
                                             <div className="flex flex-col gap-0.5 items-start">
                                                 {p.variants.map((v, i) => (
@@ -1047,7 +1078,7 @@ const ProductManagement = () => {
                                                             {v.name || `V${i + 1}`}
                                                         </span>
                                                         <span className={cn(
-                                                            "font-bold tabular-nums ml-auto",
+                                                            "font-semibold tabular-nums ml-auto",
                                                             (v.stock ?? 0) === 0 ? "text-rose-600" : (v.stock ?? 0) <= 10 ? "text-amber-600" : "text-emerald-600"
                                                         )}>
                                                             {v.stock ?? 0}
@@ -1056,14 +1087,14 @@ const ProductManagement = () => {
                                                 ))}
                                             </div>
                                         ) : (
-                                            <span className="text-[12px] text-slate-400">—</span>
+                                            <span className="text-xs text-slate-400">—</span>
                                         )}
                                     </td>
 
                                     {/* Category Column */}
-                                    <td className="px-6 py-5 align-middle">
+                                    <td className="px-3 py-2.5 align-middle">
                                         <span
-                                            className="inline-block max-w-full rounded-full bg-slate-100 px-3 py-1 text-[12px] font-medium text-slate-700 ring-1 ring-slate-200 truncate"
+                                            className="inline-block max-w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 truncate"
                                             title={p.categoryId?.name || 'N/A'}
                                         >
                                             {p.categoryId?.name || 'N/A'}
@@ -1071,9 +1102,9 @@ const ProductManagement = () => {
                                     </td>
 
                                     {/* Subcategory Column */}
-                                    <td className="px-6 py-5 align-middle">
+                                    <td className="px-3 py-2.5 align-middle">
                                         <span
-                                            className="inline-block max-w-full rounded-full bg-slate-50 px-3 py-1 text-[12px] font-medium text-slate-600 ring-1 ring-slate-100 truncate"
+                                            className="inline-block max-w-full rounded-md border border-slate-200/80 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 truncate"
                                             title={p.subcategoryId?.name || 'N/A'}
                                         >
                                             {p.subcategoryId?.name || 'N/A'}
@@ -1083,7 +1114,7 @@ const ProductManagement = () => {
                                     {/* Commission Column — effective commission the checkout engine would
                                         actually apply (product override, else inherited from subcategory /
                                         shop / city / category / header), not just this product's own toggle. */}
-                                    <td className="px-4 py-5 text-center align-middle whitespace-nowrap">
+                                    <td className="px-3 py-2.5 text-center align-middle whitespace-nowrap">
                                         <EditableCell
                                             centered
                                             initialValue={
@@ -1098,27 +1129,27 @@ const ProductManagement = () => {
                                             display={
                                                 p.effectiveCommission?.value > 0 ? (
                                                     <span
-                                                        className="inline-flex flex-col items-center gap-0.5"
+                                                        className="inline-flex flex-col items-center"
                                                         title={`Applied at ${p.effectiveCommission.level || 'product'} level. Click to set a product-level override (leave blank to inherit).`}
                                                     >
-                                                        <span className="text-[12px] font-bold text-emerald-700">
+                                                        <span className="text-xs font-semibold tabular-nums text-emerald-700">
                                                             {p.effectiveCommission.type === 'fixed'
                                                                 ? `₹${p.effectiveCommission.value}`
                                                                 : `${p.effectiveCommission.value}%`}
                                                         </span>
-                                                        <span className="text-[9px] font-medium uppercase tracking-widest text-slate-400">
+                                                        <span className="text-[9px] font-medium uppercase tracking-wider text-slate-400">
                                                             {p.effectiveCommission.level || 'product'}
                                                         </span>
                                                     </span>
                                                 ) : (
-                                                    <span className="text-[12px] font-medium text-slate-400">None</span>
+                                                    <span className="text-xs text-slate-400">None</span>
                                                 )
                                             }
                                         />
                                     </td>
 
                                     {/* GST Column — product-level override; blank inherits the category slab */}
-                                    <td className="px-4 py-5 text-center align-middle whitespace-nowrap">
+                                    <td className="px-3 py-2.5 text-center align-middle whitespace-nowrap">
                                         <EditableCell
                                             centered
                                             initialValue={p.gstSlabOverride ?? ''}
@@ -1128,16 +1159,16 @@ const ProductManagement = () => {
                                             onSave={(v) => saveProductGst(p, v)}
                                             display={
                                                 p.gstSlabOverride != null ? (
-                                                    <span className="text-[12px] font-bold text-slate-700">{p.gstSlabOverride}%</span>
+                                                    <span className="text-xs font-semibold tabular-nums text-slate-700">{p.gstSlabOverride}%</span>
                                                 ) : (
-                                                    <span className="text-[12px] font-medium text-slate-400">Inherit</span>
+                                                    <span className="text-xs text-slate-400">Inherit</span>
                                                 )
                                             }
                                         />
                                     </td>
 
                                     {/* Packaging Column — product-level override; blank inherits the category fee */}
-                                    <td className="px-4 py-5 text-center align-middle whitespace-nowrap">
+                                    <td className="px-3 py-2.5 text-center align-middle whitespace-nowrap">
                                         <EditableCell
                                             centered
                                             initialValue={p.packagingCharge ?? ''}
@@ -1145,16 +1176,16 @@ const ProductManagement = () => {
                                             onSave={(v) => saveProductPackaging(p, v)}
                                             display={
                                                 p.packagingCharge != null ? (
-                                                    <span className="text-[12px] font-bold text-slate-700">₹{p.packagingCharge}</span>
+                                                    <span className="text-xs font-semibold tabular-nums text-slate-700">₹{p.packagingCharge}</span>
                                                 ) : (
-                                                    <span className="text-[12px] font-medium text-slate-400">Inherit</span>
+                                                    <span className="text-xs text-slate-400">Inherit</span>
                                                 )
                                             }
                                         />
                                     </td>
 
                                     {/* Status Column */}
-                                    <td className="px-4 py-5 text-center align-middle whitespace-nowrap">
+                                    <td className="px-3 py-2.5 text-center align-middle whitespace-nowrap">
                                         <div className="flex flex-col items-center gap-1">
                                             <StatusToggle
                                                 status={p.status}
@@ -1172,39 +1203,45 @@ const ProductManagement = () => {
                                     </td>
 
                                     {/* Actions Column */}
-                                    <td className="px-4 py-5 text-center align-middle">
-                                        <div className="flex items-center justify-center gap-2">
+                                    <td className="px-3 py-2.5 text-center align-middle">
+                                        <div className="flex items-center justify-center gap-1.5">
                                             {isApprovalRequired && (
                                                 <>
                                                     <button
+                                                        type="button"
                                                         onClick={() => handleModerationAction(p, 'approve')}
                                                         disabled={moderatingActionId === `approve:${p._id}`}
-                                                        className="flex h-9 w-9 shrink-0 items-center justify-center hover:bg-emerald-50 hover:text-emerald-600 rounded-xl transition-all text-slate-400 shadow-sm ring-1 ring-slate-100 disabled:opacity-60"
+                                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-600 transition-colors disabled:opacity-60"
                                                         title="Approve product"
                                                     >
-                                                        <HiOutlineCheckCircle className="h-4 w-4" />
+                                                        <Check className="h-3.5 w-3.5" />
                                                     </button>
                                                     <button
+                                                        type="button"
                                                         onClick={() => handleModerationAction(p, 'reject')}
                                                         disabled={moderatingActionId === `reject:${p._id}`}
-                                                        className="flex h-9 w-9 shrink-0 items-center justify-center hover:bg-amber-50 hover:text-amber-600 rounded-xl transition-all text-slate-400 shadow-sm ring-1 ring-slate-100 disabled:opacity-60"
+                                                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-600 transition-colors disabled:opacity-60"
                                                         title="Reject product"
                                                     >
-                                                        <HiOutlineXMark className="h-4 w-4" />
+                                                        <X className="h-3.5 w-3.5" />
                                                     </button>
                                                 </>
                                             )}
                                             <button
+                                                type="button"
                                                 onClick={() => openModal(p)}
-                                                className="flex h-9 w-9 shrink-0 items-center justify-center hover:bg-white hover:text-primary rounded-xl transition-all text-slate-400 shadow-sm ring-1 ring-slate-100"
+                                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-primary/40 hover:text-primary transition-colors"
+                                                title="Edit product"
                                             >
-                                                <HiOutlinePencilSquare className="h-4 w-4" />
+                                                <Pencil className="h-3.5 w-3.5" />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => (setItemToDelete(p), setIsDeleteModalOpen(true))}
-                                                className="flex h-9 w-9 shrink-0 items-center justify-center hover:bg-rose-50 hover:text-rose-600 rounded-xl transition-all text-slate-400 shadow-sm ring-1 ring-slate-100"
+                                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                                title="Delete product"
                                             >
-                                                <HiOutlineTrash className="h-4 w-4" />
+                                                <Trash2 className="h-3.5 w-3.5" />
                                             </button>
                                         </div>
                                     </td>
@@ -1215,7 +1252,7 @@ const ProductManagement = () => {
                         </tbody>
                     </table>
                 </div>
-                <div className="px-6 py-3 border-t border-slate-100">
+                <div className="px-3 py-2 border-t border-slate-100">
                     <Pagination
                         page={page}
                         totalPages={Math.ceil(total / pageSize) || 1}
@@ -1229,7 +1266,7 @@ const ProductManagement = () => {
                         loading={isLoading}
                     />
                 </div>
-            </Card>
+            </DashCard>
 
             <BulkRatesModal
                 open={isBulkModalOpen}
@@ -2063,55 +2100,55 @@ const ProductManagement = () => {
                 size="lg"
             >
                 <div className="py-2">
-                    <div className="flex items-center gap-4 mb-6 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                        <div className="h-16 w-16 bg-white rounded-xl shadow-sm overflow-hidden flex items-center justify-center border border-slate-100">
+                    <div className="flex items-center gap-3 mb-4 p-3 bg-slate-50 rounded-lg border border-slate-200">
+                        <div className="h-12 w-12 bg-white rounded-lg overflow-hidden flex items-center justify-center border border-slate-200">
                             {viewingVariants?.mainImage || viewingVariants?.images?.[0] || viewingVariants?.galleryImages?.[0] ? (
                                 <img src={viewingVariants.mainImage || viewingVariants.images?.[0] || viewingVariants.galleryImages?.[0]} alt="" onError={handleProductImageError} className="h-full w-full object-cover" />
                             ) : (
-                                <HiOutlineCube className="h-8 w-8 text-slate-200" />
+                                <Package className="h-6 w-6 text-slate-300" />
                             )}
                         </div>
                         <div>
-                            <h3 className="text-lg font-black text-slate-900 leading-tight">{viewingVariants?.name}</h3>
+                            <h3 className="text-sm font-semibold text-slate-900 leading-tight">{viewingVariants?.name}</h3>
                             <div className="flex items-center gap-2 mt-1">
-                                <Badge variant="primary" className="text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5">{viewingVariants?.categoryId?.name || 'Category'}</Badge>
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Master SKU: {viewingVariants?.sku || viewingVariants?._id?.slice(-6).toUpperCase() || 'N/A'}</span>
+                                <Badge variant="primary" className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.5">{viewingVariants?.categoryId?.name || 'Category'}</Badge>
+                                <span className="text-[11px] font-medium text-slate-400">Master SKU: {viewingVariants?.sku || viewingVariants?._id?.slice(-6).toUpperCase() || 'N/A'}</span>
                             </div>
                         </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-2xl border border-slate-100 shadow-sm bg-white">
+                    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
                         <table className="w-full text-left">
                             <thead>
-                                <tr className="bg-slate-50/50 border-b border-slate-100">
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Variant Specification</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Unit Price</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Available Stock</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Variant SKU</th>
+                                <tr className="bg-slate-50/60 border-b border-slate-100 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                                    <th className="px-4 py-2.5">Variant Specification</th>
+                                    <th className="px-4 py-2.5 text-center">Unit Price</th>
+                                    <th className="px-4 py-2.5 text-center">Available Stock</th>
+                                    <th className="px-4 py-2.5 text-right">Variant SKU</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
+                            <tbody className="divide-y divide-slate-100">
                                 {viewingVariants?.variants?.map((v, idx) => (
-                                    <tr key={idx} className="hover:bg-slate-50/30 transition-all cursor-default">
-                                        <td className="px-6 py-4">
+                                    <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
+                                        <td className="px-4 py-2.5">
                                             <div className="flex flex-col">
-                                                <span className="text-xs font-black text-slate-700 group-hover:text-primary transition-colors">{v.name}</span>
-                                                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Variation {idx + 1}</span>
+                                                <span className="text-xs font-semibold text-slate-800">{v.name}</span>
+                                                <span className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Variation {idx + 1}</span>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-center">
+                                        <td className="px-4 py-2.5 text-center">
                                             <div className="flex flex-col items-center">
-                                                <span className={cn("text-xs font-bold", v.salePrice > 0 ? "text-slate-400 line-through scale-90" : "text-slate-900")}>₹{v.price}</span>
-                                                {v.salePrice > 0 && <span className="text-xs font-bold text-brand-600">₹{v.salePrice}</span>}
+                                                <span className={cn("text-xs font-semibold tabular-nums", v.salePrice > 0 ? "text-slate-400 line-through scale-90" : "text-slate-900")}>₹{v.price}</span>
+                                                {v.salePrice > 0 && <span className="text-xs font-semibold tabular-nums text-emerald-700">₹{v.salePrice}</span>}
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <Badge variant={v.stock === 0 ? "rose" : v.stock <= 10 ? "amber" : "emerald"} className="text-[10px] font-black uppercase tracking-widest px-2 shadow-sm">
-                                                {v.stock === 0 ? 'OUT OF STOCK' : `${v.stock} UNITS`}
+                                        <td className="px-4 py-2.5 text-center">
+                                            <Badge variant={v.stock === 0 ? "rose" : v.stock <= 10 ? "amber" : "emerald"} className="text-[10px] font-semibold uppercase tracking-wider px-2">
+                                                {v.stock === 0 ? 'Out of Stock' : `${v.stock} Units`}
                                             </Badge>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <span className="text-[10px] font-bold text-slate-400 font-mono tracking-tighter uppercase bg-slate-100 px-2 py-1 rounded-lg">
+                                        <td className="px-4 py-2.5 text-right">
+                                            <span className="text-[11px] font-medium text-slate-500 font-mono uppercase bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                                                 {v.sku || 'N/A'}
                                             </span>
                                         </td>
@@ -2121,12 +2158,13 @@ const ProductManagement = () => {
                         </table>
                     </div>
 
-                    <div className="mt-8 flex justify-end">
+                    <div className="mt-4 flex justify-end">
                         <button
+                            type="button"
                             onClick={() => setIsVariantsViewModalOpen(false)}
-                            className="bg-slate-900 text-white px-8 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl hover:-translate-y-0.5 transition-all active:scale-95"
+                            className="rounded-lg border border-slate-200 bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
                         >
-                            CLOSE VIEWER
+                            Close
                         </button>
                     </div>
                 </div>

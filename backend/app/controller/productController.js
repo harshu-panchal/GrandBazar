@@ -2293,6 +2293,7 @@ export const getModerationProducts = async (req, res) => {
     if (search && String(search).trim()) {
       const term = String(search).trim();
       baseQuery.$or = [
+        { code: { $regex: term, $options: "i" } },
         { name: { $regex: term, $options: "i" } },
         { slug: { $regex: term, $options: "i" } },
         { sku: { $regex: term, $options: "i" } },
@@ -2322,7 +2323,7 @@ export const getModerationProducts = async (req, res) => {
       await Promise.all([
         Product.find(moderatedQuery)
           .select(
-            "name slug description sku price salePrice customerPrice customerSalePrice stock lowStockAlert brand weight unit netQuantity barcode hsnCode foodType searchSynonyms localizedNames productDisclaimer mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured isSignatureProduct isPreorderEligible preorderExpectedDate displayOrder variants applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule commissionOverrideReason commissionEffectiveFrom packagingCharge minOrderQuantity maxOrderQuantity variableWeight gstStatus gstSlabOverride isTaxInclusive legal preparationTimeMinutes dimensions returnPolicy handlingFlags deliveryOptions relatedProducts marketingFlag catalogProductId createdAt",
+            "code name slug description sku price salePrice customerPrice customerSalePrice stock lowStockAlert brand weight unit netQuantity barcode hsnCode foodType searchSynonyms localizedNames productDisclaimer mainImage galleryImages headerId categoryId subcategoryId sellerId status approvalStatus approvalRequestedAt approvalReviewedAt approvalReviewedBy approvalNote lastSubmittedByRole isFeatured isSignatureProduct isPreorderEligible preorderExpectedDate displayOrder variants applyCommission adminCommission adminCommissionType adminCommissionValue adminCommissionFixedRule commissionOverrideReason commissionEffectiveFrom packagingCharge minOrderQuantity maxOrderQuantity variableWeight gstStatus gstSlabOverride isTaxInclusive legal preparationTimeMinutes dimensions returnPolicy handlingFlags deliveryOptions relatedProducts marketingFlag catalogProductId createdAt",
           )
           .populate("headerId", "name")
           .populate("categoryId", "name returnEligible")

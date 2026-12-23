@@ -1,7 +1,15 @@
 import mongoose from "mongoose";
+import { nextEntityCode } from "../utils/codeGenerator.js";
 
 const catalogBundleSchema = new mongoose.Schema(
   {
+    code: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+    },
     name: {
       type: String,
       required: true,
@@ -36,5 +44,11 @@ const catalogBundleSchema = new mongoose.Schema(
 );
 
 catalogBundleSchema.index({ headerId: 1, isActive: 1 });
+
+catalogBundleSchema.pre("save", async function () {
+  if (!this.code) {
+    this.code = await nextEntityCode("catalogBundle");
+  }
+});
 
 export default mongoose.model("CatalogBundle", catalogBundleSchema);

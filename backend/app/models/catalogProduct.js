@@ -1,7 +1,15 @@
 import mongoose from "mongoose";
+import { nextEntityCode } from "../utils/codeGenerator.js";
 
 const catalogProductSchema = new mongoose.Schema(
   {
+    code: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      unique: true,
+      sparse: true,
+    },
     name: {
       type: String,
       required: true,
@@ -196,6 +204,12 @@ catalogProductSchema.index({
   tags: "text",
   alternativeNames: "text",
   "localizedNames.name": "text",
+});
+
+catalogProductSchema.pre("save", async function () {
+  if (!this.code) {
+    this.code = await nextEntityCode("catalogProduct");
+  }
 });
 
 export default mongoose.model("CatalogProduct", catalogProductSchema);

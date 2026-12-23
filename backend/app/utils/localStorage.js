@@ -10,8 +10,8 @@ const PUBLIC_ROOT = path.resolve(process.cwd(), "uploads");
 const PRIVATE_ROOT = path.resolve(process.cwd(), "uploads_private");
 
 function getMaxUploadBytes() {
-  const raw = parseInt(process.env.MEDIA_MAX_FILE_SIZE || "26214400", 10);
-  return Number.isFinite(raw) && raw > 0 ? raw : 26214400;
+  const raw = parseInt(process.env.MEDIA_MAX_FILE_SIZE || "10485760", 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : 10485760;
 }
 
 function getPublicBaseUrl() {
@@ -47,7 +47,13 @@ const MIME_EXTENSIONS = {
 };
 
 function extensionFromMime(mimeType = "") {
-  return MIME_EXTENSIONS[String(mimeType || "").trim().toLowerCase()] || "bin";
+  const ext = MIME_EXTENSIONS[String(mimeType || "").trim().toLowerCase()];
+  if (!ext) {
+    const err = new Error("Unsupported file type. Only JPEG, PNG, WebP, GIF, SVG, and PDF files are allowed.");
+    err.statusCode = 400;
+    throw err;
+  }
+  return ext;
 }
 
 function isImageMime(mimeType = "") {

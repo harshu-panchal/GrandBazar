@@ -12,8 +12,8 @@ import {
 
 export const getCatalogBundles = async (req, res) => {
   try {
-    const { headerId, isActive } = req.query;
-    const bundles = await listCatalogBundles({ headerId, isActive });
+    const { headerId, isActive, search } = req.query;
+    const bundles = await listCatalogBundles({ headerId, isActive, search });
     return handleResponse(res, 200, "Catalog bundles fetched successfully", bundles);
   } catch (error) {
     return handleResponse(res, 500, error.message);

@@ -121,12 +121,17 @@ export const updateSellerDeliveryPolicy = async (req, res) => {
     }
 
     if (availability && typeof availability === "object") {
+      const openT = availability.openTime || DEFAULT_AVAILABILITY.openTime;
+      const closeT = availability.closeTime || DEFAULT_AVAILABILITY.closeTime;
+      if (openT && closeT && String(closeT) <= String(openT)) {
+        return handleResponse(res, 400, "Closing time must be later than opening time");
+      }
       update.availability = {
         workingDays: Array.isArray(availability.workingDays)
           ? availability.workingDays
           : DEFAULT_AVAILABILITY.workingDays,
-        openTime: availability.openTime || DEFAULT_AVAILABILITY.openTime,
-        closeTime: availability.closeTime || DEFAULT_AVAILABILITY.closeTime,
+        openTime: openT,
+        closeTime: closeT,
         weeklyOff: Array.isArray(availability.weeklyOff) ? availability.weeklyOff : [],
         holidays: Array.isArray(availability.holidays) ? availability.holidays : [],
         vacation: {

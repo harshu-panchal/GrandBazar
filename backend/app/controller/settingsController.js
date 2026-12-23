@@ -52,6 +52,8 @@ const ALLOWED_KEYS = [
   "productApproval",
   "defaultDeliveryProvider",
   "refundWindowHours",
+  "complaint",
+  "delivery",
   "deliveryEta",
   "operatingHours",
 ];
@@ -133,6 +135,12 @@ const updateSettingsSchema = Joi.object({
   }).unknown(false),
   defaultDeliveryProvider: Joi.string().valid("zinto", "external"),
   refundWindowHours: Joi.number().min(0).max(720),
+  complaint: Joi.object({
+    windowHours: Joi.number().min(0).max(720),
+  }).unknown(true),
+  delivery: Joi.object({
+    windowHours: Joi.number().min(0).max(720),
+  }).unknown(true),
   deliveryEta: Joi.object({
     basePrepTimeMinutes: Joi.number().min(0),
     minutesPerKm: Joi.number().min(0),

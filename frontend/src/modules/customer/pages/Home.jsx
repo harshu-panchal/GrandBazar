@@ -38,6 +38,7 @@ import {
 import PromoMarquee from "../components/home/PromoMarquee";
 import QuickCategorySlider from "../components/home/QuickCategorySlider";
 import LowestPriceSection from "../components/home/LowestPriceSection";
+import FlashDeals from "../components/home/FlashDeals";
 import TrendingProductsSection from "../components/home/TrendingProductsSection";
 import NearbyStoresMapTeaser from "../components/home/NearbyStoresMapTeaser";
 import OfferSections from "../components/home/OfferSections";
@@ -635,6 +636,7 @@ const Home = () => {
             <BecomeSellerButton />
           </div>
           <LowestPriceSection products={products} onSeeAll={() => navigate("/category/all")} />
+          <FlashDeals products={products.slice(0, 6)} />
           <TrendingProductsSection />
           <AdvanceBookingSection />
           <OfferSections sections={offerSections} />

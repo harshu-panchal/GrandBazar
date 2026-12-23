@@ -142,6 +142,10 @@ const AddressesPage = () => {
             toast.error('Please enter the address');
             return;
         }
+        if (!pincode || !/^\d{6}$/.test(pincode)) {
+            toast.error('Please enter a valid 6-digit pincode');
+            return;
+        }
         const newAddr = {
             label: addForm.type.toLowerCase(),
             fullAddress: address,
@@ -227,6 +231,10 @@ const AddressesPage = () => {
         const address = editForm.address?.trim();
         if (!address) {
             toast.error('Please enter the address');
+            return;
+        }
+        if (!pincode || !/^\d{6}$/.test(pincode)) {
+            toast.error('Please enter a valid 6-digit pincode');
             return;
         }
         const idx = addresses.findIndex(a => (a.id === selectedAddress.id) || (a.address === selectedAddress.address && a.type === selectedAddress.type));

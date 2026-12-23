@@ -102,6 +102,11 @@ const deliverySchema = new mongoose.Schema(
             default: false,
         },
 
+        isActive: {
+            type: Boolean,
+            default: true,
+        },
+
         /** Phone/OTP verified — distinct from `isVerified`, which means admin-approved. */
         isPhoneVerified: {
             type: Boolean,

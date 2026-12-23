@@ -350,6 +350,7 @@ const RewardsPage = () => {
     { id: "pending", label: "Pending" },
     { id: "expiring", label: "Expiring" },
     { id: "used", label: "Used" },
+    { id: "expired", label: "Expired" },
     { id: "all", label: "All" },
   ];
 

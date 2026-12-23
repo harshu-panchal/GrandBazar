@@ -192,6 +192,9 @@ export const updateCustomerProfile = async (req, res) => {
         if (name) customer.name = name;
         if (email) {
             const normalizedEmail = String(email).trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+                return handleResponse(res, 400, "Please enter a valid email address");
+            }
             if (normalizedEmail !== (customer.email || "").toLowerCase()) {
                 const existing = await Customer.findOne({
                     email: normalizedEmail,
