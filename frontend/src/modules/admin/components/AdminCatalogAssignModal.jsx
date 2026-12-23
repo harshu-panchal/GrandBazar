@@ -314,7 +314,11 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
                         <input type="checkbox" checked={checked} onChange={() => toggleBundle(bundleId)} />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-slate-800">{bundle.name}</p>
-                          <p className="text-[10px] text-slate-500">{bundle.headerName} · {bundle.productCount || 0} products</p>
+                          <p className="text-[10px] text-slate-500">
+                            {bundle.subcategoryNames?.length
+                              ? `${bundle.subcategoryNames.slice(0, 3).join(", ")}${bundle.subcategoryNames.length > 3 ? ` +${bundle.subcategoryNames.length - 3}` : ""}`
+                              : bundle.headerName} · {bundle.productCount || 0} products
+                          </p>
                         </div>
                       </label>
                     );

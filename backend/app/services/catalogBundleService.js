@@ -25,9 +25,26 @@ export async function resolveStoreHeaderIds(store) {
 }
 
 export async function formatBundleRecord(bundle, options = {}) {
-  const headerName = bundle.headerId
-    ? await resolveCategoryName(String(bundle.headerId))
-    : null;
+  const rawHeaderIds = Array.isArray(bundle.headerIds) && bundle.headerIds.length
+    ? bundle.headerIds
+    : bundle.headerId
+      ? [bundle.headerId]
+      : [];
+  const headerIds = [...new Set(rawHeaderIds.map(String))];
+  const subcategoryIds = [...new Set((bundle.subcategoryIds || []).map(String))];
+
+  const [resolvedHeaderNames, resolvedSubcategoryNames] = await Promise.all([
+    Promise.all(headerIds.map((id) => resolveCategoryName(id))),
+    Promise.all(subcategoryIds.map((id) => resolveCategoryName(id))),
+  ]);
+
+  const headerNames = resolvedHeaderNames.filter(Boolean);
+  const subcategoryNames = resolvedSubcategoryNames.filter(Boolean);
+  const subcategories = subcategoryIds.map((id, idx) => ({
+    id,
+    _id: id,
+    name: resolvedSubcategoryNames[idx] || "Unknown",
+  }));
 
   const productIds = (bundle.catalogProductIds || []).map((id) => String(id));
   let imported = false;
@@ -45,8 +62,13 @@ export async function formatBundleRecord(bundle, options = {}) {
     code: bundle.code || "",
     name: bundle.name,
     description: bundle.description || "",
-    headerId: bundle.headerId,
-    headerName: headerName || "Unknown",
+    headerId: bundle.headerId || headerIds[0] || null,
+    headerIds,
+    headerName: headerNames.length ? headerNames.join(", ") : "Unknown",
+    headerNames,
+    subcategoryIds,
+    subcategoryNames,
+    subcategories,
     catalogProductIds: productIds,
     productCount: productIds.length,
     isActive: bundle.isActive !== false,
@@ -56,20 +78,33 @@ export async function formatBundleRecord(bundle, options = {}) {
   };
 }
 
-export async function listCatalogBundles({ headerId, isActive, search } = {}) {
+export async function listCatalogBundles({ headerId, subcategoryId, isActive, search } = {}) {
   const query = {};
+  const andClauses = [];
+
   if (headerId && headerId !== "all") {
-    query.headerId = headerId;
+    andClauses.push({ $or: [{ headerIds: headerId }, { headerId }] });
+  }
+  if (subcategoryId && subcategoryId !== "all") {
+    andClauses.push({ subcategoryIds: subcategoryId });
   }
   if (isActive !== undefined && isActive !== "all") {
     query.isActive = isActive === true || isActive === "true";
   }
   if (search && String(search).trim()) {
     const term = String(search).trim();
-    query.$or = [
-      { code: { $regex: term, $options: "i" } },
-      { name: { $regex: term, $options: "i" } },
-    ];
+    andClauses.push({
+      $or: [
+        { code: { $regex: term, $options: "i" } },
+        { name: { $regex: term, $options: "i" } },
+      ],
+    });
+  }
+
+  if (andClauses.length === 1) {
+    Object.assign(query, andClauses[0]);
+  } else if (andClauses.length > 1) {
+    query.$and = andClauses;
   }
 
   const bundles = await CatalogBundle.find(query).sort({ updatedAt: -1 }).lean();
@@ -88,17 +123,14 @@ export async function getCatalogBundleById(bundleId) {
   return { ...formatted, products };
 }
 
-export async function validateBundlePayload({ headerId, catalogProductIds, excludeBundleId }) {
-  if (!headerId) {
-    throw new Error("headerId is required");
+export async function validateBundlePayload({ headerId, subcategoryIds, catalogProductIds }) {
+  const subIds = [...new Set((Array.isArray(subcategoryIds) ? subcategoryIds : []).map(String).filter(Boolean))];
+  const ids = [...new Set((Array.isArray(catalogProductIds) ? catalogProductIds : []).map(String).filter(Boolean))];
+
+  if (!subIds.length && !headerId) {
+    throw new Error("At least one sub-category is required");
   }
 
-  const header = await Category.findOne({ _id: headerId, type: "header" });
-  if (!header) {
-    throw new Error("Invalid header category");
-  }
-
-  const ids = Array.isArray(catalogProductIds) ? catalogProductIds : [];
   if (!ids.length) {
     throw new Error("At least one catalog product is required");
   }
@@ -108,6 +140,44 @@ export async function validateBundlePayload({ headerId, catalogProductIds, exclu
     throw new Error("One or more catalog products were not found");
   }
 
+  if (subIds.length) {
+    const subcategories = await Category.find({
+      _id: { $in: subIds },
+      type: "subcategory",
+    }).lean();
+    if (subcategories.length !== subIds.length) {
+      throw new Error("One or more selected sub-categories are invalid");
+    }
+
+    const subSet = new Set(subIds);
+    const invalidSub = products.find((product) => !subSet.has(String(product.subcategoryId)));
+    if (invalidSub) {
+      throw new Error("All catalog products must belong to the selected sub-categories");
+    }
+
+    const parentCatIds = [...new Set(subcategories.map((s) => s.parentId).filter(Boolean).map(String))];
+    const parentCats = parentCatIds.length
+      ? await Category.find({ _id: { $in: parentCatIds } }).lean()
+      : [];
+    const headerIds = [...new Set([
+      ...parentCats.map((c) => c.parentId).filter(Boolean).map(String),
+      ...products.map((p) => p.headerId).filter(Boolean).map(String),
+    ])];
+
+    return {
+      headerId: headerIds[0] || null,
+      headerIds,
+      subcategoryIds: subIds,
+      products,
+    };
+  }
+
+  // Legacy single-header fallback
+  const header = await Category.findOne({ _id: headerId, type: "header" });
+  if (!header) {
+    throw new Error("Invalid header category");
+  }
+
   const invalidHeader = products.find(
     (product) => String(product.headerId) !== String(headerId),
   );
@@ -115,27 +185,23 @@ export async function validateBundlePayload({ headerId, catalogProductIds, exclu
     throw new Error("All catalog products must belong to the selected header category");
   }
 
-  if (excludeBundleId) {
-    return { header, products };
-  }
-
-  const duplicateActive = await CatalogBundle.findOne({
-    headerId,
-    isActive: true,
-  }).lean();
-  if (duplicateActive) {
-    throw new Error("An active bundle already exists for this header category");
-  }
-
-  return { header, products };
+  const derivedSubIds = [...new Set(products.map((p) => p.subcategoryId).filter(Boolean).map(String))];
+  return {
+    headerId: header._id,
+    headerIds: [String(header._id)],
+    subcategoryIds: derivedSubIds,
+    products,
+  };
 }
 
 export async function createCatalogBundle({ payload, adminId }) {
-  const { header, products } = await validateBundlePayload(payload);
+  const { headerId, headerIds, subcategoryIds, products } = await validateBundlePayload(payload);
   const bundle = await CatalogBundle.create({
     name: payload.name.trim(),
     description: payload.description?.trim() || "",
-    headerId: header._id,
+    headerId,
+    headerIds,
+    subcategoryIds,
     catalogProductIds: products.map((product) => product._id),
     isActive: payload.isActive !== false,
     createdBy: adminId,
@@ -150,31 +216,27 @@ export async function updateCatalogBundle(bundleId, payload) {
     throw new Error("Catalog bundle not found");
   }
 
-  const headerId = payload.headerId || bundle.headerId;
-  const catalogProductIds = payload.catalogProductIds || bundle.catalogProductIds;
+  const subcategoryIds = payload.subcategoryIds !== undefined
+    ? payload.subcategoryIds
+    : (bundle.subcategoryIds || []);
+  const headerId = payload.headerId !== undefined ? payload.headerId : bundle.headerId;
+  const catalogProductIds = payload.catalogProductIds !== undefined
+    ? payload.catalogProductIds
+    : bundle.catalogProductIds;
 
-  await validateBundlePayload({
+  const validated = await validateBundlePayload({
     headerId,
+    subcategoryIds,
     catalogProductIds,
-    excludeBundleId: bundleId,
   });
-
-  if (payload.isActive === true) {
-    const duplicateActive = await CatalogBundle.findOne({
-      _id: { $ne: bundleId },
-      headerId,
-      isActive: true,
-    }).lean();
-    if (duplicateActive) {
-      throw new Error("Another active bundle already exists for this header category");
-    }
-  }
 
   if (payload.name !== undefined) bundle.name = String(payload.name).trim();
   if (payload.description !== undefined) bundle.description = String(payload.description).trim();
-  if (payload.headerId !== undefined) bundle.headerId = headerId;
+  bundle.headerId = validated.headerId;
+  bundle.headerIds = validated.headerIds;
+  bundle.subcategoryIds = validated.subcategoryIds;
   if (payload.catalogProductIds !== undefined) {
-    bundle.catalogProductIds = catalogProductIds;
+    bundle.catalogProductIds = validated.products.map((p) => p._id);
   }
   if (payload.isActive !== undefined) bundle.isActive = payload.isActive !== false;
 
@@ -213,8 +275,11 @@ export async function getAvailableBundlesForStore(storeId) {
 
   const headerIds = headers.map((header) => header._id);
   const bundles = await CatalogBundle.find({
-    headerId: { $in: headerIds },
     isActive: true,
+    $or: [
+      { headerIds: { $in: headerIds } },
+      { headerId: { $in: headerIds } },
+    ],
   }).lean();
 
   const importRecords = await StoreBundleImport.find({ storeId }).lean();
@@ -243,6 +308,17 @@ export async function getBundleImportStatus(storeId) {
     skippedCount: record.skippedCount,
     importedAt: record.createdAt,
   }));
+}
+
+function bundleMatchesAllowedHeaders(bundle, allowedHeaderIds) {
+  const bundleHeaderIds = (
+    Array.isArray(bundle.headerIds) && bundle.headerIds.length
+      ? bundle.headerIds
+      : bundle.headerId
+        ? [bundle.headerId]
+        : []
+  ).map(String);
+  return bundleHeaderIds.some((hid) => allowedHeaderIds.has(hid));
 }
 
 export async function importBundlesForStore({
@@ -278,7 +354,7 @@ export async function importBundlesForStore({
   // Check the entire selection before creating anything. Bundle products are
   // drafts initially, but they still occupy this shop's subscription capacity.
   for (const bundle of bundles) {
-    if (!allowedHeaderIds.has(String(bundle.headerId))) {
+    if (!bundleMatchesAllowedHeaders(bundle, allowedHeaderIds)) {
       throw new Error(`Bundle "${bundle.name}" does not match this store's header categories`);
     }
     const existingImport = await StoreBundleImport.findOne({
@@ -308,7 +384,7 @@ export async function importBundlesForStore({
   let totalSkipped = 0;
 
   for (const bundle of bundles) {
-    if (!allowedHeaderIds.has(String(bundle.headerId))) {
+    if (!bundleMatchesAllowedHeaders(bundle, allowedHeaderIds)) {
       throw new Error(`Bundle "${bundle.name}" does not match this store's header categories`);
     }
 

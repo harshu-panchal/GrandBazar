@@ -50,9 +50,9 @@ export const PERMISSION_TREE = [
     label: 'Products',
     desc: 'Manage catalogue products & pricing',
     children: [
-      { key: 'products.list', label: 'Products', desc: 'Live product catalogue' },
-      { key: 'products.catalog', label: 'Master Catalog', desc: 'Shared SKU catalog' },
-      { key: 'products.bundles', label: 'Catalog Bundles', desc: 'Bundled SKU groupings' },
+      { key: 'products.list', label: 'Shop Products', desc: 'Live product catalogue' },
+      { key: 'products.catalog', label: 'Product', desc: 'Shared SKU catalog' },
+      { key: 'products.bundles', label: 'Catalog', desc: 'Bundled SKU groupings' },
     ],
   },
   {

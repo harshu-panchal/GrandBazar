@@ -774,7 +774,7 @@ const ProductManagement = () => {
         <div className="flex flex-col gap-3 pb-10">
             <PageHeader
                 className="!mb-0"
-                title="Product List"
+                title="Shop Onboarded Product List"
                 description="Track your items, prices, and how many are left in stock."
                 badge={
                     <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-700">

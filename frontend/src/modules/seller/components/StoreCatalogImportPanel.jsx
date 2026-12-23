@@ -100,7 +100,7 @@ const StoreCatalogImportPanel = ({ className = "", alwaysShow = false }) => {
         <div>
           <p className="text-sm font-bold text-slate-900">Catalogue Bundles</p>
           <p className="text-xs text-slate-600 mt-1">
-            Select one or more header bundles, import products in one click, then set prices to publish them.
+            Select one or more starter bundles, import products in one click, then set prices to publish them.
           </p>
         </div>
       </div>
@@ -131,7 +131,9 @@ const StoreCatalogImportPanel = ({ className = "", alwaysShow = false }) => {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-slate-800">{bundle.name}</p>
                     <p className="text-xs text-slate-500">
-                      {bundle.headerName} · {bundle.productCount || 0} products
+                      {bundle.subcategoryNames?.length
+                        ? `${bundle.subcategoryNames.slice(0, 3).join(", ")}${bundle.subcategoryNames.length > 3 ? ` +${bundle.subcategoryNames.length - 3}` : ""}`
+                        : bundle.headerName} · {bundle.productCount || 0} products
                     </p>
                   </div>
                 </label>

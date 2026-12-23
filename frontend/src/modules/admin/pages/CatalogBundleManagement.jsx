@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 const emptyForm = {
   name: "",
   description: "",
-  headerId: "",
+  subcategoryIds: [],
   catalogProductIds: [],
   isActive: true,
 };
@@ -28,12 +28,15 @@ const CatalogBundleManagement = () => {
   const [headers, setHeaders] = useState([]);
   const [catalogProducts, setCatalogProducts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBundle, setEditingBundle] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
   const [filterHeaderId, setFilterHeaderId] = useState("all");
+  const [filterSubcategoryId, setFilterSubcategoryId] = useState("all");
   const [bundleSearch, setBundleSearch] = useState("");
+  const [subcategorySearch, setSubcategorySearch] = useState("");
   const [productSearch, setProductSearch] = useState("");
 
   const loadHeaders = async () => {
@@ -42,11 +45,54 @@ const CatalogBundleManagement = () => {
     setHeaders(Array.isArray(tree) ? tree : []);
   };
 
+  const { subcategoryGroups, allSubcategories, subcategoryById } = useMemo(() => {
+    const groups = [];
+    const flat = [];
+    const byId = new Map();
+
+    for (const header of headers) {
+      const headerId = String(header._id || header.id || "");
+      const headerName = header.name || "Header";
+      for (const category of header.children || []) {
+        const categoryId = String(category._id || category.id || "");
+        const categoryName = category.name || "Category";
+        const subs = [];
+        for (const sub of category.children || []) {
+          const id = String(sub._id || sub.id || "");
+          if (!id) continue;
+          const item = {
+            id,
+            name: sub.name || "Sub-category",
+            categoryId,
+            categoryName,
+            headerId,
+            headerName,
+          };
+          subs.push(item);
+          flat.push(item);
+          byId.set(id, item);
+        }
+        if (subs.length) {
+          groups.push({ headerId, headerName, categoryId, categoryName, subcategories: subs });
+        }
+      }
+    }
+
+    return { subcategoryGroups: groups, allSubcategories: flat, subcategoryById: byId };
+  }, [headers]);
+
+  const filterSubcategoryOptions = useMemo(() => {
+    if (filterHeaderId === "all") return allSubcategories;
+    return allSubcategories.filter((s) => s.headerId === String(filterHeaderId));
+  }, [allSubcategories, filterHeaderId]);
+
   const loadBundles = async () => {
     setIsLoading(true);
     try {
-      const params = filterHeaderId !== "all" ? { headerId: filterHeaderId } : undefined;
-      const response = await adminApi.getCatalogBundles(params);
+      const params = {};
+      if (filterHeaderId !== "all") params.headerId = filterHeaderId;
+      if (filterSubcategoryId !== "all") params.subcategoryId = filterSubcategoryId;
+      const response = await adminApi.getCatalogBundles(Object.keys(params).length ? params : undefined);
       const list = response.data.result || response.data.results || [];
       setBundles(Array.isArray(list) ? list : []);
     } catch (error) {
@@ -56,38 +102,88 @@ const CatalogBundleManagement = () => {
     }
   };
 
-  const loadCatalogProducts = async (headerId) => {
-    if (!headerId) {
-      setCatalogProducts([]);
-      return;
-    }
-    try {
-      const response = await adminApi.getCatalogProducts({
-        headerId,
-        limit: 200,
-        status: "active",
-      });
-      const items = response.data.result?.items || [];
-      setCatalogProducts(items);
-    } catch (error) {
-      setCatalogProducts([]);
-      toast.error("Failed to load catalog products for this header");
-    }
-  };
-
   useEffect(() => {
     loadHeaders();
   }, []);
 
   useEffect(() => {
     loadBundles();
-  }, [filterHeaderId]);
+  }, [filterHeaderId, filterSubcategoryId]);
 
   useEffect(() => {
-    if (isModalOpen) {
-      loadCatalogProducts(formData.headerId);
+    if (!isModalOpen) return;
+    const subIds = formData.subcategoryIds;
+    if (!subIds.length) {
+      setCatalogProducts([]);
+      setIsLoadingProducts(false);
+      return;
     }
-  }, [isModalOpen, formData.headerId]);
+
+    let cancelled = false;
+    const fetchAllProducts = async () => {
+      setIsLoadingProducts(true);
+      try {
+        const subParam = subIds.join(",");
+        const firstRes = await adminApi.getCatalogProducts({
+          subcategoryIds: subParam,
+          limit: 100,
+          page: 1,
+          status: "active",
+        });
+        const firstPayload = firstRes.data.result || {};
+        const items = [...(firstPayload.items || [])];
+        const totalPages = Math.min(Number(firstPayload.totalPages || 1), 10);
+
+        if (totalPages > 1) {
+          const rest = await Promise.all(
+            Array.from({ length: totalPages - 1 }, (_, i) =>
+              adminApi.getCatalogProducts({
+                subcategoryIds: subParam,
+                limit: 100,
+                page: i + 2,
+                status: "active",
+              }),
+            ),
+          );
+          for (const res of rest) {
+            items.push(...(res.data.result?.items || []));
+          }
+        }
+
+        if (!cancelled) {
+          setCatalogProducts(items);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setCatalogProducts([]);
+          toast.error("Failed to load catalog products for selected sub-categories");
+        }
+      } finally {
+        if (!cancelled) setIsLoadingProducts(false);
+      }
+    };
+
+    fetchAllProducts();
+    return () => {
+      cancelled = true;
+    };
+  }, [isModalOpen, formData.subcategoryIds]);
+
+  const filteredSubcategoryGroups = useMemo(() => {
+    const term = subcategorySearch.trim().toLowerCase();
+    if (!term) return subcategoryGroups;
+    return subcategoryGroups
+      .map((group) => {
+        const groupMatches =
+          group.headerName.toLowerCase().includes(term) ||
+          group.categoryName.toLowerCase().includes(term);
+        const matchingSubs = groupMatches
+          ? group.subcategories
+          : group.subcategories.filter((s) => s.name.toLowerCase().includes(term));
+        return matchingSubs.length ? { ...group, subcategories: matchingSubs } : null;
+      })
+      .filter(Boolean);
+  }, [subcategoryGroups, subcategorySearch]);
 
   const filteredBundles = useMemo(() => {
     const term = bundleSearch.trim().toLowerCase();
@@ -95,7 +191,8 @@ const CatalogBundleManagement = () => {
     return bundles.filter(
       (b) =>
         String(b.name || "").toLowerCase().includes(term) ||
-        String(b.code || "").toLowerCase().includes(term),
+        String(b.code || "").toLowerCase().includes(term) ||
+        (b.subcategoryNames || []).some((n) => String(n).toLowerCase().includes(term)),
     );
   }, [bundles, bundleSearch]);
 
@@ -105,28 +202,88 @@ const CatalogBundleManagement = () => {
     return catalogProducts.filter(
       (product) =>
         String(product.name || "").toLowerCase().includes(term) ||
-        String(product.code || "").toLowerCase().includes(term),
+        String(product.code || "").toLowerCase().includes(term) ||
+        String(product.subcategoryId?.name || "").toLowerCase().includes(term),
     );
   }, [catalogProducts, productSearch]);
 
   const openCreateModal = () => {
     setEditingBundle(null);
     setFormData(emptyForm);
+    setSubcategorySearch("");
     setProductSearch("");
     setIsModalOpen(true);
   };
 
   const openEditModal = async (bundle) => {
     setEditingBundle(bundle);
+    let initialSubIds = (bundle.subcategoryIds || []).map(String).filter(Boolean);
+    const initialProductIds = (bundle.catalogProductIds || []).map(String).filter(Boolean);
+
+    if (!initialSubIds.length && initialProductIds.length) {
+      try {
+        const res = await adminApi.getCatalogBundleById(bundle.id || bundle._id);
+        const products = res.data?.result?.products || [];
+        initialSubIds = [
+          ...new Set(
+            products
+              .map((p) => String(p.subcategoryId?._id || p.subcategoryId || ""))
+              .filter(Boolean),
+          ),
+        ];
+      } catch {
+        // fallback: leave empty for admin to choose
+      }
+    }
+
     setFormData({
       name: bundle.name || "",
       description: bundle.description || "",
-      headerId: bundle.headerId?._id || bundle.headerId || "",
-      catalogProductIds: (bundle.catalogProductIds || []).map(String),
+      subcategoryIds: initialSubIds,
+      catalogProductIds: initialProductIds,
       isActive: bundle.isActive !== false,
     });
+    setSubcategorySearch("");
     setProductSearch("");
     setIsModalOpen(true);
+  };
+
+  const updateSubcategorySelection = (nextSubIds) => {
+    const allowedSet = new Set(nextSubIds.map(String));
+    const productSubMap = new Map(
+      catalogProducts.map((p) => [
+        String(p._id || p.id),
+        String(p.subcategoryId?._id || p.subcategoryId || ""),
+      ]),
+    );
+    setFormData((prev) => ({
+      ...prev,
+      subcategoryIds: Array.from(allowedSet),
+      catalogProductIds: prev.catalogProductIds.filter((pid) => {
+        const subId = productSubMap.get(String(pid));
+        return !subId || allowedSet.has(subId);
+      }),
+    }));
+  };
+
+  const toggleSubcategorySelection = (subId) => {
+    const id = String(subId);
+    const selected = new Set(formData.subcategoryIds.map(String));
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    updateSubcategorySelection(Array.from(selected));
+  };
+
+  const toggleGroupSubcategories = (group) => {
+    const groupIds = group.subcategories.map((s) => s.id);
+    const selected = new Set(formData.subcategoryIds.map(String));
+    const allSelected = groupIds.every((id) => selected.has(id));
+    if (allSelected) {
+      groupIds.forEach((id) => selected.delete(id));
+    } else {
+      groupIds.forEach((id) => selected.add(id));
+    }
+    updateSubcategorySelection(Array.from(selected));
   };
 
   const toggleProductSelection = (productId) => {
@@ -139,9 +296,21 @@ const CatalogBundleManagement = () => {
     });
   };
 
+  const toggleSelectAllFilteredProducts = () => {
+    const filteredIds = filteredCatalogProducts.map((p) => String(p._id || p.id));
+    const selected = new Set(formData.catalogProductIds.map(String));
+    const allSelected = filteredIds.length > 0 && filteredIds.every((id) => selected.has(id));
+    if (allSelected) {
+      filteredIds.forEach((id) => selected.delete(id));
+    } else {
+      filteredIds.forEach((id) => selected.add(id));
+    }
+    setFormData((prev) => ({ ...prev, catalogProductIds: Array.from(selected) }));
+  };
+
   const handleSave = async () => {
-    if (!formData.name.trim() || !formData.headerId || !formData.catalogProductIds.length) {
-      toast.error("Name, header, and at least one catalog product are required");
+    if (!formData.name.trim() || !formData.subcategoryIds.length || !formData.catalogProductIds.length) {
+      toast.error("Name, at least one sub-category, and at least one catalog product are required");
       return;
     }
 
@@ -150,7 +319,7 @@ const CatalogBundleManagement = () => {
       const payload = {
         name: formData.name.trim(),
         description: formData.description.trim(),
-        headerId: formData.headerId,
+        subcategoryIds: formData.subcategoryIds,
         catalogProductIds: formData.catalogProductIds,
         isActive: formData.isActive,
       };
@@ -188,11 +357,11 @@ const CatalogBundleManagement = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="ds-h1 flex items-center gap-2">
-            Catalog Bundles
+            Catalog List
             <Badge variant="info" className="text-[9px] uppercase">Starter Packs</Badge>
           </h1>
           <p className="ds-description mt-1">
-            Curate header-based starter catalogues that approved shops can import in one click.
+            Curate multi sub-category starter catalogues that approved shops can import in one click.
           </p>
         </div>
         <button
@@ -200,7 +369,7 @@ const CatalogBundleManagement = () => {
           className="inline-flex items-center gap-2 px-4 py-2.5 bg-black text-white rounded-xl text-sm font-bold"
         >
           <HiOutlinePlus className="h-4 w-4" />
-          Create Bundle
+          Create Catalog
         </button>
       </div>
 
@@ -219,13 +388,28 @@ const CatalogBundleManagement = () => {
             </div>
             <select
               value={filterHeaderId}
-              onChange={(e) => setFilterHeaderId(e.target.value)}
+              onChange={(e) => {
+                setFilterHeaderId(e.target.value);
+                setFilterSubcategoryId("all");
+              }}
               className="px-4 py-2.5 bg-slate-50 rounded-xl text-xs font-bold text-slate-700 outline-none"
             >
               <option value="all">All headers</option>
               {headers.map((header) => (
                 <option key={header._id || header.id} value={header._id || header.id}>
                   {header.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterSubcategoryId}
+              onChange={(e) => setFilterSubcategoryId(e.target.value)}
+              className="px-4 py-2.5 bg-slate-50 rounded-xl text-xs font-bold text-slate-700 outline-none"
+            >
+              <option value="all">All sub-categories</option>
+              {filterSubcategoryOptions.map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name} ({sub.categoryName})
                 </option>
               ))}
             </select>
@@ -246,7 +430,7 @@ const CatalogBundleManagement = () => {
             <thead>
               <tr className="bg-slate-50/50 border-b border-slate-100">
                 <th className="ds-table-header-cell px-6">Bundle</th>
-                <th className="ds-table-header-cell px-6">Header</th>
+                <th className="ds-table-header-cell px-6">Sub-Categories</th>
                 <th className="ds-table-header-cell px-6">Products</th>
                 <th className="ds-table-header-cell px-6">Status</th>
                 <th className="ds-table-header-cell px-6 text-right">Actions</th>
@@ -273,7 +457,24 @@ const CatalogBundleManagement = () => {
                       </div>
                       <p className="text-xs text-slate-500 mt-1 line-clamp-2">{bundle.description || "No description"}</p>
                     </td>
-                    <td className="px-6 py-4 text-sm font-semibold text-slate-700">{bundle.headerName}</td>
+                    <td className="px-6 py-4">
+                      {Array.isArray(bundle.subcategoryNames) && bundle.subcategoryNames.length ? (
+                        <div className="flex flex-wrap items-center gap-1 max-w-xs">
+                          {bundle.subcategoryNames.slice(0, 3).map((subName, idx) => (
+                            <Badge key={`${bundle.id}-sub-${idx}`} variant="gray" className="text-[11px]">
+                              {subName}
+                            </Badge>
+                          ))}
+                          {bundle.subcategoryNames.length > 3 && (
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              +{bundle.subcategoryNames.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-sm font-semibold text-slate-700">{bundle.headerName}</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4">
                       <Badge variant="gray">{bundle.productCount || 0} items</Badge>
                     </td>
@@ -322,34 +523,113 @@ const CatalogBundleManagement = () => {
         size="xl"
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase">Bundle name</label>
-              <input
-                value={formData.name}
-                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-                className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 text-sm font-semibold outline-none"
-                placeholder="Grocery Starter Pack"
-              />
+          <div>
+            <label className="text-xs font-bold text-slate-500 uppercase">Bundle name</label>
+            <input
+              value={formData.name}
+              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 text-sm font-semibold outline-none"
+              placeholder="Grocery Starter Pack"
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-3 mb-1.5">
+              <label className="text-xs font-bold text-slate-500 uppercase">
+                Sub-categories ({formData.subcategoryIds.length} selected)
+              </label>
+              <div className="flex items-center gap-2">
+                {formData.subcategoryIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => updateSubcategorySelection([])}
+                    className="text-xs font-bold text-rose-600 hover:text-rose-700"
+                  >
+                    Clear all
+                  </button>
+                )}
+                <input
+                  value={subcategorySearch}
+                  onChange={(e) => setSubcategorySearch(e.target.value)}
+                  placeholder="Search sub-categories..."
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 text-xs font-semibold outline-none"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-xs font-bold text-slate-500 uppercase">Header category</label>
-              <select
-                value={formData.headerId}
-                onChange={(e) => setFormData((prev) => ({
-                  ...prev,
-                  headerId: e.target.value,
-                  catalogProductIds: [],
-                }))}
-                className="mt-1 w-full px-4 py-2.5 rounded-xl bg-slate-50 text-sm font-semibold outline-none"
-              >
-                <option value="">Select header</option>
-                {headers.map((header) => (
-                  <option key={header._id || header.id} value={header._id || header.id}>
-                    {header.name}
-                  </option>
-                ))}
-              </select>
+
+            {formData.subcategoryIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {formData.subcategoryIds.map((subId) => {
+                  const sub = subcategoryById.get(String(subId));
+                  return (
+                    <span
+                      key={subId}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
+                    >
+                      {sub ? `${sub.name}` : subId}
+                      <button
+                        type="button"
+                        onClick={() => toggleSubcategorySelection(subId)}
+                        className="text-slate-400 hover:text-slate-700"
+                        aria-label="Remove sub-category"
+                      >
+                        <HiOutlineXMark className="h-3.5 w-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-100">
+              {filteredSubcategoryGroups.length ? (
+                filteredSubcategoryGroups.map((group) => {
+                  const groupAllSelected = group.subcategories.every((s) =>
+                    formData.subcategoryIds.includes(s.id),
+                  );
+                  return (
+                    <div key={`${group.headerId}-${group.categoryId}`} className="p-2.5">
+                      <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          {group.headerName} &rsaquo; {group.categoryName}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupSubcategories(group)}
+                          className="text-[11px] font-bold text-slate-600 hover:text-slate-900"
+                        >
+                          {groupAllSelected ? "Unselect all" : "Select all"}
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5">
+                        {group.subcategories.map((sub) => {
+                          const checked = formData.subcategoryIds.includes(sub.id);
+                          return (
+                            <label
+                              key={sub.id}
+                              className={cn(
+                                "flex items-center gap-2 rounded-lg px-2.5 py-2 cursor-pointer border text-xs font-semibold transition-colors",
+                                checked
+                                  ? "border-slate-300 bg-slate-50 text-slate-900"
+                                  : "border-transparent hover:bg-slate-50 text-slate-700",
+                              )}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleSubcategorySelection(sub.id)}
+                              />
+                              <span className="truncate">{sub.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="p-4 text-sm text-slate-500">No sub-categories found.</p>
+              )}
             </div>
           </div>
 
@@ -381,16 +661,31 @@ const CatalogBundleManagement = () => {
               <label className="text-xs font-bold text-slate-500 uppercase">
                 Catalog products ({formData.catalogProductIds.length} selected)
               </label>
-              <input
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search products..."
-                className="px-3 py-2 rounded-lg bg-slate-50 text-xs font-semibold outline-none"
-              />
+              <div className="flex items-center gap-2">
+                {filteredCatalogProducts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={toggleSelectAllFilteredProducts}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                  >
+                    {filteredCatalogProducts.every((p) => formData.catalogProductIds.includes(String(p._id || p.id)))
+                      ? "Deselect all"
+                      : `Select all (${filteredCatalogProducts.length})`}
+                  </button>
+                )}
+                <input
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder="Search products..."
+                  className="px-3 py-2 rounded-lg bg-slate-50 text-xs font-semibold outline-none"
+                />
+              </div>
             </div>
             <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
-              {!formData.headerId ? (
-                <p className="p-4 text-sm text-slate-500">Select a header to load catalog products.</p>
+              {!formData.subcategoryIds.length ? (
+                <p className="p-4 text-sm text-slate-500">Select one or more sub-categories to load catalog products.</p>
+              ) : isLoadingProducts ? (
+                <p className="p-4 text-sm text-slate-500">Loading catalog products...</p>
               ) : filteredCatalogProducts.length ? (
                 filteredCatalogProducts.map((product) => {
                   const productId = String(product._id || product.id);
@@ -410,13 +705,16 @@ const CatalogBundleManagement = () => {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-slate-800 truncate">{product.name}</p>
-                        <p className="text-xs text-slate-500 truncate">{product.categoryId?.name || "Catalog item"}</p>
+                        <p className="text-xs text-slate-500 truncate">
+                          {product.subcategoryId?.name || "Sub-category"}
+                          {product.categoryId?.name ? ` · ${product.categoryId.name}` : ""}
+                        </p>
                       </div>
                     </label>
                   );
                 })
               ) : (
-                <p className="p-4 text-sm text-slate-500">No active catalog products for this header.</p>
+                <p className="p-4 text-sm text-slate-500">No active catalog products for the selected sub-categories.</p>
               )}
             </div>
           </div>

@@ -556,7 +556,7 @@ const CatalogManagement = () => {
     <div className="flex flex-col gap-3 pb-10">
       <PageHeader
         className="!mb-0"
-        title="Master Product Catalog"
+        title="Product List"
         description="Create standard catalog items that sellers can pick, price, and sell."
         badge={
           <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
@@ -579,7 +579,7 @@ const CatalogManagement = () => {
               className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
-              Create Catalog Item
+              Create Product
             </button>
           </div>
         }

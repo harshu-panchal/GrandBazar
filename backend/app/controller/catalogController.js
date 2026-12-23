@@ -469,7 +469,20 @@ export const getCatalogProducts = async (req, res) => {
     }
     if (headerId && headerId !== "all") query.headerId = headerId;
     if (categoryId && categoryId !== "all") query.categoryId = categoryId;
-    if (subcategoryId && subcategoryId !== "all") query.subcategoryId = subcategoryId;
+    if (req.query.subcategoryIds) {
+      const subIds = (
+        Array.isArray(req.query.subcategoryIds)
+          ? req.query.subcategoryIds
+          : String(req.query.subcategoryIds).split(",")
+      )
+        .map((s) => String(s).trim())
+        .filter((s) => s && s !== "all");
+      if (subIds.length) {
+        query.subcategoryId = { $in: subIds };
+      }
+    } else if (subcategoryId && subcategoryId !== "all") {
+      query.subcategoryId = subcategoryId;
+    }
 
     const { page, limit, skip } = getPagination(req, {
       defaultLimit: 24,

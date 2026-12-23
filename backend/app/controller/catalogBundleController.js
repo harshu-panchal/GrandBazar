@@ -12,8 +12,8 @@ import {
 
 export const getCatalogBundles = async (req, res) => {
   try {
-    const { headerId, isActive, search } = req.query;
-    const bundles = await listCatalogBundles({ headerId, isActive, search });
+    const { headerId, subcategoryId, isActive, search } = req.query;
+    const bundles = await listCatalogBundles({ headerId, subcategoryId, isActive, search });
     return handleResponse(res, 200, "Catalog bundles fetched successfully", bundles);
   } catch (error) {
     return handleResponse(res, 500, error.message);
@@ -34,14 +34,14 @@ export const getCatalogBundle = async (req, res) => {
 
 export const createCatalogBundleHandler = async (req, res) => {
   try {
-    const { name, headerId, catalogProductIds, description, isActive } = req.body;
+    const { name, headerId, subcategoryIds, catalogProductIds, description, isActive } = req.body;
 
     if (!name || !String(name).trim()) {
       return handleResponse(res, 400, "Bundle name is required");
     }
 
     const bundle = await createCatalogBundle({
-      payload: { name, headerId, catalogProductIds, description, isActive },
+      payload: { name, headerId, subcategoryIds, catalogProductIds, description, isActive },
       adminId: req.user.id,
     });
 

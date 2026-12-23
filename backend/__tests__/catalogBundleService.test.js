@@ -1,6 +1,7 @@
 import { jest } from "@jest/globals";
 
 const mockCategoryFind = jest.fn();
+const mockCategoryFindOne = jest.fn();
 const mockCatalogBundleFind = jest.fn();
 const mockCatalogBundleFindOne = jest.fn();
 const mockCatalogBundleCreate = jest.fn();
@@ -17,7 +18,7 @@ const mockCreateProductFromCatalog = jest.fn();
 const mockAssertCanAddProduct = jest.fn();
 
 jest.unstable_mockModule("../app/models/category.js", () => ({
-  default: { find: mockCategoryFind, findOne: jest.fn() },
+  default: { find: mockCategoryFind, findOne: mockCategoryFindOne },
 }));
 
 jest.unstable_mockModule("../app/models/catalogBundle.js", () => ({
@@ -69,10 +70,19 @@ jest.unstable_mockModule("../app/services/cacheService.js", () => ({
 
 const {
   resolveStoreHeaderIds,
+  createCatalogBundle,
   getAvailableBundlesForStore,
   importBundlesForStore,
   deleteCatalogBundle,
 } = await import("../app/services/catalogBundleService.js");
+
+function mockStoreDoc(doc) {
+  mockStoreFindById.mockReturnValue({
+    select: jest.fn().mockReturnValue({
+      lean: jest.fn().mockResolvedValue(doc),
+    }),
+  });
+}
 
 describe("catalogBundleService", () => {
   beforeEach(() => {
@@ -112,13 +122,11 @@ describe("catalogBundleService", () => {
   });
 
   it("getAvailableBundlesForStore excludes already imported bundles", async () => {
-    mockStoreFindById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({
-        _id: "store-1",
-        categories: ["Grocery"],
-        isVerified: true,
-        applicationStatus: "approved",
-      }),
+    mockStoreDoc({
+      _id: "store-1",
+      categories: ["Grocery"],
+      isVerified: true,
+      applicationStatus: "approved",
     });
     mockCategoryFind.mockReturnValue({
       lean: jest.fn().mockResolvedValue([{ _id: "header-1", name: "Grocery" }]),
@@ -150,13 +158,11 @@ describe("catalogBundleService", () => {
   });
 
   it("importBundlesForStore creates draft products and records import", async () => {
-    mockStoreFindById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({
-        _id: "store-1",
-        categories: ["Grocery"],
-        isVerified: true,
-        applicationStatus: "approved",
-      }),
+    mockStoreDoc({
+      _id: "store-1",
+      categories: ["Grocery"],
+      isVerified: true,
+      applicationStatus: "approved",
     });
     mockCategoryFind.mockReturnValue({
       lean: jest.fn().mockResolvedValue([{ _id: "header-1", name: "Grocery" }]),
@@ -212,13 +218,11 @@ describe("catalogBundleService", () => {
   });
 
   it("rejects the whole bundle before creating products when the plan limit is exceeded", async () => {
-    mockStoreFindById.mockReturnValue({
-      lean: jest.fn().mockResolvedValue({
-        _id: "store-1",
-        categories: ["Grocery"],
-        isVerified: true,
-        applicationStatus: "approved",
-      }),
+    mockStoreDoc({
+      _id: "store-1",
+      categories: ["Grocery"],
+      isVerified: true,
+      applicationStatus: "approved",
     });
     mockCategoryFind.mockReturnValue({
       lean: jest.fn().mockResolvedValue([{ _id: "header-1", name: "Grocery" }]),
@@ -244,5 +248,126 @@ describe("catalogBundleService", () => {
     })).rejects.toThrow("Product limit reached");
     expect(mockCreateProductFromCatalog).not.toHaveBeenCalled();
     expect(mockStoreBundleImportCreate).not.toHaveBeenCalled();
+  });
+
+  it("createCatalogBundle supports multiple subcategories across headers and derives headerIds", async () => {
+    mockCatalogProductFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([
+        { _id: "prod-1", headerId: "header-1", subcategoryId: "sub-1" },
+        { _id: "prod-2", headerId: "header-2", subcategoryId: "sub-2" },
+      ]),
+    });
+    mockCategoryFind
+      .mockReturnValueOnce({
+        lean: jest.fn().mockResolvedValue([
+          { _id: "sub-1", type: "subcategory", parentId: "cat-1" },
+          { _id: "sub-2", type: "subcategory", parentId: "cat-2" },
+        ]),
+      })
+      .mockReturnValueOnce({
+        lean: jest.fn().mockResolvedValue([
+          { _id: "cat-1", parentId: "header-1" },
+          { _id: "cat-2", parentId: "header-2" },
+        ]),
+      });
+
+    mockCatalogBundleCreate.mockImplementation(async (doc) => ({
+      ...doc,
+      _id: "bundle-multi",
+      code: "CB0001",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      toObject() {
+        return this;
+      },
+    }));
+
+    const result = await createCatalogBundle({
+      payload: {
+        name: "Multi Subcategory Pack",
+        description: "Vegetables + Snacks",
+        subcategoryIds: ["sub-1", "sub-2"],
+        catalogProductIds: ["prod-1", "prod-2"],
+        isActive: true,
+      },
+      adminId: "admin-1",
+    });
+
+    expect(mockCatalogBundleCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Multi Subcategory Pack",
+        headerId: "header-1",
+        headerIds: ["header-1", "header-2"],
+        subcategoryIds: ["sub-1", "sub-2"],
+        catalogProductIds: ["prod-1", "prod-2"],
+      }),
+    );
+    expect(result.subcategoryIds).toEqual(["sub-1", "sub-2"]);
+    expect(result.headerIds).toEqual(["header-1", "header-2"]);
+  });
+
+  it("createCatalogBundle rejects products outside the selected subcategories", async () => {
+    mockCatalogProductFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([
+        { _id: "prod-1", headerId: "header-1", subcategoryId: "sub-other" },
+      ]),
+    });
+    mockCategoryFind.mockReturnValueOnce({
+      lean: jest.fn().mockResolvedValue([
+        { _id: "sub-1", type: "subcategory", parentId: "cat-1" },
+      ]),
+    });
+
+    await expect(createCatalogBundle({
+      payload: {
+        name: "Bad Pack",
+        subcategoryIds: ["sub-1"],
+        catalogProductIds: ["prod-1"],
+      },
+      adminId: "admin-1",
+    })).rejects.toThrow("All catalog products must belong to the selected sub-categories");
+    expect(mockCatalogBundleCreate).not.toHaveBeenCalled();
+  });
+
+  it("importBundlesForStore accepts multi-header bundles when one header matches the store", async () => {
+    mockStoreDoc({
+      _id: "store-1",
+      categories: ["Grocery"],
+      isVerified: true,
+      applicationStatus: "approved",
+    });
+    mockCategoryFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([{ _id: "header-1", name: "Grocery" }]),
+    });
+    mockCatalogBundleFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([
+        {
+          _id: "bundle-multi",
+          name: "Cross Header Pack",
+          headerId: "header-2",
+          headerIds: ["header-2", "header-1"],
+          subcategoryIds: ["sub-1", "sub-2"],
+          catalogProductIds: ["cat-1"],
+          isActive: true,
+        },
+      ]),
+    });
+    mockStoreBundleImportFindOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+    mockCatalogProductFind.mockReturnValue({
+      lean: jest.fn().mockResolvedValue([
+        { _id: "cat-1", name: "Apple", status: "active", headerId: "header-1" },
+      ]),
+    });
+    mockProductFindOne.mockReturnValue({ lean: jest.fn().mockResolvedValue(null) });
+    mockCreateProductFromCatalog.mockResolvedValue({ _id: "prod-1" });
+    mockStoreBundleImportCreate.mockResolvedValue({});
+
+    const result = await importBundlesForStore({
+      storeId: "store-1",
+      bundleIds: ["bundle-multi"],
+      accountId: "owner-1",
+    });
+
+    expect(result.imported).toBe(1);
   });
 });

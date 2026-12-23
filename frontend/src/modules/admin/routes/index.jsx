@@ -179,14 +179,14 @@ const navItems = [
     ],
   },
   {
-    label: "Products",
+    label: "Shop Products",
     path: "/admin/products",
     icon: Box,
     color: "amber",
     permission: "products.list",
   },
   {
-    label: "Master Catalog",
+    label: "Product",
     path: "/admin/catalog",
     end: true,
     icon: Library,
@@ -194,7 +194,7 @@ const navItems = [
     permission: "products.catalog",
   },
   {
-    label: "Catalog Bundles",
+    label: "Catalog",
     path: "/admin/catalog/bundles",
     icon: Library,
     color: "violet",
