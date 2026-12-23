@@ -47,6 +47,24 @@ describe("product form v2 contract", () => {
     expect(errors).toEqual(expect.objectContaining({ description: expect.any(String), headerId: expect.any(String), hsnCode: expect.any(String) }));
   });
 
+  it("does not require HSN, GST status, food & legal fields, preparation time, or photos for catalog items or product edits", () => {
+    const base = {
+      name: "Basmati Rice",
+      description: "Long grain rice",
+      headerId: "h1",
+      categoryId: "c1",
+      subcategoryId: "s1",
+      foodType: "veg",
+      unit: "kg",
+      netQuantity: 5,
+      returnPolicy: "inherit",
+    };
+    expect(validateProductFormPayload(base, { draft: false, catalog: true })).toEqual({});
+    expect(
+      validateProductFormPayload({ ...base, variants: [{ name: "5 kg", price: 500, stock: 5 }] }, { draft: false, catalog: false, edit: true }),
+    ).toEqual({});
+  });
+
   it("removes admin-controlled merchandising and commission fields from seller payloads", () => {
     const payload = stripAdminOnlyProductFields({ name: "Item", isFeatured: true, marketingFlag: "hot_deal", adminCommissionValue: 30 });
     expect(payload).toEqual({ name: "Item" });

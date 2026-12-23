@@ -175,8 +175,9 @@ export function stripAdminOnlyProductFields(payload = {}) {
   return payload;
 }
 
-export function validateProductFormPayload(payload = {}, { draft = false, catalog = false } = {}) {
+export function validateProductFormPayload(payload = {}, { draft = false, catalog = false, edit = false } = {}) {
   const errors = {};
+  const skipOptional = catalog || edit;
   const required = (field, message) => {
     if (!payload[field] || !String(payload[field]).trim()) errors[field] = message;
   };
@@ -189,13 +190,15 @@ export function validateProductFormPayload(payload = {}, { draft = false, catalo
     required("subcategoryId", "Sub-category is required");
     required("foodType", "Food type is required");
     required("unit", "Unit is required");
-    required("hsnCode", "HSN code is required");
-    required("gstStatus", "GST status is required");
     if (!(Number(payload.netQuantity) > 0)) errors.netQuantity = "Net quantity must be greater than zero";
-    if (!payload.mainImage) errors.mainImage = "A main product image is required";
-    if (!(Number(payload.preparationTimeMinutes) >= 0)) errors.preparationTimeMinutes = "Preparation time is required";
     if (!payload.returnPolicy) errors.returnPolicy = "Return policy is required";
-    if (!payload.legal?.countryOfOrigin) errors["legal.countryOfOrigin"] = "Country of origin is required";
+    if (!skipOptional) {
+      required("hsnCode", "HSN code is required");
+      required("gstStatus", "GST status is required");
+      if (!payload.mainImage) errors.mainImage = "A main product image is required";
+      if (!(Number(payload.preparationTimeMinutes) >= 0)) errors.preparationTimeMinutes = "Preparation time is required";
+      if (!payload.legal?.countryOfOrigin) errors["legal.countryOfOrigin"] = "Country of origin is required";
+    }
   }
 
   if (!catalog && !draft) {
@@ -218,7 +221,7 @@ export function validateProductFormPayload(payload = {}, { draft = false, catalo
   }
 
   const isFood = ["veg", "non_veg", "egg"].includes(payload.foodType);
-  if (!draft && isFood) {
+  if (!draft && !skipOptional && isFood) {
     if (!payload.legal?.inheritStoreFssai && !payload.legal?.fssaiLicenseNumber) {
       errors["legal.fssaiLicenseNumber"] = "FSSAI licence is required for food products";
     }

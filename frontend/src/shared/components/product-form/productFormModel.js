@@ -55,8 +55,9 @@ export function createProductFormState(source = {}) {
   };
 }
 
-export function getProductFormErrorsByTab(state, { draft = false, catalog = false, admin = false } = {}) {
+export function getProductFormErrorsByTab(state, { draft = false, catalog = false, admin = false, edit = false } = {}) {
   const byTab = {};
+  const skipOptional = catalog || edit;
   const add = (tab, msg) => {
     if (!byTab[tab]) byTab[tab] = [];
     byTab[tab].push(msg);
@@ -69,8 +70,10 @@ export function getProductFormErrorsByTab(state, { draft = false, catalog = fals
   if (!String(state.description || "").trim()) add("general", "Description is required");
   if (!state.foodType) add("general", "Food type is required");
 
-  if (!String(state.hsnCode || "").trim()) add("price", "HSN code is required");
-  if (!state.gstStatus) add("price", "GST status is required");
+  if (!skipOptional) {
+    if (!String(state.hsnCode || "").trim()) add("price", "HSN code is required");
+    if (!state.gstStatus) add("price", "GST status is required");
+  }
 
   if (!state.unit) add("stock", "Unit is required");
   if (!(Number(state.netQuantity) > 0)) add("stock", "Net quantity must be greater than zero");
@@ -78,16 +81,18 @@ export function getProductFormErrorsByTab(state, { draft = false, catalog = fals
     add("stock", "Maximum quantity cannot be below minimum quantity");
   }
 
-  const food = ["veg", "non_veg", "egg"].includes(state.foodType);
-  if (food && !state.legal?.inheritStoreFssai && !String(state.legal?.fssaiLicenseNumber || "").trim()) {
-    add("legal", "FSSAI licence is required");
-  }
-  if (food && !String(state.legal?.ingredients || "").trim()) add("legal", "Ingredients are required");
-  if (food && !state.legal?.expiryDate) add("legal", "Expiry or best-before date is required");
-  if (!String(state.legal?.countryOfOrigin || "").trim()) add("legal", "Country of origin is required");
+  if (!skipOptional) {
+    const food = ["veg", "non_veg", "egg"].includes(state.foodType);
+    if (food && !state.legal?.inheritStoreFssai && !String(state.legal?.fssaiLicenseNumber || "").trim()) {
+      add("legal", "FSSAI licence is required");
+    }
+    if (food && !String(state.legal?.ingredients || "").trim()) add("legal", "Ingredients are required");
+    if (food && !state.legal?.expiryDate) add("legal", "Expiry or best-before date is required");
+    if (!String(state.legal?.countryOfOrigin || "").trim()) add("legal", "Country of origin is required");
 
-  if (state.preparationTimeMinutes === "" || state.preparationTimeMinutes === null || !(Number(state.preparationTimeMinutes) >= 0)) {
-    add("delivery", "Preparation time is required");
+    if (state.preparationTimeMinutes === "" || state.preparationTimeMinutes === null || !(Number(state.preparationTimeMinutes) >= 0)) {
+      add("delivery", "Preparation time is required");
+    }
   }
   if (!state.returnPolicy) add("delivery", "Return policy is required");
 
@@ -99,7 +104,7 @@ export function getProductFormErrorsByTab(state, { draft = false, catalog = fals
   if (!state.categoryId) add("groups", "Category is required");
   if (!state.subcategoryId) add("groups", "Sub-category is required");
 
-  if (!(state.mainImage || state.mainImageFile)) add("photos", "Main image is required");
+  if (!skipOptional && !(state.mainImage || state.mainImageFile)) add("photos", "Main image is required");
   if ((state.galleryImages?.length || 0) + (state.galleryFiles?.length || 0) > 6) {
     add("photos", "Only six gallery images are allowed");
   }

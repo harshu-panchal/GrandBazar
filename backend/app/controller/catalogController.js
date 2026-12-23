@@ -282,9 +282,6 @@ export const createCatalogProduct = async (req, res) => {
     if (!(useV2Validation && saveIntent === "draft") && (!productData.headerId || !productData.categoryId || !productData.subcategoryId)) {
       return handleResponse(res, 400, "Category hierarchy (header, category, subcategory) is required");
     }
-    if (!(useV2Validation && saveIntent === "draft") && !productData.mainImage) {
-      return handleResponse(res, 400, "Catalog main image is required");
-    }
     if (productDisclaimerTooLong(productData.productDisclaimer)) {
       return handleResponse(res, 400, PRODUCT_DISCLAIMER_TOO_LONG_MESSAGE);
     }

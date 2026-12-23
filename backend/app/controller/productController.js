@@ -1815,6 +1815,7 @@ export const updateProduct = async (req, res) => {
       const validationErrors = validateProductFormPayload(mergedForValidation, {
         draft: saveIntent === "draft" || productData.status === "inactive",
         catalog: false,
+        edit: true,
       });
       if (Object.keys(validationErrors).length > 0) {
         return handleResponse(res, 400, "Please complete the required product fields", {
