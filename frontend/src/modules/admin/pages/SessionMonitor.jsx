@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Card from '@shared/components/ui/Card';
 import Button from '@shared/components/ui/Button';
 import Badge from '@shared/components/ui/Badge';
+import Pagination from '@shared/components/ui/Pagination';
 import { adminApi } from '../services/adminApi';
 import { toast } from 'sonner';
 import { 
@@ -34,6 +35,8 @@ const SessionMonitor = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRole, setSelectedRole] = useState('all'); // all, seller, user, delivery, admin
   const [selectedStatus, setSelectedStatus] = useState('all'); // all, online, idle, logged_out
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   // Fetch sessions
   const fetchSessions = useCallback(async () => {
@@ -60,6 +63,10 @@ const SessionMonitor = () => {
   useEffect(() => {
     fetchSessions();
   }, [fetchSessions]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedRole, selectedStatus, searchQuery]);
 
   // Terminate Session
   const handleTerminateSession = async (id) => {
@@ -158,6 +165,13 @@ const SessionMonitor = () => {
     if (selectedStatus === 'all') return true;
     return getSessionStatus(session) === selectedStatus;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredSessions.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedSessions = filteredSessions.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
 
   const getRoleBadgeColor = (model) => {
     switch (model) {
@@ -337,7 +351,7 @@ const SessionMonitor = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredSessions.map((session) => {
+                {paginatedSessions.map((session) => {
                   const parsedUa = parseUserAgent(session.userAgent);
                   const sessionStatus = getSessionStatus(session);
 
@@ -424,6 +438,22 @@ const SessionMonitor = () => {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {filteredSessions.length > 0 && (
+          <div className="px-6 py-3 border-t border-slate-100">
+            <Pagination
+              page={currentPage}
+              totalPages={totalPages}
+              total={filteredSessions.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setPage(1);
+              }}
+              loading={loading}
+            />
           </div>
         )}
       </Card>

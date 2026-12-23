@@ -1,49 +1,54 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Timer, Zap, ArrowRight } from 'lucide-react';
+import { Timer, Zap, ChevronRight } from 'lucide-react';
 import ProductCard from '../shared/ProductCard';
 
 const FlashDeals = ({ products = [] }) => {
     const navigate = useNavigate();
     if (!Array.isArray(products) || products.length === 0) return null;
     return (
-        <section className="py-12 bg-slate-50 relative overflow-hidden">
-            {/* Background Decoration */}
-            <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-            <div className="absolute bottom-0 left-0 w-64 h-64 bg-orange-500/5 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2" />
-
-            <div className="container w-full max-w-[1920px] mx-auto px-4 md:px-[50px] relative z-10">
-                <div className="flex flex-col md:flex-row items-center justify-between mb-10 gap-6">
-                    <div className="flex items-center gap-6 text-center md:text-left">
-                        <div className="h-16 w-16 bg-orange-500 rounded-3xl flex items-center justify-center text-white shadow-xl shadow-orange-200 animate-pulse">
-                            <Zap size={32} fill="currentColor" />
+        <section className="py-4 md:py-6 mb-4 md:mb-6 bg-gradient-to-b from-orange-50/50 via-slate-50/40 to-transparent">
+            <div className="container mx-auto px-4 md:px-8 lg:px-[50px]">
+                <div className="flex items-center justify-between gap-3 mb-3 md:mb-4 px-1">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="h-8 w-8 md:h-9 md:w-9 shrink-0 bg-orange-500 rounded-xl flex items-center justify-center text-white shadow-sm">
+                            <Zap size={16} fill="currentColor" />
                         </div>
-                        <div>
-                            <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
-                                <span className="bg-orange-500 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase tracking-widest">
+                        <div className="min-w-0">
+                            <h2 className="text-base md:text-xl font-black text-[#1A1A1A] tracking-tight uppercase leading-none">
+                                Flash <span className="text-orange-500">Deals</span>
+                            </h2>
+                            <div className="flex items-center gap-1.5 mt-1">
+                                <span className="bg-orange-100 text-orange-700 text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider">
                                     Limited Time
                                 </span>
-                                <div className="flex items-center gap-1 text-orange-600 font-bold text-xs uppercase">
-                                    <Timer size={14} /> Ending in 02:45:10
-                                </div>
+                                <span className="inline-flex items-center gap-1 text-orange-600 font-semibold text-[10px] md:text-xs tabular-nums">
+                                    <Timer size={11} />
+                                    02:45:10
+                                </span>
                             </div>
-                            <h2 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">Flash Deals</h2>
                         </div>
                     </div>
 
                     <button
                         type="button"
                         onClick={() => navigate('/offers')}
-                        className="flex items-center gap-2 bg-slate-900 text-white px-8 py-4 rounded-2xl font-bold hover:bg-black transition-all hover:shadow-xl active:scale-95 group"
+                        className="shrink-0 flex items-center gap-1 bg-white px-2.5 py-1.5 md:px-4 md:py-2 rounded-full text-slate-700 font-bold text-[11px] md:text-sm border border-slate-200 shadow-xs hover:border-slate-300 transition-all whitespace-nowrap active:scale-95"
                     >
-                        View All Deals <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
+                        View all
+                        <ChevronRight size={13} strokeWidth={2.5} />
                     </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 md:gap-6">
+                <div className="flex overflow-x-auto gap-3 md:gap-4 pb-2 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 snap-x snap-mandatory scroll-smooth">
                     {products.map((product) => (
-                        <div key={product.id} className="relative group/card h-full">
-                            <ProductCard product={product} badge="HOT DEAL" />
+                        <div key={product.id} className="w-[140px] sm:w-[155px] md:w-[175px] lg:w-[190px] shrink-0 snap-start">
+                            <ProductCard
+                                product={product}
+                                badge="HOT DEAL"
+                                compact={true}
+                                className="bg-white border-slate-100 shadow-[0_6px_18px_-8px_rgba(0,0,0,0.1)]"
+                            />
                         </div>
                     ))}
                 </div>
