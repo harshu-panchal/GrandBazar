@@ -64,7 +64,7 @@ const InvoiceModal = ({ isOpen, onClose, order }) => {
     const oddHourSurcharge = Number(breakdown.oddHourSurchargeAmount ?? 0);
     const weatherSurcharge = Number(breakdown.weatherSurchargeAmount ?? 0);
     const platformSurcharge = Number(breakdown.customerSurchargeAmount ?? 0);
-    const discount = Number(breakdown.discountAmount ?? pricing.discount ?? 0);
+    const discount = Number(breakdown.discountTotal ?? breakdown.discountAmount ?? pricing.discount ?? 0);
 
     const subtotal = Number(breakdown.productSubtotal ?? pricing.subtotal ?? lineItems.reduce((acc, item) => acc + (item.itemSubtotal || 0), 0));
     const cgstTotal = Number(breakdown.cgstTotal ?? lineItems.reduce((acc, item) => acc + (item.cgst || 0), 0));
@@ -259,7 +259,13 @@ const InvoiceModal = ({ isOpen, onClose, order }) => {
                                                         <td className="px-4 py-3 text-slate-400 font-mono">{idx + 1}</td>
                                                         <td className="px-4 py-3 font-semibold text-slate-800">{nameWithVariant(item, item.productName || item.name)}</td>
                                                         <td className="px-4 py-3 text-center font-medium">{item.quantity}</td>
-                                                        <td className="px-4 py-3 text-right font-mono">₹{Number(item.unitPrice || 0).toFixed(2)}</td>
+                                                        <td className="px-4 py-3 text-right font-mono">
+                                                            ₹{Number(
+                                                                item.itemSubtotal !== undefined && Number(item.quantity) > 0
+                                                                    ? Number(item.itemSubtotal) / Number(item.quantity)
+                                                                    : (item.unitPrice || 0)
+                                                            ).toFixed(2)}
+                                                        </td>
                                                         <td className="px-4 py-3 text-right text-slate-500">{item.gstSlab || 0}%</td>
                                                         {isInterState ? (
                                                             <td className="px-4 py-3 text-right font-mono text-slate-600">₹{Number(item.igst || 0).toFixed(2)}</td>

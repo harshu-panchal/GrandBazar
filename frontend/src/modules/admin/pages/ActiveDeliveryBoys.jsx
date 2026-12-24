@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Card from '@shared/components/ui/Card';
 import StatCard from '@shared/components/ui/StatCard';
 import Badge from '@shared/components/ui/Badge';
@@ -52,6 +52,14 @@ const ActiveDeliveryBoys = () => {
     const [isOnboardModalOpen, setIsOnboardModalOpen] = useState(false);
     const [viewingRider, setViewingRider] = useState(null);
     const [previewDoc, setPreviewDoc] = useState(null);
+
+    useEffect(() => {
+        const isModalOpen = Boolean(viewingRider || isOnboardModalOpen || isEditModalOpen);
+        document.body.style.overflow = isModalOpen ? 'hidden' : '';
+        return () => {
+            document.body.style.overflow = '';
+        };
+    }, [viewingRider, isOnboardModalOpen, isEditModalOpen]);
 
     // Form states for all registration details
     const [formState, setFormState] = useState({
@@ -381,7 +389,7 @@ const ActiveDeliveryBoys = () => {
             {/* View Rider Modal */}
             <AnimatePresence>
                 {viewingRider && (
-                    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+                    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-3 sm:p-6 overflow-y-auto" data-lenis-prevent>
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
@@ -501,7 +509,7 @@ const ActiveDeliveryBoys = () => {
             {/* Onboard / Edit Rider Modal */}
             <AnimatePresence>
                 {(isOnboardModalOpen || isEditModalOpen) && (
-                    <div className="fixed inset-0 z-[1010] flex items-center justify-center p-4 overflow-y-auto">
+                    <div className="fixed inset-0 z-[1010] flex items-center justify-center p-4 overflow-y-auto" data-lenis-prevent>
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}

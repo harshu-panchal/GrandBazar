@@ -49,17 +49,30 @@ const AccountantSettlement = () => {
       />
 
       {!loading && gmv && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard label="Seller Payable" value={formatMoney(gmv.sellerPayable)} icon={HiOutlineBanknotes} color="text-brand-600" bg="bg-brand-50" />
-          <StatCard label="Seller Paid" value={formatMoney(gmv.sellerPaid)} icon={HiOutlineCheckCircle} color="text-emerald-600" bg="bg-emerald-50" />
-          <StatCard
-            label="Seller Pending"
-            value={formatMoney(gmv.sellerPending)}
-            icon={HiOutlineBanknotes}
-            color={isFullyPaid ? "text-emerald-600" : "text-amber-600"}
-            bg={isFullyPaid ? "bg-emerald-50" : "bg-amber-50"}
-          />
-          <StatCard label="Total GMV" value={formatMoney(gmv.gmv)} icon={HiOutlineCube} color="text-slate-600" bg="bg-slate-50" />
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="Seller Payable" value={formatMoney(gmv.sellerPayable)} icon={HiOutlineBanknotes} color="text-brand-600" bg="bg-brand-50" />
+            <StatCard label="Seller Paid" value={formatMoney(gmv.sellerPaid)} icon={HiOutlineCheckCircle} color="text-emerald-600" bg="bg-emerald-50" />
+            <StatCard
+              label="Seller Pending"
+              value={formatMoney(gmv.sellerPending)}
+              icon={HiOutlineBanknotes}
+              color={isFullyPaid ? "text-emerald-600" : "text-amber-600"}
+              bg={isFullyPaid ? "bg-emerald-50" : "bg-amber-50"}
+            />
+            <StatCard label="Total GMV" value={formatMoney(gmv.gmv)} icon={HiOutlineCube} color="text-slate-600" bg="bg-slate-50" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatCard label="Delivery Boy Payable" value={formatMoney(gmv.riderPayable)} icon={HiOutlineBanknotes} color="text-indigo-600" bg="bg-indigo-50" />
+            <StatCard label="Delivery Boy Paid" value={formatMoney(gmv.riderPaid)} icon={HiOutlineCheckCircle} color="text-emerald-600" bg="bg-emerald-50" />
+            <StatCard
+              label="Delivery Boy Pending"
+              value={formatMoney(gmv.riderPending)}
+              icon={HiOutlineBanknotes}
+              color={(gmv.riderPending || 0) <= 0 ? "text-emerald-600" : "text-amber-600"}
+              bg={(gmv.riderPending || 0) <= 0 ? "bg-emerald-50" : "bg-amber-50"}
+            />
+          </div>
         </div>
       )}
 

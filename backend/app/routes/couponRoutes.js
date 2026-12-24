@@ -1,5 +1,5 @@
 import express from "express";
-import { verifyToken, allowRoles } from "../middleware/authMiddleware.js";
+import { verifyToken, optionalVerifyToken, allowRoles } from "../middleware/authMiddleware.js";
 import {
     listCoupons,
     listAvailableCoupons,
@@ -19,7 +19,7 @@ router.delete("/admin/coupons/:id", verifyToken, allowRoles("admin"), deleteCoup
 
 // Customer‑facing
 router.post("/coupons/validate", validateCoupon);
-router.get("/coupons", listAvailableCoupons);
+router.get("/coupons", optionalVerifyToken, listAvailableCoupons);
 
 export default router;
 

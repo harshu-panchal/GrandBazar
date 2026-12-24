@@ -213,7 +213,8 @@ const SellerRoutes = () => {
 
   const filteredNavItems = React.useMemo(() => {
     return navItems.filter((item) => {
-      if (item.path === "/seller" || item.path === "/seller/profile" || item.path === "/seller/admin-messages") return true;
+      if (item.path === "/seller") return isOwner || hasSellerModuleAccess(user?.allowedPermissions || [], "analytics", "read");
+      if (item.path === "/seller/profile" || item.path === "/seller/admin-messages") return true;
       if (item.ownerOnly) return isOwner;
       if (item.permission === "staff") return isOwner;
       if (isOwner) return true;
@@ -242,7 +243,14 @@ const SellerRoutes = () => {
         }
       >
       <Routes>
-        <Route index element={<Dashboard />} />
+        <Route
+          index
+          element={
+            isOwner || hasPermission("analytics")
+              ? <Dashboard />
+              : <Navigate to={filteredNavItems[0]?.path || "/seller/profile"} replace />
+          }
+        />
         <Route path="stores" element={<MyStores />} />
         {isOwner && <Route path="subscription" element={<SellerSubscription />} />}
         {isOwner && <Route path="subscription/payment-status" element={<SellerSubscriptionPaymentStatus />} />}

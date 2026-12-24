@@ -64,20 +64,24 @@ async function renderInvoicePdfBuffer(payload) {
       doc.rect(0, 0, doc.page.width, 55).fill("#0f172a");
 
       let nameX = startX;
+      let hasLogo = false;
       if (payload.platformLogoBuffer) {
         try {
           doc.image(payload.platformLogoBuffer, startX, 9, { fit: [38, 38] });
           nameX = startX + 46;
+          hasLogo = true;
         } catch (imgError) {
           // Unsupported/corrupt image data — fall back to text-only header.
         }
       }
-      doc.fillColor("#ffffff").fontSize(18).font("Helvetica-Bold").text(
-        payload.platformCompanyName || "ZINTO",
-        nameX,
-        14,
-        { width: 300 - (nameX - startX) }
-      );
+      if (!hasLogo) {
+        doc.fillColor("#ffffff").fontSize(18).font("Helvetica-Bold").text(
+          payload.platformCompanyName || "ZINTO",
+          nameX,
+          14,
+          { width: 300 - (nameX - startX) }
+        );
+      }
       doc.fontSize(13).font("Helvetica-Bold").text(
         payload.title || "TAX INVOICE",
         doc.page.width - startX - 180,
@@ -110,7 +114,11 @@ async function renderInvoicePdfBuffer(payload) {
         startX + 135,
         y + 19
       );
-      doc.text(payload.orderId || "N/A", startX + 250, y + 19);
+      doc.text(payload.shortOrderId || payload.orderId || "N/A", startX + 250, y + 19, {
+        width: 112,
+        ellipsis: true,
+        lineBreak: false,
+      });
       doc.text(String(payload.paymentMethod || "ONLINE").toUpperCase(), startX + 370, y + 19);
 
       y += 48;
@@ -407,7 +415,7 @@ async function buildInvoiceRecord(order, type) {
     weatherSurcharge: roundCurrency(breakdown.weatherSurchargeAmount ?? 0),
     platformSurcharge: roundCurrency(breakdown.customerSurchargeAmount ?? 0),
     platformSurchargeReason: breakdown.customerSurchargeReason || "",
-    discount: roundCurrency(breakdown.discountAmount ?? pricing.discount ?? 0),
+    discount: roundCurrency(breakdown.discountTotal ?? breakdown.discountAmount ?? pricing.discount ?? 0),
   };
 
   const subtotal = roundCurrency(

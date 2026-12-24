@@ -146,10 +146,31 @@ export const CartProvider = ({ children }) => {
     }
   };
 
-  // Fetch cart from backend on mount or authentication change
+  // Fetch cart from backend on mount or authentication change (merging any guest items)
   useEffect(() => {
     if (isAuthenticated) {
-      fetchCart();
+      const syncGuestThenFetch = async () => {
+        try {
+          const raw = localStorage.getItem("cart");
+          const guestItems = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(guestItems) && guestItems.length > 0) {
+            localStorage.removeItem("cart");
+            for (const item of guestItems) {
+              const productId = item?.id || item?._id || item?.productId;
+              if (!productId) continue;
+              await customerApi.addToCart({
+                productId,
+                variantSku: String(item.variantSku || "").trim(),
+                quantity: Math.max(1, Number(item.quantity) || 1),
+              }).catch(() => {});
+            }
+          }
+        } catch {
+          // Ignore malformed guest cart in localStorage
+        }
+        await fetchCart();
+      };
+      syncGuestThenFetch();
     } else {
       // Clear cart state and load from local storage for guests
       try {
@@ -239,13 +260,14 @@ export const CartProvider = ({ children }) => {
           })
         : prev;
 
+      const qty = Math.max(1, Number(product?.quantity) || 1);
       const existingItem = sameStorePrev.find(
         (item) => `${item.id || item._id}::${String(item.variantSku || "").trim()}` === key,
       );
       if (existingItem) {
         return sameStorePrev.map((item) =>
           `${item.id || item._id}::${String(item.variantSku || "").trim()}` === key
-            ? { ...item, quantity: item.quantity + 1 }
+            ? { ...item, quantity: item.quantity + qty }
             : item,
         );
       }
@@ -260,7 +282,7 @@ export const CartProvider = ({ children }) => {
           variantName,
           price,
           salePrice,
-          quantity: 1,
+          quantity: qty,
           image: product.image || product.mainImage,
         },
       ];
@@ -276,12 +298,13 @@ export const CartProvider = ({ children }) => {
 
     let replacedOtherSellerItems = hasOtherStoreItems;
     if (isAuthenticated) {
+      const qty = Math.max(1, Number(product?.quantity) || 1);
       pendingRequestsRef.current += 1;
       try {
         const response = await customerApi.addToCart({
           productId: id,
           variantSku,
-          quantity: 1,
+          quantity: qty,
         });
         pendingRequestsRef.current -= 1;
         const result = response.data.result || {};

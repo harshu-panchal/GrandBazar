@@ -224,10 +224,9 @@ const HelpSupport = () => {
           <Button
             variant="link"
             className="text-primary font-bold"
-            onClick={handleViewAllFaqs}
-            disabled={showingAll || faqsLoading}
+            onClick={() => setChatOpen(true)}
           >
-            {showingAll ? "Showing All FAQs" : "View All FAQs"}
+            Contact Support
           </Button>
         </div>
       </div>

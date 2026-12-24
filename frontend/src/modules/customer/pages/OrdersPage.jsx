@@ -38,6 +38,7 @@ const OrdersPage = () => {
                     image: item.image,
                     price: item.price,
                     salePrice: item.price,
+                    quantity: item.quantity || 1,
                 });
             }
             if (addable.length > 0) {

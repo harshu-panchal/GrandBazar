@@ -84,15 +84,15 @@ const GMV_COLUMNS = [
   { key: "sgst", label: "SGST", m: true, defaultOn: false },
   { key: "igst", label: "IGST", m: true, defaultOn: false },
   { key: "delivery", label: "Delivery Charge", m: true },
-  { key: "deliveryCost", label: "Delivery Cost", m: true, defaultOn: false },
+  { key: "deliveryCost", label: "Delivery Cost", m: true, defaultOn: true },
   { key: "deliveryDiscount", label: "Delivery Discount", defaultOn: false, cell: (r) => text(r.deliveryDiscount) },
   { key: "weather", label: "Weather Surcharge", m: true },
   { key: "packing", label: "Packing Charge", m: true },
-  { key: "handling", label: "Handling Fee", m: true, defaultOn: false },
+  { key: "handling", label: "Handling Fee", m: true, defaultOn: true },
   { key: "misc", label: "Misc Charge", m: true, defaultOn: false },
   { key: "other", label: "Other Charge", m: true, defaultOn: false },
-  { key: "platform", label: "Platform Charge", m: true, defaultOn: false },
-  { key: "commission", label: "Admin Commission", m: true, defaultOn: false },
+  { key: "platform", label: "Platform Charge", m: true, defaultOn: true },
+  { key: "commission", label: "Admin Commission", m: true, defaultOn: true },
   { key: "couponCode", label: "Coupon Code", defaultOn: false, cell: (r) => text(r.couponCode) },
   { key: "couponType", label: "Coupon Type", defaultOn: false, cell: (r) => text(r.couponType) },
   { key: "couponValue", label: "Coupon Value", m: true, defaultOn: false },
@@ -223,7 +223,7 @@ const OrdersGmv = () => {
 
   const handleExport = () => {
     exportBlob(
-      () => adminApi.exportOrdersGmv({ ...filters, tab, columns: visible.map((c) => c.key).join(",") }),
+      () => adminApi.exportOrdersGmv({ ...filters, tab, columns: columns.map((c) => c.key).join(",") }),
       `orders-gmv_${new Date().toISOString().slice(0, 10)}.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
@@ -299,11 +299,15 @@ const OrdersGmv = () => {
                 <tr><td colSpan={visible.length} className="py-8 text-center text-slate-400">No orders match these filters.</td></tr>
               ) : (
                 items.map((row) => (
-                  <tr key={row.orderId}>
+                  <tr
+                    key={row.orderId}
+                    onClick={() => setDetail(row)}
+                    className="cursor-pointer hover:bg-slate-50/70"
+                  >
                     {visible.map((c) => (
                       <td key={c.key} className={c.m ? `n${Number(row[c.key]) < 0 ? " neg" : ""}` : ""}>
                         {c.key === "orderId" ? (
-                          <button type="button" onClick={() => setDetail(row)} className="zlink">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setDetail(row); }} className="zlink">
                             {row.orderId}
                           </button>
                         ) : c.clamp ? (

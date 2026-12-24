@@ -143,8 +143,8 @@ const CodCash = () => {
   };
 
   return (
-    <div className="bg-white min-h-screen pb-24">
-      <div className="bg-white shadow-sm p-6 sticky top-0 z-30">
+    <div className="bg-white min-h-screen pb-24 pt-24">
+      <div className="bg-white shadow-sm p-6 fixed top-0 left-0 right-0 z-30">
         <div className="flex justify-between items-center">
           <div>
             <h1 className="ds-h2 text-gray-900">COD Cash</h1>

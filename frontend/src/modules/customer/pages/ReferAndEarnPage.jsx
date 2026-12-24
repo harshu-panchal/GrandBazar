@@ -266,7 +266,7 @@ const ReferAndEarnPage = () => {
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 bg-violet-100 rounded-full flex items-center justify-center shrink-0">
                       <span className="text-sm font-bold text-violet-600">
-                        {(r.refereeId?.name || "F").charAt(0).toUpperCase()}
+                        {(r.refereeId?.name || "U").charAt(0).toUpperCase()}
                       </span>
                     </div>
                     <div className="min-w-0">
@@ -278,7 +278,6 @@ const ReferAndEarnPage = () => {
                             ? String(r.refereeId.phone).replace(/^(\d{2})(\d+)(\d{2})$/, (_, a, mid, b) => `${a}${'\u25CF'.repeat(Math.min(mid.length, 6))}${b}`)
                             : `User #${String(r._id || '').slice(-4)}`}
                       </p>
-                      <p className="text-[10px] text-slate-400 capitalize">{r.channel || "code"} invite</p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">

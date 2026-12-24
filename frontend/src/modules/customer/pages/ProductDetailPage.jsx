@@ -649,54 +649,8 @@ const ProductDetailPage = () => {
             )}
 
             <div className="mt-20 border-t border-slate-100 pt-16">
-                <div className="flex flex-col lg:flex-row gap-12">
-                    <div className="lg:w-[40%]">
-                        <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm sticky top-24">
-                            <h3 className="text-2xl font-black text-slate-800 mb-2">Write a Review</h3>
-                            <p className="text-slate-500 font-medium mb-6 text-sm">Share your experience with this product</p>
-
-                            <form onSubmit={handleReviewSubmit} className="space-y-6">
-                                <div className="space-y-3">
-                                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Your Rating</label>
-                                    <div className="flex gap-2">
-                                        {[1, 2, 3, 4, 5].map((star) => (
-                                            <button
-                                                key={star}
-                                                type="button"
-                                                onClick={() => setNewReview({ ...newReview, rating: star })}
-                                                className={cn(
-                                                    "h-12 w-12 rounded-xl flex items-center justify-center transition-all",
-                                                    newReview.rating >= star ? "bg-orange-50 text-orange-500" : "bg-slate-50 text-slate-300"
-                                                )}
-                                            >
-                                                <Star className={cn("h-6 w-6", newReview.rating >= star && "fill-current")} />
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                <div className="space-y-3">
-                                    <label className="text-xs font-black text-slate-400 uppercase tracking-widest">Comment</label>
-                                    <textarea
-                                        value={newReview.comment}
-                                        onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
-                                        placeholder="What did you like or dislike?"
-                                        className="w-full bg-slate-50 border-none rounded-2xl p-4 text-sm font-bold min-h-[120px] outline-none ring-1 ring-transparent focus:ring-primary/20 transition-all"
-                                    />
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    disabled={isSubmittingReview}
-                                    className="w-full h-14 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl shadow-xl transition-all active:scale-95"
-                                >
-                                    {isSubmittingReview ? "SUBMITTING..." : "SUBMIT REVIEW"}
-                                </Button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div className="lg:w-[60%] space-y-8">
+                <div className="space-y-8">
+                    <div>
                         <div className="flex items-center justify-between mb-4">
                             <h3 className="text-3xl font-black text-slate-800">Customer Reviews</h3>
                             <div className="flex items-center gap-2 px-4 py-2 bg-primary/5 rounded-xl border border-primary/10">

@@ -43,7 +43,7 @@ async function resolveReplacementProduct({ productId, productName, sellerId }) {
       sellerId,
       status: "active",
     })
-      .select("_id name salePrice price variants")
+      .select("_id name customerSalePrice customerPrice salePrice price variants")
       .lean();
     if (byId) return byId;
   }
@@ -56,7 +56,7 @@ async function resolveReplacementProduct({ productId, productName, sellerId }) {
     status: "active",
     name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
   })
-    .select("_id name salePrice price variants")
+    .select("_id name customerSalePrice customerPrice salePrice price variants")
     .lean();
 
   return byName || null;
@@ -108,7 +108,13 @@ export async function createReplacementRequest({
     }
 
     const quantity = Math.max(1, Number(alt.quantity || order.items[itemIndex].quantity || 1));
-    const fallbackPrice = Number(resolved.salePrice || resolved.price || 0);
+    const fallbackPrice = Number(
+      resolved.customerSalePrice ||
+      resolved.customerPrice ||
+      resolved.salePrice ||
+      resolved.price ||
+      0,
+    );
     const price = Number(alt.price);
     const resolvedPrice = Number.isFinite(price) && price >= 0 ? price : fallbackPrice;
 

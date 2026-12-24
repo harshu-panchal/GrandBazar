@@ -65,7 +65,7 @@ export async function syncLegacyDeliveryTransactions(settled, orderIdString) {
     {
       $set: {
         amount: deliveryEarning,
-        status: "Settled",
+        status: "Pending",
         meta: {
           ...deliveryMeta,
           grossCashCollected: cashCollectedGross,

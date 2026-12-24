@@ -34,13 +34,14 @@ const Withdrawals = () => {
             setFetching(true);
             const res = await deliveryApi.getEarnings();
             if (res.data.success) {
+                const txList = res.data.result.transactions || res.data.result.recentTransactions || [];
+                const withdrawalTx = txList.filter((t) => String(t.type || '').includes('Withdrawal'));
                 setStats({
-                    availableBalance: res.data.result.totalEarnings || 0,
-                    pendingWithdrawals: (res.data.result.recentTransactions || [])
-                        .filter(t => t.type.includes('Withdrawal') && (t.status === 'Pending' || t.status === 'Processing'))
-                        .reduce((acc, t) => acc + Math.abs(t.amount), 0),
-                    history: (res.data.result.recentTransactions || [])
-                        .filter(t => t.type.includes('Withdrawal'))
+                    availableBalance: Number(res.data.result.availableBalance ?? res.data.result.totalEarnings ?? 0),
+                    pendingWithdrawals: withdrawalTx
+                        .filter((t) => t.status === 'Pending' || t.status === 'Processing')
+                        .reduce((acc, t) => acc + Math.abs(Number(t.amount || 0)), 0),
+                    history: withdrawalTx,
                 });
                 setError(null);
             } else {
@@ -87,9 +88,9 @@ const Withdrawals = () => {
     };
 
     return (
-        <div className="bg-white min-h-screen pb-24">
+        <div className="bg-white min-h-screen pb-24 pt-16">
             {/* Top Header */}
-            <div className="bg-white px-6 py-4 flex items-center shadow-sm sticky top-0 z-50">
+            <div className="bg-white px-6 py-4 flex items-center shadow-sm fixed top-0 left-0 right-0 z-50">
                 <button
                     onClick={() => navigate(-1)}
                     className="p-2 -ml-2 rounded-full hover:bg-gray-100 transition-colors mr-2"
@@ -217,7 +218,7 @@ const Withdrawals = () => {
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     transition={{ delay: idx * 0.05 }}
-                                    key={item.id}
+                                    key={item._id || item.id || idx}
                                     className="bg-white p-4 rounded-2xl shadow-sm border border-gray-50 flex items-center justify-between"
                                 >
                                     <div className="flex items-center">
@@ -234,7 +235,7 @@ const Withdrawals = () => {
                                         <div>
                                             <p className="font-bold text-gray-900">₹{Math.abs(item.amount).toLocaleString()}</p>
                                             <p className="text-[10px] font-medium text-gray-400 mt-0.5">
-                                                {new Date(item.date).toLocaleDateString()} • {item.id}
+                                                {new Date(item.createdAt || item.date).toLocaleDateString()} • {item.reference || item._id || item.id}
                                             </p>
                                         </div>
                                     </div>

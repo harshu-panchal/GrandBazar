@@ -22,14 +22,17 @@ export const createTicket = async (req, res) => {
         const safeMimeType = String(mimeType || "").trim();
         const senderName = req.user?.name || name || phone || email || "Customer";
 
+        const resolvedUserType = userType || "Customer";
+        const userModel = resolvedUserType === "Rider" ? "Delivery" : resolvedUserType === "Seller" ? "Seller" : "User";
         const newTicket = new Ticket({
             userId: userId || undefined,
+            userModel,
             guestContact: !userId ? {
                 name: String(name || "").trim(),
                 email: String(email || "").trim(),
                 phone: String(phone || "").trim(),
             } : undefined,
-            userType: userType || "Customer",
+            userType: resolvedUserType,
             subject,
             description,
             priority,

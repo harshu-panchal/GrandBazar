@@ -786,10 +786,10 @@ const RewardsPage = () => {
                         <p className="font-semibold text-slate-800">
                           {r.refereeId?.name ||
                             r.refereeId?.phone ||
-                            "Friend"}
+                            `User #${String(r._id || "").slice(-4)}`}
                         </p>
                         <p className="text-xs text-slate-400 mt-1">
-                          {formatDate(r.createdAt)} · {r.channel || "code"}
+                          {formatDate(r.createdAt)}
                         </p>
                       </div>
                       <span

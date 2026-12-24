@@ -989,7 +989,7 @@ const DashboardLayout = ({ children, navItems, title }) => {
                                                         </div>
                                                         {item.price != null && (
                                                             <div className="text-[10px] font-bold text-slate-800">
-                                                                ₹{Number(item.price).toFixed(0)}
+                                                                ₹{Number(item.price).toFixed(2)}
                                                             </div>
                                                         )}
                                                     </div>

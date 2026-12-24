@@ -208,9 +208,10 @@ const CityCommissions = () => {
             max={form.adminCommissionType === "percentage" ? 100 : undefined}
             step="any"
             value={form.adminCommissionValue}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, adminCommissionValue: e.target.value }))
-            }
+            onChange={(e) => {
+              const cleaned = e.target.value.replace(/^0+(?=\d)/, "");
+              setForm((f) => ({ ...f, adminCommissionValue: cleaned }));
+            }}
             disabled={!form.cityKey}
             placeholder="Commission value"
             className={fieldClass}

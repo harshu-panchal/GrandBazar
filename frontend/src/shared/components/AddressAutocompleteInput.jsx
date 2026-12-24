@@ -3,7 +3,7 @@ import { MapPin, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { autocompletePlaces, geocodePlaceIdV4 } from "@/core/services/googleMapsLoader";
 
-const MIN_QUERY_LENGTH = 4;
+const MIN_QUERY_LENGTH = 3;
 const SEARCH_DEBOUNCE_MS = 350;
 const MAX_SUGGESTIONS = 5;
 

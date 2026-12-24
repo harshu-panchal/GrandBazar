@@ -101,7 +101,6 @@ export async function autocompletePlaces({ input, lat, lng, sessionToken, apiKey
 
   const body = {
     input,
-    includedPrimaryTypes: ["geocode"],
     includedRegionCodes: ["in"],
     languageCode: "en",
   };

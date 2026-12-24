@@ -64,6 +64,18 @@ const buildAndRunCouponQuery = async (req, res, { excludeExhausted = false } = {
     }
 
     if (excludeExhausted) {
+      const customerId = req.user?.id ? String(req.user.id) : null;
+      query.$and = [
+        ...(query.$and || []),
+        {
+          $or: [
+            { "metadata.issuedToCustomerId": { $exists: false } },
+            { "metadata.issuedToCustomerId": null },
+            { "metadata.issuedToCustomerId": "" },
+            ...(customerId ? [{ "metadata.issuedToCustomerId": customerId }] : []),
+          ],
+        },
+      ];
       // A coupon whose usedCount has reached its usageLimit can no longer be
       // redeemed (see couponUsageService.consumeCouponUsageAtomic) — don't
       // show it to customers at all. usageLimit of 0/null means unlimited.

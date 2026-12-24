@@ -51,11 +51,11 @@ const NON_CANCELLED = { status: { $ne: "cancelled" } };
 
 const PRICING_TOTAL = { $ifNull: ["$pricing.total", 0] };
 const SELLER_PAYOUT = { $ifNull: ["$paymentBreakdown.sellerPayoutTotal", 0] };
-/** Revenue expression: prefer finance snapshot grandTotal, fall back to pricing.total */
+/** Seller gross revenue expression: prefer sellerPayoutTotal (excludes admin commission/fees), fall back to pricing.total */
 const REVENUE_EXPR = {
   $cond: [
-    { $gt: [{ $ifNull: ["$paymentBreakdown.grandTotal", 0] }, 0] },
-    "$paymentBreakdown.grandTotal",
+    { $gt: [{ $ifNull: ["$paymentBreakdown.sellerPayoutTotal", 0] }, 0] },
+    "$paymentBreakdown.sellerPayoutTotal",
     PRICING_TOTAL,
   ],
 };

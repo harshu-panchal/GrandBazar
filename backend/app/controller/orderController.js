@@ -290,7 +290,7 @@ export const getMyOrders = async (req, res) => {
         const [orders, total] = await Promise.all([
           Order.find({ customer: customerId })
             .select(
-              "orderId shortOrderId checkoutGroupId customer seller items address payment pricing status workflowStatus workflowVersion cancellationRequest returnStatus disputeRef timeSlot createdAt refundAmount returnRefundAmount walletAmountUsed refundStatus fulfillmentMethod deliveryTimer.limitHours deliveryTimer.startAt deliveryTimer.deadlineAt",
+              "orderId shortOrderId checkoutGroupId customer seller items address payment pricing status workflowStatus workflowVersion cancellationRequest returnStatus disputeRef timeSlot createdAt updatedAt returnQcAt refundedAt refundAmount returnRefundAmount walletAmountUsed refundStatus fulfillmentMethod deliveryTimer.limitHours deliveryTimer.startAt deliveryTimer.deadlineAt",
             )
             .sort({ createdAt: -1, _id: -1 })
             .skip(skip)
@@ -1845,7 +1845,10 @@ export const approveReturnRequest = async (req, res) => {
       return handleResponse(res, 400, "No return items found for this order.");
     }
 
-    const refundAmount = calculateReturnedProductAmount(order.returnItems);
+    const refundAmount = calculateReturnedProductAmount(
+      order.returnItems,
+      order.paymentBreakdown?.lineItems,
+    );
 
     const settings = await Setting.findOne({});
     const returnCommission = Number(settings?.returnDeliveryCommission) || 30;
@@ -2402,7 +2405,10 @@ export const completeReturnAndRefund = async (order) => {
 
   const grossRefundAmount =
     order.returnRefundAmount ||
-    calculateReturnedProductAmount(order.returnItems);
+    calculateReturnedProductAmount(
+      order.returnItems,
+      order.paymentBreakdown?.lineItems,
+    );
 
   // Per-item: category restocking fee (deducted from the customer's refund
   // and kept by the seller), plus the seller's *actual*

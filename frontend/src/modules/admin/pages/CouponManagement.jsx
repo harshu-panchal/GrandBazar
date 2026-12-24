@@ -142,8 +142,11 @@ const CouponManagement = () => {
         setIsModalOpen(true);
     };
 
+    const [saving, setSaving] = useState(false);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (saving) return;
         // The Start/End Date inputs' native `min` constraint silently blocks
         // submission with no toast and no network request when violated —
         // looks exactly like a dead button. Check explicitly so a bad date
@@ -159,6 +162,7 @@ const CouponManagement = () => {
             return;
         }
         try {
+            setSaving(true);
             const payload = {
                 ...formData,
                 discountValue: Number(formData.discountValue),
@@ -187,6 +191,8 @@ const CouponManagement = () => {
             }
         } catch (error) {
             showToast(error.response?.data?.message || 'Failed to save coupon', 'error');
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -658,9 +664,10 @@ const CouponManagement = () => {
                         </button>
                         <button
                             type="submit"
-                            className="flex-1 py-4 bg-primary text-primary-foreground rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                            disabled={saving}
+                            className="flex-1 py-4 bg-primary text-primary-foreground rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl shadow-primary/20 disabled:opacity-60"
                         >
-                            {editingCoupon ? 'SAVE CHANGES' : 'LAUNCH CAMPAIGN'}
+                            {saving ? 'SAVING...' : editingCoupon ? 'SAVE CHANGES' : 'LAUNCH CAMPAIGN'}
                         </button>
                     </div>
                 </form>

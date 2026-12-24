@@ -117,23 +117,6 @@ function buildCheckoutAddressFromSources({
   const displayName = getCustomerDisplayName(user);
   const displayPhone = getCustomerPhoneForDisplay(user);
 
-  if (primarySaved?.address) {
-    return {
-      type: primarySaved.label || "Home",
-      name: displayName || primarySaved.name || previous?.name || "",
-      address: primarySaved.address || "",
-      landmark: primarySaved.landmark || "",
-      city:
-        [primarySaved.city, primarySaved.pincode].filter(Boolean).join(" - ") ||
-        [currentLocation?.city, currentLocation?.pincode].filter(Boolean).join(" - ") ||
-        "",
-      phone: formatIndiaPhoneForDisplay(primarySaved.phone || displayPhone) || previous?.phone || "",
-      ...(primarySaved.id ? { id: primarySaved.id } : {}),
-      ...(primarySaved.placeId ? { placeId: primarySaved.placeId } : {}),
-      ...(primarySaved.location ? { location: primarySaved.location } : {}),
-    };
-  }
-
   if (hasValidLocation && currentLocation?.name) {
     return {
       type: previous?.type || "Home",
@@ -153,6 +136,23 @@ function buildCheckoutAddressFromSources({
             },
           }
         : {}),
+    };
+  }
+
+  if (primarySaved?.address) {
+    return {
+      type: primarySaved.label || "Home",
+      name: displayName || primarySaved.name || previous?.name || "",
+      address: primarySaved.address || "",
+      landmark: primarySaved.landmark || "",
+      city:
+        [primarySaved.city, primarySaved.pincode].filter(Boolean).join(" - ") ||
+        [currentLocation?.city, currentLocation?.pincode].filter(Boolean).join(" - ") ||
+        "",
+      phone: formatIndiaPhoneForDisplay(primarySaved.phone || displayPhone) || previous?.phone || "",
+      ...(primarySaved.id ? { id: primarySaved.id } : {}),
+      ...(primarySaved.placeId ? { placeId: primarySaved.placeId } : {}),
+      ...(primarySaved.location ? { location: primarySaved.location } : {}),
     };
   }
 

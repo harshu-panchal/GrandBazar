@@ -1057,7 +1057,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
     const canChangeDeliveryTimer = isSuperAdminOrAdmin
         || ['orders.reschedule', 'operations.intervene'].some((k) => (user?.allowedPermissions || []).includes(k));
     const canShowReschedule =
-        !['delivered', 'cancelled', 'returned'].includes(legacyStatus)
+        !['delivered', 'cancelled', 'returned', 'out_for_delivery'].includes(legacyStatus)
         && !isOrderReturn
         && order.reschedule?.status !== 'requested'
         && hasPermission('orders.reschedule');
@@ -2520,7 +2520,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
                                                 {rows.map((row) => (
                                                     <tr key={row.label}>
                                                         <td align="left" style={{ fontSize: "12px", color: "#64748b", fontWeight: "700" }}>{row.label}</td>
-                                                        <td align="right" style={{ fontSize: "13px", fontWeight: "800", color: row.color || "#2563eb" }}>{row.prefix || ""}₹{Number(row.value).toFixed(0)}</td>
+                                                        <td align="right" style={{ fontSize: "13px", fontWeight: "800", color: row.color || "#2563eb" }}>{row.prefix || ""}₹{Number(row.value).toFixed(2)}</td>
                                                     </tr>
                                                 ))}
                                                 <tr>
@@ -2528,7 +2528,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
                                                 </tr>
                                                 <tr>
                                                     <td align="left" style={{ fontSize: "15px", fontWeight: "900", color: "#0f172a" }}>Grand Total</td>
-                                                    <td align="right" style={{ fontSize: "24px", fontWeight: "900", color: "#2563eb" }}>₹{Number(pb.grandTotal ?? pb.total ?? 0).toFixed(0)}</td>
+                                                    <td align="right" style={{ fontSize: "24px", fontWeight: "900", color: "#2563eb" }}>₹{Number(pb.grandTotal ?? pb.total ?? 0).toFixed(2)}</td>
                                                 </tr>
                                             </table>
                                         );

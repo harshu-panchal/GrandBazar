@@ -205,7 +205,18 @@ const Expenses = () => {
                 <div className="flex-1">
                   <span className="font-medium text-slate-700">{CATEGORIES.find((c) => c.value === e.category)?.label || e.category}</span>
                   <span className="text-slate-400"> · {formatDate(e.date)}{e.vendor ? ` · ${e.vendor}` : ""}</span>
-                  {!e.billUrl && <Badge variant="warning" className="ml-2">Bill missing</Badge>}
+                  {e.billUrl ? (
+                    <a
+                      href={e.billUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ml-2 text-xs font-semibold text-brand-600 underline hover:text-brand-700"
+                    >
+                      View Bill
+                    </a>
+                  ) : (
+                    <Badge variant="warning" className="ml-2">Bill missing</Badge>
+                  )}
                 </div>
                 <span className="font-semibold">{formatMoney(e.amount)}</span>
                 <button onClick={() => handleDelete(e._id)} className="text-red-500 hover:text-red-700">

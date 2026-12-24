@@ -611,8 +611,15 @@ const CashCollection = () => {
                                 <span className="text-xl font-black italic text-slate-900">₹</span>
                                 <input
                                     type="number"
+                                    step="0.01"
+                                    min="0"
                                     value={settlementData.amount}
-                                    onChange={(e) => setSettlementData({ ...settlementData, amount: e.target.value })}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === "" || /^\d*(\.\d{0,2})?$/.test(val)) {
+                                            setSettlementData({ ...settlementData, amount: val });
+                                        }
+                                    }}
                                     className="bg-transparent text-2xl font-black italic text-slate-900 w-40 outline-none text-center"
                                 />
                             </div>

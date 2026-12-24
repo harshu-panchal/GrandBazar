@@ -191,7 +191,9 @@ export async function processCashbackGrant({ campaign, order, amount }) {
   }
 
   const creditTiming = campaign.rewardConfig?.creditTiming || CREDIT_TIMING.ON_DELIVERY;
-  const awaitsFirstOrder = creditTiming === CREDIT_TIMING.AFTER_FIRST_ORDER;
+  const awaitsFirstOrder =
+    creditTiming === CREDIT_TIMING.AFTER_FIRST_ORDER &&
+    campaign.rewardConfig?.rewardSubtype !== REWARD_SUBTYPE.REFERRAL_FIRST_PURCHASE;
   const isDelayed =
     creditTiming === CREDIT_TIMING.DELAYED_DAYS ||
     awaitsFirstOrder ||

@@ -90,6 +90,7 @@ export async function getAccountantOverview({ from, to } = {}) {
             },
           },
           packingCharges: { $sum: { $ifNull: ["$paymentBreakdown.productPackagingChargeAmount", 0] } },
+          riderPayable: { $sum: { $ifNull: ["$paymentBreakdown.riderPayoutTotal", 0] } },
         },
       },
     ]),
@@ -145,6 +146,7 @@ export async function getAccountantOverview({ from, to } = {}) {
   const totalRefunds = roundCurrency(refundTotals[0]?.amount || 0);
   const sellerPaid = roundCurrency(sellerPaidTotals[0]?.amount || 0);
   const riderPaid = roundCurrency(riderPaidTotals[0]?.amount || 0);
+  const riderPayable = roundCurrency(orders.riderPayable || 0);
 
   // Check 1 covers the selected period. Check 2 is always all-time: a balance has no date range.
   const walletCheck = await getAdminWalletCheck(adminWallet);
@@ -180,6 +182,9 @@ export async function getAccountantOverview({ from, to } = {}) {
       sellerPayable,
       sellerPaid,
       sellerPending: roundCurrency(Math.max(sellerPayable - sellerPaid, 0)),
+      riderPayable,
+      riderPaid,
+      riderPending: roundCurrency(Math.max(riderPayable - riderPaid, 0)),
       additionalChargesCustomer: roundCurrency(orders.additionalChargesCustomer || 0),
       packingCharges: roundCurrency(orders.packingCharges || 0),
     },
@@ -426,7 +431,12 @@ export async function getOrdersGmv({ page = 1, limit = 25, admin = false, tab = 
       paymentId: payment?.gatewayPaymentId || "—",
       gross: roundCurrency(pb.grandTotal || 0),
       refund: roundCurrency(order.returnRefundAmount || 0),
-      net: roundCurrency((pb.grandTotal || 0) - (order.returnRefundAmount || 0)),
+      net: roundCurrency(
+        (pb.grandTotal || 0) -
+        (pb.sellerPayoutTotal || 0) -
+        (pb.riderPayoutTotal || 0) -
+        (order.returnRefundAmount || 0),
+      ),
       status: order.status,
       paymentMode: order.paymentMode,
       ...(admin

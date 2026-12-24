@@ -329,6 +329,7 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     const error = validateFormForSubtype(form);
     if (error) {
       showToast(error, "error");
@@ -704,16 +705,19 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
                       className={inputCls}
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 mb-1 block">Max Reward Cap (₹)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.rewardConfig.maxRewardAmount}
-                      onChange={(e) => setRewardConfig({ maxRewardAmount: Number(e.target.value) })}
-                      className={inputCls}
-                    />
-                  </div>
+                  {form.rewardConfig.valueType !== "fixed" && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 mb-1 block">Max Reward Cap (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.rewardConfig.maxRewardAmount ?? ""}
+                        onChange={(e) => setRewardConfig({ maxRewardAmount: e.target.value === "" ? "" : Number(e.target.value) })}
+                        className={inputCls}
+                        placeholder="No cap"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs font-bold text-slate-500 mb-1 block">Validity (days)</label>
                     <input
@@ -1030,17 +1034,19 @@ const CampaignWizardModal = ({ open, editing, onClose, onSaved }) => {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 mb-1 block">Min Purchase (₹)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={form.rules.minPurchase}
-                      onChange={(e) => setRules({ minPurchase: e.target.value })}
-                      className={inputCls}
-                      placeholder="No minimum"
-                    />
-                  </div>
+                  {offerConfig.group !== "coupon" && (
+                    <div>
+                      <label className="text-xs font-bold text-slate-500 mb-1 block">Min Purchase (₹)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={form.rules.minPurchase}
+                        onChange={(e) => setRules({ minPurchase: e.target.value })}
+                        className={inputCls}
+                        placeholder="No minimum"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="text-xs font-bold text-slate-500 mb-1 block">Max Rewards per Customer</label>
                     <input

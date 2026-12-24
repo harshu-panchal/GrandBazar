@@ -56,7 +56,15 @@ class ErrorBoundary extends Component {
                             </button>
 
                             <a
-                                href="/"
+                                href={
+                                    typeof window !== 'undefined' && window.location.pathname.startsWith('/delivery')
+                                        ? '/delivery'
+                                        : typeof window !== 'undefined' && window.location.pathname.startsWith('/seller')
+                                            ? '/seller'
+                                            : typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+                                                ? '/admin'
+                                                : '/'
+                                }
                                 className="w-full bg-white border-2 border-gray-100 hover:border-gray-200 text-gray-700 font-semibold py-3 px-6 rounded-xl transition-all flex items-center justify-center gap-2"
                             >
                                 <Home className="w-5 h-5" />

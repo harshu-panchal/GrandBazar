@@ -85,7 +85,7 @@ const ApplicationPending = () => {
           transition={{ duration: 0.4 }}
           className="w-full rounded-3xl border border-white/10 bg-white/[0.04] p-6 md:p-10 shadow-2xl backdrop-blur-xl"
         >
-          <div className="mb-8 flex items-center justify-between gap-4">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-2">
               {logoUrl ? (
                 <img src={logoUrl} alt={`${appName} logo`} className="h-8 w-28 object-contain" />

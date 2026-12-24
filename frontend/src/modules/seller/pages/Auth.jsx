@@ -644,7 +644,7 @@ const Auth = () => {
           style={{ WebkitOverflowScrolling: "touch" }}>
           {/* Desktop logo */}
           <div className="hidden md:flex absolute top-8 right-8 z-20">
-            <div className="w-36 h-20 rounded-2xl bg-slate-50 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden p-2">
+            <div className="w-36 h-20 rounded-2xl bg-white border border-slate-100 shadow-sm flex items-center justify-center overflow-hidden p-2">
               {logoUrl ? (
                 <img
                   src={logoUrl}
@@ -659,7 +659,7 @@ const Auth = () => {
 
           {/* Mobile logo + brand */}
           <div className="md:hidden flex flex-col items-center text-center pt-2 pb-6">
-            <div className="w-32 h-16 rounded-2xl bg-slate-50 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden mb-3 p-2">
+            <div className="w-32 h-16 rounded-2xl bg-white border border-slate-100 shadow-sm flex items-center justify-center overflow-hidden mb-3 p-2">
               {logoUrl ? (
                 <img
                   src={logoUrl}

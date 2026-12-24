@@ -365,7 +365,7 @@ const OrderDetails = () => {
       };
     }
 
-    if (publicStatusStage === 3) {
+    if (publicStatusStage >= 3) {
       const storedDistanceKm = resolveDistanceKm(order);
       return {
         arrivalTimeText: "Arrived",
@@ -509,7 +509,7 @@ const OrderDetails = () => {
     const customerLocation = order?.address?.location;
 
     const dest = isReturn
-      ? step <= 1
+      ? step <= 2
         ? customerLocation
         : sellerLocation
       : step >= 3
@@ -529,7 +529,13 @@ const OrderDetails = () => {
       );
       return;
     }
-    window.open("https://maps.google.com", "_blank");
+    const fallbackAddr = isReturn
+      ? (step <= 2 ? order?.address?.address : order?.seller?.address)
+      : (step >= 3 ? order?.address?.address : order?.seller?.address);
+    const fallbackUrl = fallbackAddr
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fallbackAddr)}`
+      : "https://maps.google.com";
+    window.open(fallbackUrl, "_blank");
   };
 
   const containerVariants = {
@@ -653,12 +659,18 @@ const OrderDetails = () => {
                   "Delivered"
             )}
           </span>
-          {(order.payment?.method?.toLowerCase() === "cash" ||
-            order.payment?.method?.toLowerCase() === "cod") &&
+          {((order.payment?.method?.toLowerCase() === "cash" ||
+            order.payment?.method?.toLowerCase() === "cod" ||
+            order.financeFlags?.hasExtraCashDue ||
+            Number(order.paymentBreakdown?.codPendingAmount || 0) > 0)) &&
             !isReturn &&
             step < 4 && (
               <span className={`mt-1 text-white text-[10px] font-black px-2 py-0.5 rounded shadow-sm animate-pulse bg-orange-600`}>
-                COLLECT CASH: ₹{Math.max(0, (order.pricing?.total || 0) - (order.pricing?.walletAmount || 0))}
+                COLLECT CASH: ₹{
+                  order.financeFlags?.hasExtraCashDue && Number(order.paymentBreakdown?.codPendingAmount || 0) > 0
+                    ? Number(order.paymentBreakdown.codPendingAmount)
+                    : Math.max(0, (order.pricing?.total || 0) - (order.pricing?.walletAmount || 0))
+                }
               </span>
             )}
         </div>

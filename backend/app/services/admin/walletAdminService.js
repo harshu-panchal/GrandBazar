@@ -172,7 +172,7 @@ export async function getDeliveryWithdrawalsData({ page, limit, skip }) {
   };
 }
 
-export async function updateWithdrawalStatusById({ id, status, reason }) {
+export async function updateWithdrawalStatusById({ id, status, reason, reference }) {
   if (!["Settled", "Failed", "Processing"].includes(status)) {
     throw new Error("Invalid status");
   }
@@ -185,6 +185,9 @@ export async function updateWithdrawalStatusById({ id, status, reason }) {
   transaction.status = status;
   if (reason) {
     transaction.notes = reason;
+  }
+  if (reference && String(reference).trim()) {
+    transaction.reference = String(reference).trim();
   }
 
   await transaction.save();

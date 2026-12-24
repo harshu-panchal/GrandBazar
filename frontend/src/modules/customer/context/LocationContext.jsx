@@ -323,7 +323,7 @@ export const LocationProvider = ({ children }) => {
           placeId: typeof addr?.placeId === "string" ? addr.placeId : null,
           phone: profile?.phone ?? "",
           name: profile?.name ?? "",
-          isCurrent: idx === 0,
+          isCurrent: list.some((a) => a?.isDefault) ? Boolean(addr?.isDefault) : idx === 0,
         })),
       );
     } catch {

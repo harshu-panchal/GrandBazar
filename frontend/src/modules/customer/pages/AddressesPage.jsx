@@ -116,18 +116,25 @@ const AddressesPage = () => {
     };
 
     const handleMapPinConfirmed = (loc) => {
-        setPinnedLocation({ lat: loc.lat, lng: loc.lng });
-        setAddForm((f) => ({
-            ...f,
-            // MapPicker returns the reverse-geocoded formatted address; use it
-            // to populate the Address line whenever the customer hasn't typed
-            // one yet, so a map-only flow doesn't fail the "Please enter the
-            // address" validation on save.
-            address: f.address?.trim() ? f.address : loc.address || '',
-            city: f.city || loc.city || loc.locality || '',
-            state: f.state || loc.state || '',
-            pincode: f.pincode || loc.pincode || '',
-        }));
+        if (isEditOpen) {
+            setEditPinnedLocation({ lat: loc.lat, lng: loc.lng });
+            setEditForm((f) => ({
+                ...f,
+                address: loc.address || f.address || '',
+                city: loc.city || loc.locality || f.city || '',
+                state: loc.state || f.state || '',
+                pincode: loc.pincode || f.pincode || '',
+            }));
+        } else {
+            setPinnedLocation({ lat: loc.lat, lng: loc.lng });
+            setAddForm((f) => ({
+                ...f,
+                address: loc.address || f.address || '',
+                city: loc.city || loc.locality || f.city || '',
+                state: loc.state || f.state || '',
+                pincode: loc.pincode || f.pincode || '',
+            }));
+        }
         toast.success('Pinned exact location on map');
     };
 
@@ -478,6 +485,16 @@ const AddressesPage = () => {
                                 }}
                             />
                             <p className="text-[11px] text-slate-400">Pick a suggestion for an exact, deliverable address.</p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-fit gap-1.5 text-xs"
+                                onClick={() => setIsMapPickerOpen(true)}
+                            >
+                                <MapPin className="w-3.5 h-3.5 text-primary" />
+                                {editPinnedLocation ? 'Pinned on map (change)' : 'Pin exact location on map'}
+                            </Button>
                         </div>
                         <button
                             type="button"
@@ -566,6 +583,16 @@ const AddressesPage = () => {
                                 }}
                             />
                             <p className="text-[11px] text-slate-400">Pick a suggestion for an exact, deliverable address.</p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-fit gap-1.5 text-xs"
+                                onClick={() => setIsMapPickerOpen(true)}
+                            >
+                                <MapPin className="w-3.5 h-3.5 text-primary" />
+                                {editPinnedLocation ? 'Pinned on map (change)' : 'Pin exact location on map'}
+                            </Button>
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="edit-landmark">Nearest Landmark (optional)</Label>
@@ -628,8 +655,9 @@ const AddressesPage = () => {
                 isOpen={isMapPickerOpen}
                 onClose={() => setIsMapPickerOpen(false)}
                 onConfirm={handleMapPinConfirmed}
-                initialLocation={pinnedLocation}
-                preferCurrentLocationOnOpen={!pinnedLocation}
+                initialLocation={isEditOpen ? editPinnedLocation : pinnedLocation}
+                preferCurrentLocationOnOpen={!(isEditOpen ? editPinnedLocation : pinnedLocation)}
+                showRadius={false}
             />
         </AccountLayout>
     );

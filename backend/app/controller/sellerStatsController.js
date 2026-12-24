@@ -502,8 +502,13 @@ export const getSellerEarnings = async (req, res) => {
                                         },
                                         {
                                             $ifNull: [
-                                                "$paymentBreakdown.returnSellerClawback",
-                                                { $ifNull: ["$returnRefundAmount", 0] },
+                                                "$returnSellerClawback",
+                                                {
+                                                    $ifNull: [
+                                                        "$paymentBreakdown.returnSellerClawback",
+                                                        { $ifNull: ["$returnRefundAmount", 0] },
+                                                    ],
+                                                },
                                             ],
                                         },
                                         0,
@@ -520,7 +525,7 @@ export const getSellerEarnings = async (req, res) => {
                 $match: {
                     user: { $in: candidateOids },
                     userModel: { $in: ['Seller', 'Store'] },
-                    type: { $in: ['Order Payment', 'Seller Earning', 'Settlement'] },
+                    type: { $in: ['Order Payment', 'Seller Earning', 'Settlement', 'Refund'] },
                     createdAt: { $gte: sixMonthsAgo }
                 }
             },

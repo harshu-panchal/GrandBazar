@@ -955,37 +955,6 @@ const ProductDetailSheet = () => {
                                                         </div>
                                                     </div>
 
-                                                    {/* Review Form */}
-                                                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6">
-                                                        <h4 className="font-black text-slate-800 text-xs mb-3 flex items-center gap-2">
-                                                            <MessageSquare size={13} className="text-primary" />
-                                                            Rate this product
-                                                        </h4>
-                                                        <form onSubmit={handleReviewSubmit} className="space-y-3">
-                                                            <div className="flex gap-1.5">
-                                                                {[1, 2, 3, 4, 5].map((s) => (
-                                                                    <motion.button
-                                                                        key={s}
-                                                                        type="button"
-                                                                        whileHover={{ scale: 1.1 }}
-                                                                        whileTap={{ scale: 0.9 }}
-                                                                        onClick={() => setNewReview({ ...newReview, rating: s })}
-                                                                        className={cn(
-                                                                            'h-9 w-9 rounded-xl flex items-center justify-center transition-all shadow-sm',
-                                                                            newReview.rating >= s ? 'bg-brand-50 text-primary border border-brand-100' : 'bg-white text-slate-300 border border-slate-100'
-                                                                        )}
-                                                                    >
-                                                                        <Star size={15} className={cn(newReview.rating >= s && 'fill-current')} />
-                                                                    </motion.button>
-                                                                ))}
-                                                            </div>
-                                                            <textarea value={newReview.comment} onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })} placeholder="Share your experience..." className="w-full bg-white border border-slate-100 rounded-xl p-3 text-xs font-medium min-h-[80px] outline-none focus:border-primary transition-all resize-none shadow-sm" />
-                                                            <Button type="submit" disabled={isSubmittingReview} className="w-full h-10 bg-primary hover:opacity-90 text-white font-black rounded-xl text-[11px] uppercase tracking-[0.1em] transition-all shadow-lg shadow-brand-100">
-                                                                {isSubmittingReview ? 'Submitting...' : 'Post Review'}
-                                                                </Button>
-                                                        </form>
-                                                    </div>
-
                                                     {/* Reviews List */}
                                                     <div className="space-y-3">
                                                         {reviewLoading ? (
@@ -1289,33 +1258,6 @@ const ProductDetailSheet = () => {
                                                     <Star size={16} fill="currentColor" />
                                                     {Array.isArray(reviews) && reviews.length > 0 ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1) : '4.8'}
                                                 </div>
-                                            </div>
-
-                                            {/* Review Form */}
-                                            <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100 mb-6">
-                                                <h4 className="font-black text-slate-800 text-sm mb-1">Rate this product</h4>
-                                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-4">Reviews are moderated</p>
-                                                <form onSubmit={handleReviewSubmit} className="space-y-4">
-                                                    <div className="flex gap-2">
-                                                        {[1, 2, 3, 4, 5].map((s) => (
-                                                            <button
-                                                                key={s}
-                                                                type="button"
-                                                                onClick={() => setNewReview({ ...newReview, rating: s })}
-                                                                className={cn(
-                                                                    "h-10 w-10 rounded-xl flex items-center justify-center transition-all shadow-sm",
-                                                                    newReview.rating >= s ? "bg-brand-50 text-primary border border-brand-100" : "bg-white text-slate-300 border border-slate-100"
-                                                                )}
-                                                            >
-                                                                <Star size={18} className={cn(newReview.rating >= s && "fill-current")} />
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                    <textarea value={newReview.comment} onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })} placeholder="Write your experience..." className="w-full bg-white border border-slate-100 rounded-2xl p-4 text-sm font-medium min-h-[100px] outline-none focus:border-primary transition-all resize-none shadow-sm" />
-                                                    <Button type="submit" disabled={isSubmittingReview} className="w-full h-12 bg-primary hover:opacity-90 text-white font-black rounded-xl text-xs uppercase tracking-widest transition-all shadow-lg shadow-brand-100">
-                                                        {isSubmittingReview ? "Submitting..." : "Post Review"}
-                                                    </Button>
-                                                </form>
                                             </div>
 
                                             {/* Reviews List */}

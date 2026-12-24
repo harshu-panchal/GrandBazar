@@ -98,33 +98,8 @@ const CustomerLayout = ({ children, showHeader: showHeaderProp, fullHeight = fal
             ), { duration: 15000, position: 'top-center' });
         });
 
-        const cleanupDrop = onReturnDropOtp(() => token, (payload) => {
-            console.log('[CustomerLayout] Return Drop OTP Received:', payload);
-            toast.custom((t) => (
-                <div className="bg-white border-2 border-green-600 rounded-3xl p-5 shadow-2xl animate-in slide-in-from-bottom-full duration-500 max-w-md w-full">
-                    <div className="flex items-start gap-4">
-                        <div className="h-12 w-12 bg-green-100 rounded-2xl flex items-center justify-center text-green-600 shrink-0">
-                            <Package size={28} />
-                        </div>
-                        <div className="flex-1">
-                            <h3 className="text-lg font-black text-slate-900 leading-tight mb-1">Return Received Alert</h3>
-                            <p className="text-sm text-slate-500 font-medium mb-3">
-                                Use this code to confirm that your return has reached the seller.
-                            </p>
-                            <div className="flex items-center gap-2">
-                                <span className="text-3xl font-black tracking-[0.2em] text-green-600 bg-green-50 px-4 py-2 rounded-xl border border-green-100">
-                                    {payload.otp}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            ), { duration: 15000, position: 'top-center' });
-        });
-
         return () => {
             cleanupPickup();
-            cleanupDrop();
         };
     }, [token, user]);
 

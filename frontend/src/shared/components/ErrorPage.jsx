@@ -44,7 +44,18 @@ const ErrorPage = () => {
                         >
                             <ChevronLeft size={20} /> Go Back
                         </Button>
-                        <Link to="/" className="w-full">
+                        <Link
+                            to={
+                                typeof window !== 'undefined' && window.location.pathname.startsWith('/delivery')
+                                    ? '/delivery'
+                                    : typeof window !== 'undefined' && window.location.pathname.startsWith('/seller')
+                                        ? '/seller'
+                                        : typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')
+                                            ? '/admin'
+                                            : '/'
+                            }
+                            className="w-full"
+                        >
                             <Button 
                                 variant="outline"
                                 className="w-full h-14 rounded-2xl border-slate-200 text-slate-600 font-bold gap-2"

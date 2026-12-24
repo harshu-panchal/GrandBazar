@@ -172,8 +172,8 @@ const getHomePageDataCacheKey = (location, categoryId) => {
   return categoryId ? `${base}:cat:${categoryId}` : base;
 };
 
-const getCachedHomePageData = (location) => {
-  const cached = homePageDataCache.get(getHomePageDataCacheKey(location));
+const getCachedHomePageData = (location, categoryId) => {
+  const cached = homePageDataCache.get(getHomePageDataCacheKey(location, categoryId));
   if (cached && Array.isArray(cached.products) && cached.products.length > 0) {
     return cached;
   }
@@ -249,11 +249,11 @@ const Home = () => {
   }, [products]);
 
   useEffect(() => {
-    const color = activeCategory?.theme;
-    if (!color) return;
+    const color = activeCategory?.headerColor;
+    if (typeof color !== 'string' || !color) return;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', color);
-  }, [activeCategory?.theme]);
+  }, [activeCategory?.headerColor]);
 
   useEffect(() => {
     if (products.length === 0 && !isLoading) {
@@ -297,7 +297,7 @@ const Home = () => {
     const activeHeaderId = activeCategory && activeCategory._id !== ALL_CATEGORY._id ? activeCategory._id : undefined;
     const cacheKey = getHomePageDataCacheKey(currentLocation, activeHeaderId);
     if (!forceRefresh) {
-      const cached = getCachedHomePageData(currentLocation);
+      const cached = getCachedHomePageData(currentLocation, activeHeaderId);
       if (cached) {
         applyHomePageData(cached, { cacheKey, persist: false });
         setIsLoading(false);
@@ -637,11 +637,15 @@ const Home = () => {
           </div>
           <LowestPriceSection products={products} onSeeAll={() => navigate("/category/all")} />
           <FlashDeals products={products.slice(0, 6)} />
-          <TrendingProductsSection />
-          <AdvanceBookingSection />
-          <OfferSections sections={offerSections} />
-          <RecommendedStoresSection stores={recommendedStores} />
-          <NearbyStoresMapTeaser />
+          {(!activeCategory || activeCategory._id === ALL_CATEGORY._id) && (
+            <>
+              <TrendingProductsSection />
+              <AdvanceBookingSection />
+              <OfferSections sections={offerSections} />
+              <RecommendedStoresSection stores={recommendedStores} />
+              <NearbyStoresMapTeaser />
+            </>
+          )}
 
           {sectionsForRenderer.length > 0 && (
             <div className="container mx-auto px-4 md:px-8 lg:px-[50px] py-10 md:py-16">

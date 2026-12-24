@@ -17,14 +17,16 @@ function isImageMimeType(mimeType = "") {
   return String(mimeType || "").trim().toLowerCase().startsWith("image/");
 }
 
-function resolveUploadedByModel(role) {
-  switch (String(role || "").toLowerCase()) {
+function resolveUploadedByModel(user) {
+  if (String(user?.scope || "").toLowerCase() === "admin") return "Admin";
+  switch (String(user?.role || "").toLowerCase()) {
     case "customer":
     case "user":
       return "Customer";
     case "seller":
       return "Seller";
     case "admin":
+    case "accountant":
       return "Admin";
     case "delivery":
       return "Delivery";
@@ -35,7 +37,7 @@ function resolveUploadedByModel(role) {
 
 router.post("/upload", verifyToken, upload.single("file"), async (req, res) => {
   try {
-    const uploadedByModel = resolveUploadedByModel(req.user?.role);
+    const uploadedByModel = resolveUploadedByModel(req.user);
     if (!uploadedByModel) {
       return handleResponse(res, 400, "Invalid user role for media upload");
     }

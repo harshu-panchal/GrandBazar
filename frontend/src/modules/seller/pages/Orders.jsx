@@ -3465,64 +3465,73 @@ const Orders = () => {
                                                 }}
                                             />
                                         )}
-                                        {!['delivered', 'cancelled', 'returned'].includes((selectedOrder.status || '').toLowerCase())
-                                            && (!selectedOrder.returnStatus || selectedOrder.returnStatus === 'none')
-                                            && !selectedOrder.isReturn
-                                            && selectedOrder.reschedule?.status !== 'requested' && (
-                                            <div className="mb-4 p-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-between gap-3">
-                                                <div>
-                                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Delivery Schedule</p>
-                                                    <p className="text-xs font-semibold text-slate-700 mt-0.5">
-                                                        {selectedOrder.schedule?.deliveryDate
-                                                            ? `${new Date(selectedOrder.schedule.deliveryDate).toLocaleDateString()} · ${selectedOrder.schedule.windowLabel || ''}`
-                                                            : 'Not scheduled'}
-                                                    </p>
-                                                </div>
-                                                <button
-                                                    onClick={() => openSellerRescheduleModal(selectedOrder)}
-                                                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 shrink-0"
-                                                >
-                                                    <HiOutlineCalendarDays className="h-3.5 w-3.5" />
-                                                    Reschedule
-                                                </button>
-                                            </div>
-                                        )}
                                         {(() => {
+                                            const hasAssignedRider = Boolean(
+                                                selectedOrder.deliveryBoy
+                                                || selectedOrder.deliveryAssigneeType
+                                                || String(selectedOrder.workflowStatus || '').toLowerCase() === 'delivery_assigned'
+                                            );
                                             const s = (selectedOrder.status || '').toLowerCase();
                                             const isOrderReturn = Boolean(
                                                 selectedOrder.returnStatus && selectedOrder.returnStatus !== 'none'
                                             ) || Boolean(selectedOrder.isReturn);
+                                            const canShowReschedule =
+                                                !hasAssignedRider
+                                                && !['delivered', 'cancelled', 'returned', 'out_for_delivery'].includes(s)
+                                                && !isOrderReturn
+                                                && selectedOrder.reschedule?.status !== 'requested';
                                             const canAdjustPrice =
-                                                !isOrderReturn
+                                                !hasAssignedRider
+                                                && !isOrderReturn
                                                 && !['delivered', 'cancelled', 'out_for_delivery', 'returned', 'scheduled'].includes(s)
                                                 && canSellerManuallyUpdateStatus(selectedOrder)
                                                 && selectedOrder.priceAdjustment?.status !== 'pending';
-                                            const canSplitOrReplace = !isOrderReturn && canSellerSplitOrReplace(selectedOrder);
+                                            const canSplitOrReplace = !hasAssignedRider && !isOrderReturn && canSellerSplitOrReplace(selectedOrder);
                                             const canCancelItems = canAdjustPrice && selectedOrder.items.length > 1;
                                             const showItemActions = (canAdjustPrice || canSplitOrReplace) && !adjustMode && !cancelItemsMode;
                                             return (
-                                                <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
-                                                    <h4 className="text-xs font-black text-slate-600 uppercase tracking-widest">Items Ordered ({selectedOrder.items.length})</h4>
-                                                    {showItemActions && (
-                                                        <div className="flex flex-wrap justify-end gap-2">
-                                                            {canAdjustPrice && (
-                                                                <button onClick={() => openAdjustEditor(selectedOrder)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 transition-all">Adjust Price</button>
-                                                            )}
-                                                            {canCancelItems && (
-                                                                <button onClick={() => openCancelItemsEditor(selectedOrder)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition-all">Item Unavailable</button>
-                                                            )}
-                                                            {canSplitOrReplace && (
-                                                                <>
-                                                                    <button onClick={() => openReplacementModal(selectedOrder)} disabled={replacementSaving} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-all disabled:opacity-60">
-                                                                        Replacement
-                                                                    </button>
-                                                                    <button onClick={() => openSplitModal(selectedOrder)} disabled={splitSaving} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-all disabled:opacity-60">
-                                                                        Split Delivery
-                                                                    </button>
-                                                                </>
-                                                            )}
+                                                <>
+                                                    {canShowReschedule && (
+                                                        <div className="mb-4 p-3 rounded-2xl bg-slate-50 ring-1 ring-slate-200 flex items-center justify-between gap-3">
+                                                            <div>
+                                                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Delivery Schedule</p>
+                                                                <p className="text-xs font-semibold text-slate-700 mt-0.5">
+                                                                    {selectedOrder.schedule?.deliveryDate
+                                                                        ? `${new Date(selectedOrder.schedule.deliveryDate).toLocaleDateString()} · ${selectedOrder.schedule.windowLabel || ''}`
+                                                                        : 'Not scheduled'}
+                                                                </p>
+                                                            </div>
+                                                            <button
+                                                                onClick={() => openSellerRescheduleModal(selectedOrder)}
+                                                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition-all flex items-center gap-1.5 shrink-0"
+                                                            >
+                                                                <HiOutlineCalendarDays className="h-3.5 w-3.5" />
+                                                                Reschedule
+                                                            </button>
                                                         </div>
                                                     )}
+                                                    <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
+                                                        <h4 className="text-xs font-black text-slate-600 uppercase tracking-widest">Items Ordered ({selectedOrder.items.length})</h4>
+                                                        {showItemActions && (
+                                                            <div className="flex flex-wrap justify-end gap-2">
+                                                                {canAdjustPrice && (
+                                                                    <button onClick={() => openAdjustEditor(selectedOrder)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 transition-all">Adjust Price</button>
+                                                                )}
+                                                                {canCancelItems && (
+                                                                    <button onClick={() => openCancelItemsEditor(selectedOrder)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 transition-all">Item Unavailable</button>
+                                                                )}
+                                                                {canSplitOrReplace && (
+                                                                    <>
+                                                                        <button onClick={() => openReplacementModal(selectedOrder)} disabled={replacementSaving} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition-all disabled:opacity-60">
+                                                                            Replacement
+                                                                        </button>
+                                                                        <button onClick={() => openSplitModal(selectedOrder)} disabled={splitSaving} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-all disabled:opacity-60">
+                                                                            Split Delivery
+                                                                        </button>
+                                                                    </>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     {adjustMode && (
                                                         <button onClick={closeAdjustEditor} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">Cancel Edit</button>
                                                     )}
@@ -3530,6 +3539,7 @@ const Orders = () => {
                                                         <button onClick={closeCancelItemsEditor} className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all">Cancel Edit</button>
                                                     )}
                                                 </div>
+                                                </>
                                             );
                                         })()}
                                         {cancelItemsMode ? (

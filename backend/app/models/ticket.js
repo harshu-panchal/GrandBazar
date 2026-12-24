@@ -4,8 +4,17 @@ const ticketSchema = new mongoose.Schema(
     {
         userId: {
             type: mongoose.Schema.Types.ObjectId,
-            ref: "User",
+            refPath: "userModel",
             required: false,
+        },
+        userModel: {
+            type: String,
+            enum: ["User", "Seller", "Delivery"],
+            default: function () {
+                if (this.userType === "Rider") return "Delivery";
+                if (this.userType === "Seller") return "Seller";
+                return "User";
+            },
         },
         guestContact: {
             name: { type: String, trim: true },

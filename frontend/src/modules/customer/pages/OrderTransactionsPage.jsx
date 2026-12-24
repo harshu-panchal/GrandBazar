@@ -98,7 +98,7 @@ const OrderTransactionsPage = () => {
         orders.forEach((order) => {
             const orderId = order.orderId || order._id;
             const createdAt = order.createdAt;
-            const updatedAt = order.updatedAt || order.createdAt;
+            const updatedAt = order.refundedAt || order.returnQcAt || order.updatedAt || order.createdAt;
             const paymentMethod = String(order.payment?.method || order.paymentMethod || 'online').toLowerCase();
             const paymentStatus = String(order.payment?.status || 'completed').toLowerCase();
             const workflowStatus = String(order.workflowStatus || order.status || '').toLowerCase();
@@ -106,8 +106,8 @@ const OrderTransactionsPage = () => {
             const orderTotal = Number(order.pricing?.total || order.payableAmount || order.totalAmount || 0);
 
             // 1. Detect Refunds
-            // Case A: Return with refund
-            const isReturnRefund = Boolean(returnStatus && returnStatus !== 'none' && returnStatus !== 'rejected');
+            // Case A: Return with refund (including rejected/failed returns)
+            const isReturnRefund = Boolean(returnStatus && returnStatus !== 'none');
             const returnRefundAmount = Number(order.returnRefundAmount || order.returnDetails?.returnRefundAmount || order.refundAmount || 0);
             
             // Case B: Cancelled order refund
@@ -126,8 +126,9 @@ const OrderTransactionsPage = () => {
                 const amount = returnRefundAmount || cancelRefundAmount || adjRefundAmount || orderTotal;
                 
                 if (amount > 0) {
-                    const isCompleted = returnStatus === 'refund_completed' || isDirectRefund || (isCancelled && order.refundStatus === 'completed');
-                    const isInProgress = !isCompleted && (returnStatus === 'refund_initiated' || returnStatus === 'dropped_at_store' || returnStatus === 'pickup_completed' || returnStatus === 'requested' || returnStatus === 'approved');
+                    const isFailed = returnStatus === 'rejected';
+                    const isCompleted = !isFailed && (returnStatus === 'refund_completed' || isDirectRefund || (isCancelled && order.refundStatus === 'completed'));
+                    const isInProgress = !isFailed && !isCompleted && (returnStatus === 'refund_initiated' || returnStatus === 'dropped_at_store' || returnStatus === 'pickup_completed' || returnStatus === 'requested' || returnStatus === 'approved');
 
                     if (isCompleted) totalRefunded += amount;
                     if (isInProgress) inProgressCount += 1;
@@ -151,9 +152,11 @@ const OrderTransactionsPage = () => {
                         title,
                         description,
                         amount,
-                        status: isCompleted ? 'Completed' : (isInProgress ? 'In Progress' : 'Initiated'),
-                        statusType: isCompleted ? 'success' : 'pending',
-                        destination: paymentMethod === 'wallet' ? 'Credited to Wallet' : (paymentMethod === 'cod' ? 'Hand / Cash' : 'Original Payment Source'),
+                        status: isFailed ? 'Failed' : (isCompleted ? 'Completed' : (isInProgress ? 'In Progress' : 'Initiated')),
+                        statusType: isFailed ? 'failed' : (isCompleted ? 'success' : 'pending'),
+                        destination: paymentMethod === 'wallet'
+                            ? 'Wallet'
+                            : (paymentMethod === 'cod' || paymentMethod === 'cash' ? 'COD (Cash / Online)' : 'Online'),
                         date: updatedAt,
                         itemsCount: Array.isArray(order.items) ? order.items.length : 1,
                     };

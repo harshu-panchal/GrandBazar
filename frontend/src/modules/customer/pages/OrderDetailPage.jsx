@@ -280,6 +280,7 @@ const OrderDetailPage = () => {
           image: item.image,
           price: item.price,
           salePrice: item.price,
+          quantity: item.quantity || 1,
         });
       }
 

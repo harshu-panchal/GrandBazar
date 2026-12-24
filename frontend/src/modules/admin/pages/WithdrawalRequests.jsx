@@ -38,6 +38,7 @@ const WithdrawalRequests = () => {
     const [selectedRequest, setSelectedRequest] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionModal, setActionModal] = useState({ isOpen: false, type: null, request: null });
+    const [txReference, setTxReference] = useState('');
 
     const [sellerRequests, setSellerRequests] = useState([]);
     const [deliveryRequests, setDeliveryRequests] = useState([]);
@@ -154,17 +155,26 @@ const WithdrawalRequests = () => {
     });
 
     const handleAction = (type, request) => {
+        setTxReference('');
         setActionModal({ isOpen: true, type, request });
     };
 
     const confirmAction = async () => {
         try {
+            if (actionModal.type === 'approve' && !txReference.trim()) {
+                toast.error('Please enter Transaction ID / UTR');
+                return;
+            }
             setLoading(true);
             const status = actionModal.type === 'approve' ? 'Settled' : 'Failed';
-            const res = await adminApi.updateWithdrawalStatus(actionModal.request._id, { status });
+            const res = await adminApi.updateWithdrawalStatus(actionModal.request._id, {
+                status,
+                ...(actionModal.type === 'approve' ? { reference: txReference.trim() } : {}),
+            });
             if (res.data.success) {
                 toast.success(`Request ${status} successfully`);
                 fetchData(sellerPage, deliveryPage);
+                setTxReference('');
                 setActionModal({ isOpen: false, type: null, request: null });
             }
         } catch (error) {
@@ -286,7 +296,7 @@ const WithdrawalRequests = () => {
                                     <th className="ds-table-header-cell">Transaction ID</th>
                                     <th className="ds-table-header-cell text-center">Amount Requested</th>
                                     <th className="ds-table-header-cell">Gateway Status</th>
-                                    <th className="ds-table-header-cell text-right pr-8">Actions</th>
+                                    <th className="ds-table-header-cell !text-right pr-8">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
@@ -313,7 +323,9 @@ const WithdrawalRequests = () => {
                                             </div>
                                         </td>
                                         <td className="px-6 py-5">
-                                            <span className="text-[10px] font-mono font-bold text-slate-500">{req.reference || req._id}</span>
+                                            <span className="text-[10px] font-mono font-bold text-slate-500">
+                                                {req.status === 'Settled' ? (req.reference || req._id) : '—'}
+                                            </span>
                                         </td>
                                         <td className="px-6 py-5 text-center">
                                             <p className="text-sm font-black text-slate-900">₹{Math.abs(req.amount).toLocaleString()}</p>
@@ -419,7 +431,9 @@ const WithdrawalRequests = () => {
                             <Card className="p-5 border-none bg-slate-50 ring-1 ring-slate-100 rounded-xl flex flex-col justify-center">
                                 <p className="ds-label mb-2">Request Amount</p>
                                 <h4 className="text-2xl font-black text-slate-900">₹{Math.abs(selectedRequest.amount).toLocaleString()}</h4>
-                                <p className="text-[10px] font-semibold text-slate-400 mt-1">Reference: {selectedRequest.reference}</p>
+                                {selectedRequest.status === 'Settled' && selectedRequest.reference && (
+                                    <p className="text-[10px] font-semibold text-slate-400 mt-1">Reference: {selectedRequest.reference}</p>
+                                )}
                             </Card>
                             <Card className="p-5 border-none bg-slate-50 ring-1 ring-slate-100 rounded-xl flex flex-col justify-center">
                                 <p className="ds-label mb-2 flex items-center gap-2"><CreditCard className="h-3 w-3" /> Payout Intel</p>
@@ -482,6 +496,20 @@ const WithdrawalRequests = () => {
                                 You are about to {actionModal.type === 'approve' ? 'approve' : 'reject'} the withdrawal request for <b className="text-slate-900">₹{Math.abs(actionModal.request.amount).toLocaleString()}</b>.
                             </p>
                         </div>
+                        {actionModal.type === 'approve' && (
+                            <div className="text-left">
+                                <label className="block text-xs font-bold text-slate-600 mb-1.5">
+                                    Transaction ID / UTR <span className="text-rose-500">*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    value={txReference}
+                                    onChange={(e) => setTxReference(e.target.value)}
+                                    placeholder="Enter bank / UPI transaction reference"
+                                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                                />
+                            </div>
+                        )}
                         <div className="space-y-3">
                             <button
                                 onClick={confirmAction}

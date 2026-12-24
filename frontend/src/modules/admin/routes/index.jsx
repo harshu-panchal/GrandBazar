@@ -140,7 +140,7 @@ const navItems = [
     color: "emerald",
     permission: "accountant",
     children: [
-      { label: "Home", path: "/admin/accountant", permission: "accountant" },
+      { label: "Home", path: "/admin/accountant", permission: "accountant", end: true },
       { label: "Orders / GMV", path: "/admin/accountant/orders-gmv", permission: "accountant" },
       { label: "Settlement", path: "/admin/accountant/settlement", permission: "accountant" },
       { label: "Commission & Subscription", path: "/admin/accountant/commission-subscription", permission: "accountant" },

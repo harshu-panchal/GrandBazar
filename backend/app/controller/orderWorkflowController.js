@@ -455,11 +455,6 @@ export const requestReturnDropOtp = async (req, res) => {
         });
       }
 
-      const io = getIo();
-      if (io) {
-        io.to(`order:${order.orderId}`).emit("return:drop:otp", payload);
-      }
-
       // ── Push notification to seller (FCM) ──
       emitNotificationEvent(NOTIFICATION_EVENTS.RETURN_DROP_OTP, {
         orderId: order.orderId,

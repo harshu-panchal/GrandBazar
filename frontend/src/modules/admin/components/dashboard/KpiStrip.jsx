@@ -29,8 +29,8 @@ const CARDS = [
     label: (period) => `GMV (${PERIOD_SUFFIX[period] || "Today"})`,
     money: true,
     icon: BadgeIndianRupee,
-    path: "/admin/billing",
-    permission: "billing",
+    path: "/admin/accountant/orders-gmv",
+    permission: "accountant",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
   },
   {
@@ -38,8 +38,8 @@ const CARDS = [
     label: "Platform Revenue",
     money: true,
     icon: TrendingUp,
-    path: "/admin/billing",
-    permission: "billing",
+    path: "/admin/wallet",
+    permission: "wallet",
     footnote: (period) => PERIOD_COMPARE[period] || "vs yesterday",
   },
   {

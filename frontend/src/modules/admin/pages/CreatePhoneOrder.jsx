@@ -8,7 +8,7 @@ import { adminApi } from '../services/adminApi';
 const CreatePhoneOrder = () => (
     <PhoneOrderWizard
         lookupCustomerByPhone={adminApi.lookupCustomerByPhone}
-        searchProducts={(params) => adminApi.getProducts(params)}
+        searchProducts={(params) => adminApi.getProducts({ ...params, customerVisible: true, status: 'active' })}
         getDeliverySlots={adminApi.getDeliverySlots}
         createOrder={adminApi.createPhoneOrder}
         doneRoute="/admin/orders/all"

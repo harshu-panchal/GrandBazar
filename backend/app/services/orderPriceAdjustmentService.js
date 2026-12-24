@@ -1014,15 +1014,8 @@ export async function addItemsToOrder({ customerId, orderId, items = [], reason 
   }
   sellerEntry.breakdown = keepSplitDeliveryFee(order, sellerEntry.breakdown);
 
-  const newGrandTotal = Number(sellerEntry.breakdown?.grandTotal || 0);
-  const delta = roundCurrency(Math.max(newGrandTotal - previousGrandTotal, 0));
-  if (delta <= 0) {
-    const err = new Error("Unable to compute a price increase for the added items");
-    err.statusCode = 400;
-    throw err;
-  }
-
-  // Build list of rich requested items with metadata for display in seller panel
+  // Build list of rich requested items first so we have exact added-item total
+  // even if existing item prices dropped or free-delivery threshold was crossed.
   const requestedItemsDetailed = requested.map((item) => {
     const p = productMap.get(String(item.product));
     const variant = Array.isArray(p?.variants)
@@ -1038,6 +1031,30 @@ export async function addItemsToOrder({ customerId, orderId, items = [], reason 
       p?.image ||
       (Array.isArray(p?.images) ? p.images[0] : null) ||
       "";
+    return {
+      product: p?._id || item.product,
+      name: p?.name || "Item",
+      variantSlot: item.variantSku || "",
+      variantName: variant?.name || "",
+      quantity: item.quantity,
+      price: itemPrice,
+      image: itemImage,
+    };
+  });
+  const addedItemsSubtotal = roundCurrency(
+    requestedItemsDetailed.reduce((sum, i) => sum + Number(i.price || 0) * Number(i.quantity || 0), 0),
+  );
+
+  const recomputedGrandTotal = Number(sellerEntry.breakdown?.grandTotal || 0);
+  const newGrandTotal = recomputedGrandTotal > previousGrandTotal
+    ? recomputedGrandTotal
+    : roundCurrency(previousGrandTotal + addedItemsSubtotal);
+  const delta = roundCurrency(Math.max(newGrandTotal - previousGrandTotal, 0));
+  if (delta <= 0) {
+    const err = new Error("Unable to compute a price increase for the added items");
+    err.statusCode = 400;
+    throw err;
+  }
 
     return {
       product: item.product,
@@ -1299,6 +1316,7 @@ export async function approveItemAddition({ orderId, sellerId = null, actorRole 
     } else {
       const cumulativeWalletAmount = roundCurrency(previousWalletAmount + walletUse);
       updated.paymentBreakdown.walletAmount = cumulativeWalletAmount;
+      if (updated.pricing) updated.pricing.walletAmount = cumulativeWalletAmount;
       updated.paymentBreakdown.codPendingAmount = roundCurrency(
         Math.max(0, newGrandTotal - cumulativeWalletAmount),
       );

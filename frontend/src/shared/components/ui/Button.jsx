@@ -19,6 +19,7 @@ const Button = ({
         danger: 'destructive',
         ghost: 'ghost',
         outline: 'outline',
+        link: 'link',
     };
 
     const sizeMap = {

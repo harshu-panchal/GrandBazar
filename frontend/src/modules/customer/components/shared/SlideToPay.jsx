@@ -99,8 +99,8 @@ const SlideToPay = ({
                 className="absolute inset-y-0 left-16 right-10 flex items-center justify-center z-10 pointer-events-none"
                 style={{ opacity: textOpacity }}
             >
-                <span className="text-white font-black text-sm md:text-[13px] tracking-[0.25em] uppercase flex items-center gap-2 truncate">
-                    {text} <span className="text-white/50 font-normal text-base">·</span> <span className="text-brand-50 font-extrabold">{amount != null ? `₹${amount}` : ""}</span>
+                <span className="text-white font-black text-xs sm:text-sm tracking-[0.14em] uppercase flex items-center justify-center whitespace-nowrap">
+                    {text}
                 </span>
             </motion.div>
             <div className="absolute right-4 top-0 bottom-0 flex items-center animate-pulse text-white/70 pointer-events-none z-10">
