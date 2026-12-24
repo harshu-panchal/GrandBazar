@@ -1032,10 +1032,10 @@ export async function addItemsToOrder({ customerId, orderId, items = [], reason 
       (Array.isArray(p?.images) ? p.images[0] : null) ||
       "";
     return {
-      product: p?._id || item.product,
-      name: p?.name || "Item",
-      variantSlot: item.variantSku || "",
-      variantName: variant?.name || "",
+      product: item.product,
+      name: p?.name || "Product",
+      variantSku: item.variantSku,
+      variantLabel: variant?.name || item.variantSku || "",
       quantity: item.quantity,
       price: itemPrice,
       image: itemImage,
@@ -1055,17 +1055,6 @@ export async function addItemsToOrder({ customerId, orderId, items = [], reason 
     err.statusCode = 400;
     throw err;
   }
-
-    return {
-      product: item.product,
-      name: p?.name || "Product",
-      variantSku: item.variantSku,
-      variantLabel: variant?.name || item.variantSku || "",
-      quantity: item.quantity,
-      price: itemPrice,
-      image: itemImage,
-    };
-  });
 
   // Reserve stock for the newly requested quantities
   const lowStockAlerts = await reserveStockForItems({
