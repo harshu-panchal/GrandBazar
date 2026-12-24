@@ -1,12 +1,81 @@
+import crypto from "crypto";
 import Coupon from "../../../models/coupon.js";
 import CouponRedemption from "../models/couponRedemption.model.js";
+import RewardCampaign from "../models/rewardCampaign.model.js";
 import RewardGrant from "../models/rewardGrant.model.js";
-import { GRANT_STATUS } from "../reward.constants.js";
+import { CAMPAIGN_STATUS, CAMPAIGN_TYPE, GRANT_STATUS, REWARD_SUBTYPE } from "../reward.constants.js";
+
+function mapSubtypeToDiscountType(subtype) {
+  if (subtype === REWARD_SUBTYPE.PERCENT_COUPON) return "percentage";
+  if (subtype === REWARD_SUBTYPE.FREE_DELIVERY) return "free_delivery";
+  return "fixed";
+}
+
+export async function ensureCampaignCoupon(campaign) {
+  if (!campaign || campaign.campaignType !== CAMPAIGN_TYPE.COUPON) return null;
+
+  if (campaign.rewardConfig?.linkedCouponId) {
+    const existing = await Coupon.findById(campaign.rewardConfig.linkedCouponId).lean();
+    if (existing) return existing;
+  }
+
+  const byMeta = await Coupon.findOne({
+    "metadata.campaignId": String(campaign._id),
+    "metadata.issuedToCustomerId": { $in: [null, ""] },
+  }).lean();
+  if (byMeta) {
+    await RewardCampaign.updateOne(
+      { _id: campaign._id },
+      { $set: { "rewardConfig.linkedCouponId": byMeta._id } },
+    ).catch(() => {});
+    return byMeta;
+  }
+
+  const subtype = campaign.rewardConfig?.rewardSubtype;
+  const discountType = mapSubtypeToDiscountType(subtype);
+  const rawPrefix =
+    campaign.rewardConfig?.couponCodePrefix ||
+    String(campaign.name || "RWD").replace(/[^a-zA-Z0-9]/g, "").slice(0, 6) ||
+    "RWD";
+  const code = `${rawPrefix.toUpperCase()}${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+
+  const coupon = await Coupon.create({
+    code,
+    sellerId: campaign.createdBy?.sellerId || null,
+    sponsor: campaign.fundingSource === "seller" ? "seller" : "admin",
+    title: campaign.name || "Reward Coupon",
+    description: campaign.description || "Campaign reward coupon",
+    discountType,
+    discountValue: discountType === "free_delivery" ? 0 : Number(campaign.rewardConfig?.value || 0),
+    maxDiscount:
+      discountType === "percentage" && Number(campaign.rewardConfig?.maxRewardAmount) > 0
+        ? Number(campaign.rewardConfig.maxRewardAmount)
+        : undefined,
+    couponType: discountType === "free_delivery" ? "free_delivery" : "generic",
+    minOrderValue: Number(campaign.redemptionRules?.minOrderAmount || campaign.rules?.minPurchase || 0),
+    usageLimit: Number(campaign.rewardConfig?.usageLimit || 0) || undefined,
+    perUserLimit: Number(campaign.rewardConfig?.perUserLimit || 1),
+    validFrom: campaign.startAt || new Date(),
+    validTill: campaign.endAt || new Date(Date.now() + 30 * 86400000),
+    isActive: campaign.status === CAMPAIGN_STATUS.ACTIVE,
+    metadata: {
+      campaignId: String(campaign._id),
+      rewardSubtype: subtype,
+    },
+  });
+
+  await RewardCampaign.updateOne(
+    { _id: campaign._id },
+    { $set: { "rewardConfig.linkedCouponId": coupon._id } },
+  ).catch(() => {});
+
+  return coupon.toObject ? coupon.toObject() : coupon;
+}
 
 export async function listCustomerCoupons(customerId) {
   const now = new Date();
 
-  const [globalCoupons, voucherGrants, redemptions] = await Promise.all([
+  const [globalCoupons, voucherGrants, activeCouponCampaigns, redemptions] = await Promise.all([
     Coupon.find({
       isActive: true,
       validFrom: { $lte: now },
@@ -31,6 +100,14 @@ export async function listCustomerCoupons(customerId) {
       .populate("linkedCouponId")
       .populate("campaignId", "name")
       .sort({ createdAt: -1 })
+      .lean(),
+    RewardCampaign.find({
+      campaignType: CAMPAIGN_TYPE.COUPON,
+      status: CAMPAIGN_STATUS.ACTIVE,
+      startAt: { $lte: now },
+      endAt: { $gte: now },
+    })
+      .sort({ priority: 1, createdAt: -1 })
       .lean(),
     CouponRedemption.find({ customerId }).select("couponId").lean(),
   ]);
@@ -82,6 +159,31 @@ export async function listCustomerCoupons(customerId) {
       userUsageCount: usage,
       canUse: !coupon.perUserLimit || usage < coupon.perUserLimit,
     });
+  }
+
+  for (const campaign of activeCouponCampaigns) {
+    try {
+      const coupon = await ensureCampaignCoupon(campaign);
+      if (!coupon || !coupon.isActive) continue;
+      const id = String(coupon._id);
+      if (byId.has(id)) {
+        byId.set(id, {
+          ...byId.get(id),
+          campaignName: byId.get(id).campaignName || campaign.name,
+        });
+        continue;
+      }
+      const usage = usedCounts[id] || 0;
+      byId.set(id, {
+        ...coupon,
+        source: "reward_campaign",
+        campaignName: campaign.name,
+        userUsageCount: usage,
+        canUse: !coupon.perUserLimit || usage < coupon.perUserLimit,
+      });
+    } catch {
+      // Best-effort campaign coupon materialization
+    }
   }
 
   return [...byId.values()];

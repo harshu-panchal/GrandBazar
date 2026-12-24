@@ -329,6 +329,24 @@ const CheckoutPricingBreakdown = React.memo(function CheckoutPricingBreakdown({
             </motion.div>
           )}
 
+          {Array.isArray(pricingPreview?.activeCashbackOffers) && pricingPreview.activeCashbackOffers.length > 0 && (
+            <div className="space-y-1.5">
+              {pricingPreview.activeCashbackOffers.map((offer) => (
+                <div
+                  key={offer._id || offer.name}
+                  className="flex justify-between items-center px-3 py-2 bg-emerald-50 rounded-xl border border-emerald-100"
+                >
+                  <span className="text-emerald-700 font-bold text-xs">
+                    {offer.name} (Cashback on delivery)
+                  </span>
+                  <span className="font-black text-emerald-700 text-xs">
+                    +₹{fmt(offer.estimatedAmount)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="mt-4 pt-6 border-t-2 border-dashed border-slate-100">
             <div className="flex justify-between items-center">
               <div className="flex flex-col">

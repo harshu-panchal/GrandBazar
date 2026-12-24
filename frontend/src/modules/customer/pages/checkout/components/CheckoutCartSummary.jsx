@@ -36,7 +36,23 @@ const CheckoutCartSummary = React.memo(function CheckoutCartSummary({
             />
           </div>
           <div className="flex-1 min-w-0">
-            <h4 className="font-bold text-slate-800 mb-1">{item.name}</h4>
+            <h4 className={`font-bold mb-1 ${item.isUnavailable ? "text-slate-400 line-through" : "text-slate-800"}`}>
+              {item.name}
+            </h4>
+            {item.isUnavailable && (
+              <div className="mb-1.5 flex items-center gap-2 flex-wrap">
+                <span className="inline-block px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase tracking-wider">
+                  {item.unavailableReason || "Product unavailable"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveFromCart(item.id, item.variantSku)}
+                  className="text-[11px] font-bold text-rose-600 underline hover:text-rose-700"
+                >
+                  Remove
+                </button>
+              </div>
+            )}
             {isProductNonRefundable(item) && (
               <span className="inline-block mb-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black uppercase tracking-wider">
                 Non-Refundable

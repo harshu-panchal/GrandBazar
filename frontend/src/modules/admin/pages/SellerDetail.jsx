@@ -49,6 +49,8 @@ import { motion } from 'framer-motion';
 import MapPicker from '@/shared/components/MapPicker';
 import StorefrontSectionBuilder from '@shared/components/storefront/StorefrontSectionBuilder';
 import AdminCatalogAssignModal from '../components/AdminCatalogAssignModal';
+import UnifiedProductForm from '@shared/components/product-form/UnifiedProductForm';
+import { toProductFormData } from '@shared/components/product-form/productFormModel';
 
 const getVideoEmbedUrl = (url) => {
     if (!url) return "";
@@ -79,6 +81,11 @@ const SellerDetail = () => {
     const [sellerProductsPageSize, setSellerProductsPageSize] = useState(25);
     const [sellerProductsRefreshToken, setSellerProductsRefreshToken] = useState(0);
     const [isCatalogAssignOpen, setIsCatalogAssignOpen] = useState(false);
+    const [editingProduct, setEditingProduct] = useState(null);
+    const [isAddingProduct, setIsAddingProduct] = useState(false);
+    const [isLoadingProductEditor, setIsLoadingProductEditor] = useState(false);
+    const [isSavingProduct, setIsSavingProduct] = useState(false);
+    const [productCategories, setProductCategories] = useState([]);
     const [sellerProductsTotal, setSellerProductsTotal] = useState(0);
     const [storefrontProducts, setStorefrontProducts] = useState([]);
     const [storefrontSections, setStorefrontSections] = useState([]);
@@ -393,7 +400,110 @@ const SellerDetail = () => {
             .finally(() => {
                 if (!cancelled) setIsLoadingSellerProducts(false);
             });
-        return () => { cancelled = true; };
+        const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
+
+    return () => { cancelled = true; };
     }, [activeTab, id, sellerProductsPage, sellerProductsPageSize, sellerProductsRefreshToken, showToast]);
 
     useEffect(() => {
@@ -436,7 +546,110 @@ const SellerDetail = () => {
         };
 
         loadStorefrontLayout();
-        return () => { cancelled = true; };
+        const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
+
+    return () => { cancelled = true; };
     }, [activeTab, id, showToast]);
 
     const applyStorefrontLayoutResult = (result) => {
@@ -492,7 +705,110 @@ const SellerDetail = () => {
             .finally(() => {
                 if (!cancelled) setIsLoadingDeliveryPolicy(false);
             });
-        return () => { cancelled = true; };
+        const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
+
+    return () => { cancelled = true; };
     }, [activeTab, id, showToast]);
 
     useEffect(() => {
@@ -512,7 +828,110 @@ const SellerDetail = () => {
             .finally(() => {
                 if (!cancelled) setIsLoadingTransactions(false);
             });
-        return () => { cancelled = true; };
+        const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
+
+    return () => { cancelled = true; };
     }, [activeTab, id, showToast]);
 
     const handleSaveDeliveryPolicy = async () => {
@@ -713,6 +1132,109 @@ const SellerDetail = () => {
             setIsSavingShopSetup(false);
         }
     };
+
+    const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
 
     return (
         <div className="ds-section-spacing animate-in fade-in slide-in-from-bottom-4 duration-700 pb-12">
@@ -932,7 +1454,110 @@ const SellerDetail = () => {
                                             const txnId = txn.reference || txn.txnNumber || txn.id || (txn._id ? `TXN-${String(txn._id).slice(-6).toUpperCase()}` : `TXN-${i}`);
                                             const desc = txn.description || txn.notes || (txn.order ? `Order #${txn.order?.orderId || txn.order?._id || txn.order} Settlement` : `${txn.type || 'Transaction'}`);
 
-                                            return (
+                                            const ensureProductCategories = async () => {
+        if (productCategories.length > 0) return productCategories;
+        try {
+            const res = await adminApi.getCategories();
+            const list = unwrapList(res, 'categories');
+            setProductCategories(list);
+            return list;
+        } catch {
+            return [];
+        }
+    };
+
+    const handleOpenProductEditor = async (productId) => {
+        setIsLoadingProductEditor(true);
+        try {
+            const [prodRes] = await Promise.all([
+                adminApi.getProductById(productId),
+                ensureProductCategories(),
+            ]);
+            const prod = prodRes?.data?.result;
+            if (!prod) {
+                showToast('Product not found', 'error');
+                return;
+            }
+            setIsAddingProduct(false);
+            setEditingProduct(prod);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to load product for editing', 'error');
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleOpenNewProductEditor = async () => {
+        setIsLoadingProductEditor(true);
+        try {
+            await ensureProductCategories();
+            setEditingProduct(null);
+            setIsAddingProduct(true);
+        } finally {
+            setIsLoadingProductEditor(false);
+        }
+    };
+
+    const handleSaveSellerProduct = async (state, intent) => {
+        setIsSavingProduct(true);
+        try {
+            const payload = toProductFormData(
+                editingProduct ? state : { ...state, sellerId: state.sellerId || id },
+                { intent },
+            );
+            const response = editingProduct
+                ? await adminApi.updateProduct(editingProduct._id, payload)
+                : await adminApi.createProduct(payload);
+            showToast(response?.data?.message || 'Product saved successfully', 'success');
+            setEditingProduct(null);
+            setIsAddingProduct(false);
+            setSellerProductsRefreshToken((prev) => prev + 1);
+        } catch (err) {
+            showToast(err?.response?.data?.message || 'Failed to save product', 'error');
+        } finally {
+            setIsSavingProduct(false);
+        }
+    };
+
+    if (editingProduct || isAddingProduct) {
+        return (
+            <div className="w-full space-y-4 pb-10">
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setEditingProduct(null);
+                            setIsAddingProduct(false);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-sm"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Back to Seller
+                    </button>
+                    <span className="text-xs font-semibold text-slate-500">
+                        {seller?.shopName || 'Store'} · {editingProduct ? `Editing ${editingProduct.name}` : 'Add New Product'}
+                    </span>
+                </div>
+                <UnifiedProductForm
+                    title={editingProduct ? `Edit product · ${editingProduct.name}` : `Add product · ${seller?.shopName || 'Seller'}`}
+                    initialData={editingProduct || { sellerId: id }}
+                    categories={productCategories}
+                    products={sellerProductsList}
+                    sellerOptions={seller ? [{ _id: id, id, shopName: seller.shopName, name: seller.ownerName }] : []}
+                    admin
+                    linkedCatalog={Boolean(editingProduct?.catalogProductId)}
+                    saving={isSavingProduct}
+                    onCancel={() => {
+                        setEditingProduct(null);
+                        setIsAddingProduct(false);
+                    }}
+                    onSave={handleSaveSellerProduct}
+                />
+            </div>
+        );
+    }
+
+    return (
                                                 <div key={txn._id || i} className="flex items-center justify-between p-5 bg-slate-50 rounded-2xl border border-slate-100 group hover:bg-white hover:shadow-md transition-all">
                                                     <div className="flex items-center gap-4">
                                                         <div className={cn("p-2 rounded-xl flex items-center justify-center",
@@ -1240,8 +1865,9 @@ const SellerDetail = () => {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => navigate(`/admin/products?newForSeller=${id}`)}
-                                            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-all shadow-sm flex items-center gap-2"
+                                            onClick={handleOpenNewProductEditor}
+                                            disabled={isLoadingProductEditor}
+                                            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
                                         >
                                             <Plus className="h-3.5 w-3.5" />
                                             Add Product
@@ -1281,8 +1907,9 @@ const SellerDetail = () => {
                                                 )}
                                                 <button
                                                     type="button"
-                                                    onClick={() => navigate(`/admin/products?edit=${product._id}`)}
-                                                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all shrink-0"
+                                                    onClick={() => handleOpenProductEditor(product._id)}
+                                                    disabled={isLoadingProductEditor}
+                                                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all shrink-0 disabled:opacity-50"
                                                 >
                                                     Edit
                                                 </button>

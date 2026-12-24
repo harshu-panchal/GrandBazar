@@ -62,9 +62,9 @@ export const getSellerTransactions = async (req, res) => {
       defaultLimit: 25,
       maxLimit: 200,
     });
-    const { sellerId, storeId } = req.query;
+    const { sellerId, storeId, status, type, search } = req.query;
 
-    const data = await getSellerTransactionsData({ page, limit, skip, sellerId, storeId });
+    const data = await getSellerTransactionsData({ page, limit, skip, sellerId, storeId, status, type, search });
     return handleResponse(res, 200, "Seller transactions fetched", data);
   } catch (error) {
     return handleResponse(res, 500, error.message);

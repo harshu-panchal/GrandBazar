@@ -95,7 +95,7 @@ export async function getSellerWithdrawalsData({ page, limit, skip }) {
   };
 }
 
-export async function getSellerTransactionsData({ page, limit, skip, sellerId, storeId }) {
+export async function getSellerTransactionsData({ page, limit, skip, sellerId, storeId, status, type, search }) {
   const query = { userModel: "Seller" };
   const targetId = sellerId || storeId;
   if (targetId && mongoose.isValidObjectId(targetId)) {
@@ -110,6 +110,100 @@ export async function getSellerTransactionsData({ page, limit, skip, sellerId, s
     });
     query.user = { $in: Array.from(ids) };
   }
+
+  if (status && status !== "all") {
+    query.status = new RegExp(`^${String(status).trim()}$`, "i");
+  }
+  if (type && type !== "all") {
+    const normType = String(type).trim().toLowerCase();
+    if (normType === "sale") {
+      query.type = { $in: ["Order Payment", "Seller Earning"] };
+    } else if (normType === "payout") {
+      query.type = { $in: ["Withdrawal", "Payout", "Settlement"] };
+    } else if (normType === "refund") {
+      query.type = "Refund";
+    }
+  }
+  if (search && String(search).trim()) {
+    const term = String(search).trim();
+    const matchingStores = await Store.find({
+      shopName: { $regex: term, $options: "i" },
+    }).select("_id").lean();
+    const storeIds = matchingStores.map((s) => s._id);
+    query.$or = [
+      { reference: { $regex: term, $options: "i" } },
+      ...(storeIds.length ? [{ user: { $in: storeIds } }] : []),
+    ];
+  }
+
+  const summaryP = Transaction.aggregate([
+    { $match: query },
+    {
+      $lookup: {
+        from: "orders",
+        localField: "order",
+        foreignField: "_id",
+        as: "orderDoc",
+      },
+    },
+    { $unwind: { path: "$orderDoc", preserveNullAndEmptyArrays: true } },
+    {
+      $group: {
+        _id: null,
+        totalGross: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $in: ["$type", ["Order Payment", "Seller Earning"]] },
+                  { $ne: ["$status", "Failed"] },
+                ],
+              },
+              { $ifNull: ["$amount", 0] },
+              0,
+            ],
+          },
+        },
+        totalCommission: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $in: ["$type", ["Order Payment", "Seller Earning"]] },
+                  { $ne: ["$status", "Failed"] },
+                ],
+              },
+              { $ifNull: ["$orderDoc.paymentBreakdown.adminProductCommissionTotal", 0] },
+              0,
+            ],
+          },
+        },
+        totalPayouts: {
+          $sum: {
+            $cond: [
+              {
+                $and: [
+                  { $in: ["$type", ["Withdrawal", "Payout", "Settlement"]] },
+                  { $eq: ["$status", "Settled"] },
+                ],
+              },
+              { $abs: { $ifNull: ["$amount", 0] } },
+              0,
+            ],
+          },
+        },
+        pendingSettlements: {
+          $sum: {
+            $cond: [
+              { $eq: ["$status", "Pending"] },
+              { $abs: { $ifNull: ["$amount", 0] } },
+              0,
+            ],
+          },
+        },
+      },
+    },
+  ]).exec();
 
   const totalP = Transaction.countDocuments(query).exec();
   const transactions = await Transaction.find(query)
@@ -139,10 +233,17 @@ export async function getSellerTransactionsData({ page, limit, skip, sellerId, s
     .limit(limit)
     .lean();
 
-  const total = await totalP;
+  const [total, summaryRows] = await Promise.all([totalP, summaryP]);
+  const summaryRow = summaryRows[0] || {};
 
   return {
     items: transactions,
+    summary: {
+      totalGross: Number((summaryRow.totalGross || 0).toFixed(2)),
+      totalCommission: Number((summaryRow.totalCommission || 0).toFixed(2)),
+      totalPayouts: Number((summaryRow.totalPayouts || 0).toFixed(2)),
+      pendingSettlements: Number((summaryRow.pendingSettlements || 0).toFixed(2)),
+    },
     page,
     limit,
     total,

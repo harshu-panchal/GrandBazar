@@ -89,18 +89,41 @@ async function attachPreorderMetaToCartItems(cart) {
   return cart;
 }
 
+function annotateCartItemsAvailability(cart) {
+  if (!cart || !Array.isArray(cart.items)) return cart;
+  cart.items = cart.items.filter((item) => Boolean(item?.productId));
+  for (const item of cart.items) {
+    const p = item.productId;
+    const isUnavailable =
+      !p ||
+      p.status !== "active" ||
+      p.isCurrentlyAvailable === false ||
+      p.isPublished === false ||
+      Boolean(p.isHidden);
+    item.isUnavailable = isUnavailable;
+    if (isUnavailable) {
+      item.unavailableReason =
+        p?.isCurrentlyAvailable === false
+          ? "Currently unavailable from store"
+          : p?.status !== "active" || p?.isHidden
+          ? "This product is currently unavailable"
+          : "Unavailable";
+    }
+  }
+  return cart;
+}
+
 async function fetchPopulatedCart(cartId) {
   const cart = await Cart.findById(cartId)
     .populate({
       path: "items.productId",
       select: CART_POPULATE_FIELDS,
-      match: CUSTOMER_VISIBLE_PRODUCT_MATCH,
       populate: { path: "categoryId", select: "name returnEligible" },
     })
     .lean();
 
   await attachPreorderMetaToCartItems(cart);
-  return sanitizeCartItems(cart);
+  return annotateCartItemsAvailability(cart);
 }
 
 /* ===============================
@@ -122,27 +145,7 @@ export const getCart = async (req, res) => {
       return handleResponse(res, 200, "Cart fetched successfully", newCart);
     }
 
-    if (Array.isArray(cart.items)) {
-      cart.items = cart.items.filter((item) => Boolean(item?.productId));
-      for (const item of cart.items) {
-        const p = item.productId;
-        const isUnavailable =
-          !p ||
-          p.status !== "active" ||
-          p.isCurrentlyAvailable === false ||
-          p.isPublished === false ||
-          Boolean(p.isHidden);
-        item.isUnavailable = isUnavailable;
-        if (isUnavailable) {
-          item.unavailableReason =
-            p?.isCurrentlyAvailable === false
-              ? "Currently unavailable from store"
-              : p?.status !== "active" || p?.isHidden
-              ? "This item is no longer available"
-              : "Unavailable";
-        }
-      }
-    }
+    annotateCartItemsAvailability(cart);
 
     return handleResponse(res, 200, "Cart fetched successfully", cart);
   } catch (error) {

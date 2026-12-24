@@ -194,6 +194,7 @@ export function buildSellerOrdersQuery({
   const withStatus = {
     ...base,
     ...normalizeSellerStatusFilter(statusParam),
+    $nor: [{ paymentMode: "ONLINE", workflowStatus: "CREATED" }],
   };
   return appendDateRange(withStatus, { startDate, endDate });
 }

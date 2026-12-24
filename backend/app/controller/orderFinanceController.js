@@ -20,6 +20,7 @@ import { orderMatchQueryFromRouteParam } from "../utils/orderLookup.js";
 import { getPaymentRecordStatus } from "../services/paymentService.js";
 import { buildCheckoutPricingSnapshot } from "../services/checkoutPricingService.js";
 import { checkOperatingHours } from "../utils/operatingHours.js";
+import RewardCampaign from "../modules/rewards/models/rewardCampaign.model.js";
 
 // Admin-configurable cutoff (Setting.operatingHours — enabled/startHour/endHour/
 // cutoffMessage, all editable in AdminSettings.jsx). Was already enforced in the
@@ -76,9 +77,54 @@ export const previewCheckoutFinance = async (req, res) => {
         }))
       : undefined;
 
+    const sellerIdsInCart = new Set(sellerBreakdowns.map((s) => String(s.sellerId)));
+    const cartSubtotal = Number(pricingSnapshot.aggregateBreakdown?.productSubtotal || 0);
+    const now = new Date();
+    const cashbackCampaigns = await RewardCampaign.find({
+      campaignType: { $in: ["cashback", "reward"] },
+      status: "active",
+      startAt: { $lte: now },
+      endAt: { $gte: now },
+    })
+      .select("name description campaignType rewardConfig rules")
+      .sort({ priority: 1, createdAt: -1 })
+      .lean()
+      .catch(() => []);
+
+    const activeCashbackOffers = cashbackCampaigns
+      .filter((c) => {
+        const minP = Number(c.rules?.minPurchase || 0);
+        if (minP > 0 && cartSubtotal < minP) return false;
+        const shopIds = c.rules?.shopIds || [];
+        if (shopIds.length > 0 && !shopIds.some((id) => sellerIdsInCart.has(String(id)))) return false;
+        return true;
+      })
+      .map((c) => {
+        const val = Number(c.rewardConfig?.value || 0);
+        let estimatedAmount = val;
+        if (c.rewardConfig?.valueType === "percent") {
+          estimatedAmount = Number(((cartSubtotal * val) / 100).toFixed(2));
+          const cap = Number(c.rewardConfig?.maxRewardAmount || 0);
+          if (cap > 0) estimatedAmount = Math.min(estimatedAmount, cap);
+        }
+        return {
+          _id: c._id,
+          name: c.name,
+          description: c.description,
+          rewardSubtype: c.rewardConfig?.rewardSubtype,
+          valueType: c.rewardConfig?.valueType,
+          value: val,
+          estimatedAmount,
+        };
+      })
+      .filter((o) => o.estimatedAmount > 0);
+
     return handleResponse(res, 200, "Checkout preview generated", {
       paymentMode: payload.paymentMode,
-      breakdown: pricingSnapshot.aggregateBreakdown,
+      breakdown: {
+        ...pricingSnapshot.aggregateBreakdown,
+        activeCashbackOffers,
+      },
       sellerCount: pricingSnapshot.sellerCount,
       itemCount: pricingSnapshot.itemCount,
       sellerBreakdowns,

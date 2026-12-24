@@ -88,9 +88,11 @@ const CheckoutCouponSection = React.memo(function CheckoutCouponSection({
                     )}
                   </div>
                   <p className="text-sm font-black text-slate-800 leading-tight">
-                    {coupon.discountType === "percentage"
-                      ? `${coupon.discountValue}% OFF`
-                      : `₹${coupon.discountValue} OFF`}
+                    {coupon.discountType === "free_delivery"
+                      ? "FREE DELIVERY"
+                      : coupon.discountType === "percentage"
+                        ? `${coupon.discountValue}% OFF`
+                        : `₹${coupon.discountValue} OFF`}
                     {coupon.minOrderValue > 0 && (
                       <span className="block text-[10px] font-medium text-slate-500">
                         on orders above ₹{coupon.minOrderValue}

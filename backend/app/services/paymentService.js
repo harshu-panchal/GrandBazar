@@ -869,3 +869,31 @@ export async function processRazorpayWebhook({
     publicOrderId: payment.publicOrderId,
   };
 }
+
+export async function cancelPaymentAttempt({ gatewayOrderId, userId, reason = "Payment cancelled by customer" }) {
+  const payment = await Payment.findOne({ gatewayOrderId });
+  if (!payment) {
+    const err = new Error("Payment attempt not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  if (userId && String(payment.customer) !== String(userId)) {
+    const err = new Error("Forbidden: You do not own this payment");
+    err.statusCode = 403;
+    throw err;
+  }
+  if ([PAYMENT_STATUS.CAPTURED, PAYMENT_STATUS.REFUNDED].includes(payment.status)) {
+    return { status: payment.status, cancelled: false };
+  }
+
+  await transitionPaymentState(payment, {
+    nextStatus: PAYMENT_STATUS.CANCELLED,
+    source: PAYMENT_EVENT_SOURCE.CLIENT,
+    reason,
+  });
+  await payment.save();
+  await handleOrderSideEffectsFromPaymentStatus(payment, PAYMENT_STATUS.CANCELLED, reason);
+  await invalidate(buildKey("orders", "customer", `${String(payment.customer)}:*`)).catch(() => {});
+
+  return { status: PAYMENT_STATUS.CANCELLED, cancelled: true, publicOrderId: payment.publicOrderId };
+}

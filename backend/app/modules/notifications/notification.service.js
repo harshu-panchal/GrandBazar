@@ -38,9 +38,13 @@ function dedupeKeyForNotification(eventType, notification, payload = {}) {
     payload.orderId ||
     payload.productId ||
     payload.variantSku ||
+    payload.sellerId ||
+    payload.deliveryId ||
     notification?.data?.orderId ||
     notification?.data?.productId ||
     notification?.data?.variantSku ||
+    notification?.data?.sellerId ||
+    notification?.data?.deliveryId ||
     payload.checkoutGroupId ||
     payload.userId ||
     notification?.userId ||

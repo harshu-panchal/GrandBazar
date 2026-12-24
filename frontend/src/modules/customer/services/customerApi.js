@@ -194,6 +194,8 @@ export const customerApi = {
       razorpaySignature,
       payLinkToken,
     }),
+  cancelPaymentOrder: (id, reason = "Payment cancelled by customer") =>
+    axiosInstance.post(`/payments/cancel/${id}`, { reason }),
   getPublicTracking: (token) =>
     axiosInstance.get(`/orders/track/${encodeURIComponent(token)}`),
   resolvePhoneOrderPayLink: (token) =>

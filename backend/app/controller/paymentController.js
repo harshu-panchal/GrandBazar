@@ -3,6 +3,7 @@ import {
   createPaymentOrderForOrderRef,
   getPaymentRecordStatus,
   verifyRazorpayPaymentStatus,
+  cancelPaymentAttempt,
   processRazorpayWebhook,
   resolvePhoneOrderPayLink,
   verifyPhoneOrderPayLinkToken,
@@ -120,6 +121,23 @@ export const getPaymentStatusById = async (req, res) => {
 // returned. Confirms the payment via HMAC signature and runs the order's
 // side effects. See optionalVerifyToken note above — same anonymous
 // pay-link support applies here.
+export const cancelPaymentOrder = async (req, res) => {
+  try {
+    const gatewayOrderId = req.params.id || req.body?.razorpayOrderId;
+    if (!gatewayOrderId) {
+      return handleResponse(res, 400, "razorpayOrderId is required");
+    }
+    const result = await cancelPaymentAttempt({
+      gatewayOrderId,
+      userId: req.user?.id,
+      reason: req.body?.reason || "Payment cancelled by customer",
+    });
+    return handleResponse(res, 200, "Payment cancelled", result);
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
 export const verifyPaymentStatus = async (req, res) => {
   try {
     const { id } = req.params;

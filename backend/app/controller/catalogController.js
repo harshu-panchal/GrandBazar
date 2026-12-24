@@ -937,6 +937,10 @@ export const claimCatalogProduct = async (req, res) => {
       return handleResponse(res, 400, "catalogProductId is required");
     }
 
+    const isAdminCaller =
+      String(req.user?.scope || "").toLowerCase() === "admin" ||
+      ["admin", "superadmin"].includes(String(req.user?.role || "").toLowerCase());
+
     const parsedVariants = parseClaimVariants(variants);
     const resolved = resolveClaimPricing({
       variants: parsedVariants,
@@ -947,13 +951,16 @@ export const claimCatalogProduct = async (req, res) => {
     if (resolved.error) {
       return handleResponse(res, 400, resolved.error);
     }
-    const { price, salePrice, stock } = resolved;
+    const price = Number(resolved.price || 0);
+    const salePrice = Number(resolved.salePrice || 0);
+    const stock = resolved.stock !== undefined && resolved.stock !== "" ? Number(resolved.stock) : 0;
     const claimVariants = resolved.variants;
+    const needsPricingDraft = isAdminCaller && !(price > 0) && claimVariants.length === 0;
 
-    if (!price || Number(price) < 0) {
+    if (!needsPricingDraft && (!(price > 0) || price < 0)) {
       return handleResponse(res, 400, "Valid price is required");
     }
-    if (stock === undefined || Number(stock) < 0) {
+    if (Number.isNaN(stock) || stock < 0) {
       return handleResponse(res, 400, "Valid stock quantity is required");
     }
 
@@ -1058,10 +1065,10 @@ export const claimCatalogProduct = async (req, res) => {
         catalogProduct.adminCommissionValue ?? catalogProduct.adminCommission ?? 0,
       ) || 0,
       adminCommissionFixedRule: catalogProduct.adminCommissionFixedRule || "per_qty",
-      status: "active",
+      status: needsPricingDraft ? "inactive" : "active",
       approvalStatus: "approved", // Pre-approved catalog items
       importSource: "catalog_claim",
-      isPublished: true,
+      isPublished: !needsPricingDraft,
       variants: variantsWithSku,
       isSignatureProduct: isSignatureProduct === true || isSignatureProduct === "true",
       addons: parsedAddons
@@ -1109,6 +1116,10 @@ export const bulkClaimCatalogProducts = async (req, res) => {
     });
     await assertCanAddProduct(sellerId, Math.max(0, requestedCatalogIds.length - existingClaims));
 
+    const isAdminCaller =
+      String(req.user?.scope || "").toLowerCase() === "admin" ||
+      ["admin", "superadmin"].includes(String(req.user?.role || "").toLowerCase());
+
     const claimedCount = [];
     const errors = [];
 
@@ -1147,9 +1158,11 @@ export const bulkClaimCatalogProducts = async (req, res) => {
         continue;
       }
       const { price, salePrice, stock } = resolved;
+      const itemPriceNum = Number(price || 0);
+      const needsPricingDraft = isAdminCaller && !(itemPriceNum > 0) && resolved.variants.length === 0;
       const variantsWithSku = await ensureDefaultVariant(
         await buildClaimVariantsWithSku(chosenName, resolved.variants),
-        { name: chosenName, weight: catalogProduct.weight, price, salePrice, stock },
+        { name: chosenName, weight: catalogProduct.weight, price: itemPriceNum, salePrice: Number(salePrice) || 0, stock: Number(stock) || 0 },
       );
 
       let distinctSlug = `${slugify(chosenName)}-${sellerId.toString().slice(-6)}`;
@@ -1200,10 +1213,10 @@ export const bulkClaimCatalogProducts = async (req, res) => {
           catalogProduct.adminCommissionValue ?? catalogProduct.adminCommission ?? 0,
         ) || 0,
         adminCommissionFixedRule: catalogProduct.adminCommissionFixedRule || "per_qty",
-        status: "active",
+        status: needsPricingDraft ? "inactive" : "active",
         approvalStatus: "approved",
         importSource: "catalog_claim",
-        isPublished: true,
+        isPublished: !needsPricingDraft,
         variants: variantsWithSku
       });
 

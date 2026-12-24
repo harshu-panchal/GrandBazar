@@ -946,7 +946,8 @@ const CheckoutPage = () => {
   // location and expects the summary to reflect it right away.
   const lastAddressSigRef = useRef("");
   useEffect(() => {
-    if (!isAuthenticated || cart.length === 0) {
+    const availableCartItems = cart.filter((item) => !item.isUnavailable);
+    if (!isAuthenticated || availableCartItems.length === 0) {
       setPricingPreview(null);
       setPreviewError(null);
       return;
@@ -954,7 +955,7 @@ const CheckoutPage = () => {
 
     let stale = false;
     const buildPreviewPayload = () => ({
-      items: cart.map((item) => ({
+      items: availableCartItems.map((item) => ({
         product: item.id || item._id,
         name: item.name,
         variantSku: String(item.variantSku || "").trim(),
@@ -1309,29 +1310,29 @@ const CheckoutPage = () => {
                 setIsPlacingOrder(false);
                 navigate(`/orders/${mainOrderId}`);
               },
-              onFailure: (error) => {
+              onFailure: async (error) => {
+                await customerApi.cancelPaymentOrder(checkout.razorpayOrderId, error?.description || "Payment failed").catch(() => {});
                 setIsPlacingOrder(false);
                 showToast(
-                  error?.description || "Payment failed. Please try again from order details.",
+                  error?.description || "Payment failed. Your order was not placed.",
                   "error"
                 );
-                navigate(`/orders/${mainOrderId}`);
               },
-              onDismiss: () => {
+              onDismiss: async () => {
+                await customerApi.cancelPaymentOrder(checkout.razorpayOrderId, "Payment cancelled by customer").catch(() => {});
                 setIsPlacingOrder(false);
-                showToast("Payment cancelled. You can pay again from order details.", "info");
-                navigate(`/orders/${mainOrderId}`);
+                showToast("Payment cancelled. Your order was not placed.", "info");
               },
             });
             return;
           } catch (payError) {
+            await customerApi.cancelOrder(mainOrderId, "Payment gateway failed").catch(() => {});
             setIsPlacingOrder(false);
             showToast(
               payError.message ||
-                "Order created but payment gateway failed. Please pay from order details.",
+                "Payment gateway failed. Your order was not placed.",
               "error"
             );
-            navigate(`/orders/${mainOrderId}`);
             return;
           }
         }

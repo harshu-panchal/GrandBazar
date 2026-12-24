@@ -459,7 +459,9 @@ const CatalogBundleManagement = () => {
 
   return (
     <div className="ds-section-spacing pb-16">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      {!isModalOpen ? (
+        <>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="ds-h1 flex items-center gap-2">
             Catalog List
@@ -646,18 +648,28 @@ const CatalogBundleManagement = () => {
           </table>
         </div>
       </Card>
+        </>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 mb-2"
+              >
+                ← Back to Catalog List
+              </button>
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                {editingBundle
+                  ? (bundleMode === "composite" ? "Edit Bundle of Bundles" : "Edit Catalog Bundle")
+                  : (bundleMode === "composite" ? "Create Bundle of Bundles" : "Create Catalog Bundle")}
+              </h1>
+            </div>
+          </div>
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={
-          editingBundle
-            ? (bundleMode === "composite" ? "Edit Bundle of Bundles" : "Edit Catalog Bundle")
-            : (bundleMode === "composite" ? "Create Bundle of Bundles" : "Create Catalog Bundle")
-        }
-        size="xl"
-      >
-        <div className="space-y-4">
+          <Card className="border-none shadow-sm ring-1 ring-slate-100 p-6">
+            <div className="space-y-4">
           {!editingBundle && (
             <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
               <button
@@ -743,7 +755,10 @@ const CatalogBundleManagement = () => {
                   </div>
                 )}
 
-                <div className="max-h-52 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-100">
+                <div
+                  data-lenis-prevent
+                  className="max-h-96 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 divide-y divide-slate-100"
+                >
                   {filteredSubcategoryGroups.length ? (
                     filteredSubcategoryGroups.map((group) => {
                       const groupAllSelected = group.subcategories.every((s) =>
@@ -843,7 +858,10 @@ const CatalogBundleManagement = () => {
                     />
                   </div>
                 </div>
-                <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
+                <div
+                  data-lenis-prevent
+                  className="max-h-96 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 divide-y divide-slate-50"
+                >
                   {!formData.subcategoryIds.length ? (
                     <p className="p-4 text-sm text-slate-500">Select one or more sub-categories to load catalog products.</p>
                   ) : isLoadingProducts ? (
@@ -952,7 +970,10 @@ const CatalogBundleManagement = () => {
                   </div>
                 )}
 
-                <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 divide-y divide-slate-50">
+                <div
+                  data-lenis-prevent
+                  className="max-h-96 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 divide-y divide-slate-50"
+                >
                   {isLoadingChildBundles ? (
                     <p className="p-4 text-sm text-slate-500">Loading catalog bundles...</p>
                   ) : eligibleChildBundles.length ? (
@@ -1014,8 +1035,10 @@ const CatalogBundleManagement = () => {
               {isSaving ? "Saving..." : editingBundle ? "Update Bundle" : "Create Bundle"}
             </button>
           </div>
+            </div>
+          </Card>
         </div>
-      </Modal>
+      )}
     </div>
   );
 };

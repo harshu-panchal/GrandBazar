@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, Plus, Package, Boxes, RotateCw } from 'lucide-react';
 import { adminApi } from '../services/adminApi';
 import { useToast } from '@shared/components/ui/Toast';
@@ -74,20 +75,27 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
 
   const handleClaim = async (item) => {
     const id = item._id || item.id;
-    const price = Number(draft[id]?.price);
-    const stock = Number(draft[id]?.stock);
-    if (!price || price <= 0) {
-      showToast('Enter a valid price before adding', 'error');
+    const rawPrice = draft[id]?.price;
+    const rawStock = draft[id]?.stock;
+    const price = rawPrice !== undefined && rawPrice !== '' ? Number(rawPrice) : 0;
+    const stock = rawStock !== undefined && rawStock !== '' ? Number(rawStock) : 0;
+    if (isNaN(price) || price < 0) {
+      showToast('Price cannot be negative', 'error');
       return;
     }
-    if (stock === undefined || isNaN(stock) || stock < 0) {
-      showToast('Enter a valid stock quantity before adding', 'error');
+    if (isNaN(stock) || stock < 0) {
+      showToast('Stock cannot be negative', 'error');
       return;
     }
     setClaimingId(id);
     try {
       await adminApi.claimCatalogProductForStore(storeId, { catalogProductId: id, price, stock });
-      showToast(`${item.name} added to the seller's store`, 'success');
+      showToast(
+        price > 0
+          ? `${item.name} added to the seller's store`
+          : `${item.name} added to "Set prices to publish"`,
+        'success',
+      );
       setItems((prev) => prev.map((it) => ((it._id || it.id) === id ? { ...it, isClaimed: true } : it)));
       onAssigned?.();
     } catch (error) {
@@ -114,11 +122,13 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
   const handleBulkAdd = async () => {
     const products = [];
     for (const id of selectedIds) {
-      const price = Number(draft[id]?.price);
-      const stock = Number(draft[id]?.stock);
+      const rawPrice = draft[id]?.price;
+      const rawStock = draft[id]?.stock;
+      const price = rawPrice !== undefined && rawPrice !== '' ? Number(rawPrice) : 0;
+      const stock = rawStock !== undefined && rawStock !== '' ? Number(rawStock) : 0;
       const item = items.find((it) => (it._id || it.id) === id);
-      if (!price || price <= 0 || isNaN(stock) || stock < 0) {
-        showToast(`Enter a valid price and stock for "${item?.name || id}" before adding`, 'error');
+      if (isNaN(price) || price < 0 || isNaN(stock) || stock < 0) {
+        showToast(`Price and stock cannot be negative for "${item?.name || id}"`, 'error');
         return;
       }
       products.push({ catalogProductId: id, price, stock, name: item?.name });
@@ -159,7 +169,7 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
     }
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-black/50" onClick={onClose}>
       <div
         className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
@@ -218,7 +228,7 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
 
               {selectedIds.length > 0 && (
                 <div className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
-                  <p className="text-xs text-slate-600">{selectedIds.length} selected — fill price &amp; stock for each, then add together.</p>
+                  <p className="text-xs text-slate-600">{selectedIds.length} selected — price &amp; stock are optional (defaults to "Set prices to publish").</p>
                   <button
                     type="button"
                     onClick={handleBulkAdd}
@@ -340,7 +350,8 @@ const AdminCatalogAssignModal = ({ storeId, onClose, onAssigned }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

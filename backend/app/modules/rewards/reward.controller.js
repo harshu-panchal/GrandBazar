@@ -9,7 +9,7 @@ import handleResponse from "../../utils/helper.js";
 import { CAMPAIGN_STATUS } from "./reward.constants.js";
 import { validateCampaignPayload } from "./reward.validation.js";
 import { getAnalyticsSummary, getSettlementSummary } from "./services/settlementService.js";
-import { listCustomerCoupons } from "./services/couponService.js";
+import { listCustomerCoupons, ensureCampaignCoupon } from "./services/couponService.js";
 import {
   ensureCustomerReferralCode,
   getReferralStats,
@@ -89,6 +89,9 @@ export const createCampaign = async (req, res) => {
       },
     };
     const campaign = await RewardCampaign.create(data);
+    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+      await ensureCampaignCoupon(campaign).catch(() => {});
+    }
     return handleResponse(res, 201, "Campaign created", campaign);
   } catch (error) {
     return respondWithSaveError(res, error);
@@ -117,6 +120,9 @@ export const updateCampaign = async (req, res) => {
       runValidators: true,
     });
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
+    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+      await ensureCampaignCoupon(campaign).catch(() => {});
+    }
     return handleResponse(res, 200, "Campaign updated", campaign);
   } catch (error) {
     return respondWithSaveError(res, error);
@@ -135,6 +141,9 @@ export const updateCampaignStatus = async (req, res) => {
       { new: true },
     );
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
+    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+      await ensureCampaignCoupon(campaign).catch(() => {});
+    }
     return handleResponse(res, 200, "Campaign status updated", campaign);
   } catch (error) {
     return handleResponse(res, 500, error.message);
@@ -253,6 +262,9 @@ export const updateSellerCampaign = async (req, res) => {
       { new: true, runValidators: true },
     );
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
+    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+      await ensureCampaignCoupon(campaign).catch(() => {});
+    }
     return handleResponse(res, 200, "Campaign updated", campaign);
   } catch (error) {
     return respondWithSaveError(res, error);

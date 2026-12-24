@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Store from "../../models/store.js";
 import Order from "../../models/order.js";
 import Product from "../../models/product.js";
+import { buildKey, getOrSet } from "../cacheService.js";
 import {
   computeMapBounds,
   computeMapCenter,
@@ -281,17 +282,17 @@ export async function getActiveSellersData({
 }) {
   const baseQuery = { isVerified: true, isActive: true, applicationStatus: "approved" };
 
-  // Single scan of active stores (with owner populated); category/owner/search filters
-  // are then applied in memory instead of issuing extra Store/Seller round trips per filter.
-  const [allActiveStores, totalActiveCount] = await Promise.all([
-    Store.find(baseQuery)
-      .populate(
-        "ownerId",
-        "name email phone applicationStatus isVerified isActive rejectionReason businessModel",
-      )
-      .lean(),
-    Store.countDocuments(baseQuery),
-  ]);
+  const allActiveStores = await Store.find(baseQuery)
+    .select(
+      "_id code shopName category categories ownerId isVerified isActive applicationStatus reviewedAt createdAt serviceRadius avgRating reviewCount favoriteCount applyCommission adminCommissionType adminCommissionValue adminCommission adminCommissionFixedRule address city state pincode location",
+    )
+    .populate(
+      "ownerId",
+      "name email phone applicationStatus isVerified isActive rejectionReason businessModel",
+    )
+    .sort({ createdAt: -1 })
+    .lean();
+  const totalActiveCount = allActiveStores.length;
 
   const normalizedCategory = String(category || "all").trim();
   const categoryRegex =
@@ -342,7 +343,9 @@ export async function getActiveSellersData({
     return true;
   });
 
-  const sellerIds = stores.map((store) => store._id);
+  const canPrePaginate = sort === "recent";
+  const targetStores = canPrePaginate ? stores.slice(skip, skip + limit) : stores;
+  const sellerIds = targetStores.map((store) => store._id);
   const allActiveSellerIds = allActiveStores.map((store) => store._id);
 
   const [ordersBySeller, productsBySeller, overallOrderStats] = await Promise.all([
@@ -403,31 +406,36 @@ export async function getActiveSellersData({
         ])
       : Promise.resolve([]),
     allActiveSellerIds.length
-      ? Order.aggregate([
-          { $match: { seller: { $in: allActiveSellerIds } } },
-          {
-            $group: {
-              _id: null,
-              totalOrders: { $sum: 1 },
-              totalRevenue: {
-                $sum: {
-                  $cond: [
-                    { $eq: ["$status", "delivered"] },
-                    { $ifNull: ["$pricing.total", 0] },
-                    0,
-                  ],
+      ? getOrSet(
+          buildKey("admin", "active_sellers_overall_stats"),
+          () =>
+            Order.aggregate([
+              { $match: { seller: { $in: allActiveSellerIds } } },
+              {
+                $group: {
+                  _id: null,
+                  totalOrders: { $sum: 1 },
+                  totalRevenue: {
+                    $sum: {
+                      $cond: [
+                        { $eq: ["$status", "delivered"] },
+                        { $ifNull: ["$pricing.total", 0] },
+                        0,
+                      ],
+                    },
+                  },
                 },
               },
-            },
-          },
-        ])
+            ]),
+          60,
+        )
       : Promise.resolve([]),
   ]);
 
   const orderMap = new Map(ordersBySeller.map((row) => [String(row._id), row]));
   const productMap = new Map(productsBySeller.map((row) => [String(row._id), row]));
 
-  const enrichedSellers = stores.map((store) => {
+  const enrichedSellers = targetStores.map((store) => {
     const owner = store.ownerId || {};
     const orderStats = orderMap.get(String(store._id)) || {};
     const productStats = productMap.get(String(store._id)) || {};
@@ -501,9 +509,13 @@ export async function getActiveSellersData({
     };
   });
 
-  const filteredSortedSellers = sortActiveSellerRows(enrichedSellers, sort);
-  const total = filteredSortedSellers.length;
-  const pagedItems = filteredSortedSellers.slice(skip, skip + limit);
+  const filteredSortedSellers = canPrePaginate
+    ? enrichedSellers
+    : sortActiveSellerRows(enrichedSellers, sort);
+  const total = canPrePaginate ? stores.length : filteredSortedSellers.length;
+  const pagedItems = canPrePaginate
+    ? filteredSortedSellers
+    : filteredSortedSellers.slice(skip, skip + limit);
 
   const totalRevenue = overallOrderStats[0]?.totalRevenue || 0;
   const totalOrders = overallOrderStats[0]?.totalOrders || 0;

@@ -44,6 +44,7 @@ const SellerTransactions = () => {
     const [selectedSeller, setSelectedSeller] = useState('all');
     const [selectedTxn, setSelectedTxn] = useState(null);
     const [transactions, setTransactions] = useState([]);
+    const [summary, setSummary] = useState(null);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [total, setTotal] = useState(0);
@@ -69,8 +70,8 @@ const SellerTransactions = () => {
             minute: '2-digit'
         }),
         seller: t.user?.shopName || t.user?.ownerId?.name || 'Unknown',
-        type: t.type === 'Seller Earning' ? 'sale' :
-            (t.type === 'Withdrawal' || t.type === 'Payout') ? 'payout' :
+        type: (t.type === 'Seller Earning' || t.type === 'Order Payment') ? 'sale' :
+            (t.type === 'Withdrawal' || t.type === 'Payout' || t.type === 'Settlement') ? 'payout' :
                 t.type.toLowerCase(),
         amount: t.amount,
         commissionRate: t.order?.paymentBreakdown?.lineItems?.[0]?.appliedCommissionValue
@@ -115,6 +116,7 @@ const SellerTransactions = () => {
                 const data = Array.isArray(payload.items) ? payload.items : (res.data.results || []);
                 const mapped = data.map(mapTransaction);
                 setTransactions(mapped);
+                setSummary(payload.summary || null);
                 setTotal(typeof payload.total === 'number' ? payload.total : mapped.length);
                 setPage(typeof payload.page === 'number' ? payload.page : requestedPage);
             }
@@ -132,13 +134,14 @@ const SellerTransactions = () => {
     }, [transactions]);
 
     const stats = useMemo(() => {
+        if (summary) return summary;
         return {
             totalGross: transactions.filter(t => t.type === 'sale').reduce((acc, t) => acc + t.amount, 0),
             totalCommission: transactions.filter(t => t.type === 'sale').reduce((acc, t) => acc + (t.commissionAmount || 0), 0),
-            totalPayouts: Math.abs(transactions.filter(t => t.type === 'payout').reduce((acc, t) => acc + t.amount, 0)),
+            totalPayouts: Math.abs(transactions.filter(t => t.type === 'payout' && t.status === 'settled').reduce((acc, t) => acc + t.amount, 0)),
             pendingSettlements: transactions.filter(t => t.status === 'pending').reduce((acc, t) => acc + Math.abs(t.amount), 0)
         };
-    }, [transactions]);
+    }, [summary, transactions]);
 
     const matchesView = (t) => {
         const matchesSearch = t.id.toLowerCase().includes(searchTerm.toLowerCase()) ||

@@ -165,6 +165,17 @@ export const resubmitStoreKyc = async (req, res) => {
 
     await store.save();
 
+    getAdminIds()
+      .then((adminIds) =>
+        emitNotificationEvent(NOTIFICATION_EVENTS.NEW_SELLER_APPLICATION, {
+          sellerId: store._id,
+          shopName: store.shopName,
+          messageCreatedAt: new Date().toISOString(),
+          adminIds,
+        }),
+      )
+      .catch(() => {});
+
     return handleResponse(res, 200, "Store application resubmitted for admin approval", store);
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);

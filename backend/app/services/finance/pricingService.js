@@ -822,8 +822,15 @@ export async function hydrateOrderItems(
     if (!product) {
       throw new Error(`Product not found for line item: ${productId}`);
     }
-    if (product.status !== "active") {
-      throw new Error(`Product is not available for purchase: ${product.name}`);
+    if (
+      product.status !== "active" ||
+      product.isHidden === true ||
+      product.isCurrentlyAvailable === false ||
+      product.isPublished === false
+    ) {
+      const err = new Error(`Product is not available for purchase: ${product.name}`);
+      err.statusCode = 400;
+      throw err;
     }
     if (resolveProductApprovalStatus(product) !== PRODUCT_APPROVAL_STATUS.APPROVED) {
       throw new Error(`Product is not approved for purchase: ${product.name}`);

@@ -3,6 +3,7 @@ import {
   createPaymentOrder,
   getPaymentStatusById,
   verifyPaymentStatus,
+  cancelPaymentOrder,
   handleRazorpayWebhook,
   resolvePhoneOrderPayLinkController,
 } from "../controller/paymentController.js";
@@ -55,6 +56,13 @@ paymentRoute.post(
  * Auth: None (anonymous recipient of an SMS/email link) — identity comes
  * from the signed token itself.
  */
+paymentRoute.post(
+  "/cancel/:id",
+  verifyToken,
+  paymentRouteRateLimiter,
+  cancelPaymentOrder,
+);
+
 paymentRoute.get(
   "/pay-link/:token",
   paymentRouteRateLimiter,
