@@ -94,11 +94,30 @@ const ORDER_TABS = [
   { key: "open_complaints", label: "Open Complaints" },
 ];
 
-// assignOrderToRider (adminAssignRiderAtomic) succeeds any time after the
-// seller has accepted the order and no rider is assigned yet — operators
-// don't have to wait for (or be inside) the automated search window. Keep
+// assignOrderToRider (adminAssignRiderAtomic) succeeds on confirmed and any
+// post-confirm non-terminal status when no rider is assigned yet — operators
+// don't have to wait for seller manual acceptance or the search window. Keep
 // this in sync with RIDER_ASSIGNABLE_STATUSES in orderWorkflowService.js.
-const RIDER_BOOKABLE_STATUSES = ["SELLER_ACCEPTED", "DELIVERY_SEARCH", "EXTERNAL_LOGISTICS_PENDING"];
+const RIDER_BOOKABLE_STATUSES = [
+  "SELLER_ACCEPTED",
+  "SCHEDULED_HOLD",
+  "AWAITING_EXTRA_PAYMENT",
+  "DELIVERY_SEARCH",
+  "EXTERNAL_LOGISTICS_PENDING",
+  "DELIVERY_ASSIGNED",
+  "PICKUP_READY",
+  "HANDED_OVER_TO_LOGISTICS",
+  "CUSTOMER_PICKUP_READY",
+  "OUT_FOR_DELIVERY",
+];
+const RIDER_BOOKABLE_LEGACY_STATUSES = [
+  "confirmed",
+  "awaiting_extra_payment",
+  "packed",
+  "handed_over_to_logistics",
+  "ready_for_pickup",
+  "out_for_delivery",
+];
 const OPERATOR_ROLE_NAMES = ["operator_l1", "operator_l2", "operator_l3", "operator_l4"];
 
 // One outlined green button for every row action: the colour said nothing
@@ -858,13 +877,20 @@ const OperationsConsole = () => {
         Call customer
       </ActionButton>
       <ActionButton
-        enabled={canIntervene && !o.hasRider && RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus)}
+        enabled={
+          canIntervene &&
+          !o.hasRider &&
+          (RIDER_BOOKABLE_STATUSES.includes(o.workflowStatus) ||
+            (!o.workflowStatus && RIDER_BOOKABLE_LEGACY_STATUSES.includes(o.status)))
+        }
         disabledReason={
           !canIntervene
             ? NO_PERMISSION_REASON
             : o.hasRider
               ? "A rider is already booked for this order"
-              : "Only available once the seller has accepted this order"
+              : ["DELIVERED", "CANCELLED", "DISPUTED"].includes(o.workflowStatus)
+                ? "Cannot assign a rider to a completed or cancelled order"
+                : "Only available once the order is confirmed"
         }
         onClick={() => openRiderModal(o)}
         className={ROW_BUTTON}

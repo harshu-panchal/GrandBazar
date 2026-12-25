@@ -6,7 +6,7 @@ import GuestCourierAssignment from "../models/guestCourierAssignment.js";
 import { normalizePhoneNumber, isValidE164Phone } from "../utils/phone.js";
 import { requireCanonicalOrderId } from "../utils/orderLookup.js";
 import { WORKFLOW_STATUS, legacyStatusFromWorkflow } from "../constants/orderWorkflow.js";
-import { RIDER_ASSIGNABLE_STATUSES } from "./orderWorkflowService.js";
+import { PRE_ASSIGNMENT_RIDER_STATUSES, RIDER_ASSIGNABLE_STATUSES } from "./orderWorkflowService.js";
 import {
   removeDeliveryTimeoutJob,
   scheduleDeliveryTimeoutJob,
@@ -133,10 +133,30 @@ export async function assignGuestCourier({ adminId, actorRole, orderRef, taskTyp
   const now = new Date();
   let updated;
   if (taskType === "forward_delivery") {
+    const forwardSet = {
+      deliveryAssigneeType: "guest",
+      guestCourierAssignment: assignment._id,
+      guestCourierLiveLocation: null,
+      assignedAt: now,
+      assignedByAdmin: ["admin", "superadmin"].includes(actorRole) ? adminId : null,
+      deliveryRiderStep:
+        order.workflowStatus === WORKFLOW_STATUS.OUT_FOR_DELIVERY
+          ? 3
+          : order.workflowStatus === WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS
+            ? 2
+            : 1,
+    };
+    if (PRE_ASSIGNMENT_RIDER_STATUSES.has(order.workflowStatus)) {
+      forwardSet.workflowStatus = WORKFLOW_STATUS.DELIVERY_ASSIGNED;
+      forwardSet.status = legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED);
+      forwardSet.orderStatus = legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED);
+    }
     updated = await Order.findOneAndUpdate(
       {
         _id: order._id,
-        workflowStatus: { $in: RIDER_ASSIGNABLE_STATUSES },
+        workflowStatus: RIDER_ASSIGNABLE_STATUSES.includes(order.workflowStatus)
+          ? order.workflowStatus
+          : { $in: RIDER_ASSIGNABLE_STATUSES },
         deliveryBoy: null,
         guestCourierAssignment: null,
         $or: [
@@ -146,17 +166,7 @@ export async function assignGuestCourier({ adminId, actorRole, orderRef, taskTyp
         ],
       },
       {
-        $set: {
-          deliveryAssigneeType: "guest",
-          guestCourierAssignment: assignment._id,
-          guestCourierLiveLocation: null,
-          workflowStatus: WORKFLOW_STATUS.DELIVERY_ASSIGNED,
-          status: legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED),
-          orderStatus: legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED),
-          assignedAt: now,
-          assignedByAdmin: ["admin", "superadmin"].includes(actorRole) ? adminId : null,
-          deliveryRiderStep: 1,
-        },
+        $set: forwardSet,
         $inc: { assignmentVersion: 1 },
       },
       { new: true },

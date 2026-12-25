@@ -1558,21 +1558,30 @@ export async function deliveryAcceptAtomic(deliveryId, orderId, idempotencyKey) 
 }
 
 /**
- * Admin manually assigns a specific rider to an order awaiting delivery search —
- * an override for when the automatic broadcast/accept flow is stuck. Skips the
- * broadcast-specific gates (accept window, per-rider skip list) since the admin
- * is deliberately bypassing that matching mechanism.
+ * Admin manually assigns a specific rider to a confirmed or post-confirm order
+ * (even if the seller didn't manually accept or the order already moved to
+ * packed / pickup-ready / out-for-delivery). Terminal, pre-confirm, and
+ * customer-pickup-only statuses are excluded.
  */
-// An operator can hand an order to a rider any time after the seller has
-// accepted it, without waiting for (or instead of) the automated search —
-// as long as nobody's been assigned yet. Terminal/pre-acceptance/on-hold
-// statuses are excluded; every later status already implies deliveryBoy is
-// set, so the deliveryBoy: null guard below makes them moot in practice.
 export const RIDER_ASSIGNABLE_STATUSES = [
   WORKFLOW_STATUS.SELLER_ACCEPTED,
+  WORKFLOW_STATUS.SCHEDULED_HOLD,
+  WORKFLOW_STATUS.AWAITING_EXTRA_PAYMENT,
   WORKFLOW_STATUS.DELIVERY_SEARCH,
   WORKFLOW_STATUS.EXTERNAL_LOGISTICS_PENDING,
+  WORKFLOW_STATUS.DELIVERY_ASSIGNED,
+  WORKFLOW_STATUS.PICKUP_READY,
+  WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS,
+  WORKFLOW_STATUS.CUSTOMER_PICKUP_READY,
+  WORKFLOW_STATUS.OUT_FOR_DELIVERY,
 ];
+
+export const PRE_ASSIGNMENT_RIDER_STATUSES = new Set([
+  WORKFLOW_STATUS.SELLER_ACCEPTED,
+  WORKFLOW_STATUS.SCHEDULED_HOLD,
+  WORKFLOW_STATUS.DELIVERY_SEARCH,
+  WORKFLOW_STATUS.EXTERNAL_LOGISTICS_PENDING,
+]);
 
 export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
   orderId = await requireCanonicalOrderId(orderId);
@@ -1600,23 +1609,59 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
     throw err;
   }
 
+  const existing = await Order.findOne({ orderId })
+    .select("workflowVersion workflowStatus status deliveryBoy")
+    .lean();
+  if (!existing) {
+    const err = new Error("Order not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  if (existing.deliveryBoy) {
+    const err = new Error("This order already has a delivery partner assigned.");
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const effectiveStatus =
+    existing.workflowVersion >= 2 && existing.workflowStatus
+      ? existing.workflowStatus
+      : workflowFromLegacyStatus(existing.status);
+  if (!RIDER_ASSIGNABLE_STATUSES.includes(effectiveStatus)) {
+    const err = new Error("This order is not currently eligible for delivery-partner assignment.");
+    err.statusCode = 409;
+    throw err;
+  }
+
   const now = new Date();
+  const setFields = {
+    deliveryBoy: deliveryOid,
+    assignedAt: now,
+    assignedByAdmin: adminId || null,
+    deliveryRiderStep:
+      effectiveStatus === WORKFLOW_STATUS.OUT_FOR_DELIVERY
+        ? 3
+        : effectiveStatus === WORKFLOW_STATUS.HANDED_OVER_TO_LOGISTICS
+          ? 2
+          : 1,
+  };
+  if (PRE_ASSIGNMENT_RIDER_STATUSES.has(effectiveStatus)) {
+    setFields.workflowStatus = WORKFLOW_STATUS.DELIVERY_ASSIGNED;
+    setFields.status = legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED);
+  }
+
+  const filter = {
+    orderId,
+    deliveryBoy: null,
+    ...(existing.workflowVersion >= 2 && existing.workflowStatus
+      ? { workflowStatus: existing.workflowStatus }
+      : { status: existing.status }),
+  };
+
   const updated = await Order.findOneAndUpdate(
+    filter,
     {
-      orderId,
-      workflowVersion: { $gte: 2 },
-      workflowStatus: { $in: RIDER_ASSIGNABLE_STATUSES },
-      deliveryBoy: null,
-    },
-    {
-      $set: {
-        deliveryBoy: deliveryOid,
-        workflowStatus: WORKFLOW_STATUS.DELIVERY_ASSIGNED,
-        status: legacyStatusFromWorkflow(WORKFLOW_STATUS.DELIVERY_ASSIGNED),
-        assignedAt: now,
-        deliveryRiderStep: 1,
-        assignedByAdmin: adminId || null,
-      },
+      $set: setFields,
       $inc: { assignmentVersion: 1 },
     },
     { new: true },
@@ -1631,7 +1676,7 @@ export async function adminAssignRiderAtomic(adminId, orderId, riderId) {
     }
     const msg = o.deliveryBoy
       ? "This order already has a delivery partner assigned."
-      : "This order is not currently awaiting delivery-partner assignment.";
+      : "This order is not currently eligible for delivery-partner assignment.";
     const err = new Error(msg);
     err.statusCode = 409;
     throw err;
