@@ -267,6 +267,7 @@ const SidebarItem = ({
 };
 
 const SidebarContent = ({ items, title, onClose, openMenu, handleToggle, hoveredIdx, setHoveredIdx }) => {
+  const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
   const { settings } = useSettings();
   const appName = settings?.appName || 'App';
   const { role, logout } = useAuth();
@@ -418,7 +419,7 @@ const SidebarContent = ({ items, title, onClose, openMenu, handleToggle, hovered
           </div>
           
           <button
-            onClick={() => logout && logout()}
+            onClick={() => setShowLogoutConfirm(true)}
             title="Logout"
             className={cn(
               "p-2 rounded-lg transition-colors border shadow-sm flex-shrink-0 ml-2 group",
@@ -431,6 +432,33 @@ const SidebarContent = ({ items, title, onClose, openMenu, handleToggle, hovered
           </button>
         </div>
       </div>
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4 text-left">
+            <h3 className="text-base font-bold text-slate-900">Log out?</h3>
+            <p className="text-sm text-slate-600">Do you really want to log out?</p>
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setShowLogoutConfirm(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowLogoutConfirm(false);
+                  logout && logout();
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Log out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

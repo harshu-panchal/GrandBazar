@@ -203,33 +203,15 @@ export async function resolveDeliveryOptions({
       ? Product.find({ _id: { $in: ids } }).select("deliveryOptions").lean()
       : Promise.resolve([]),
   ]);
-  const permits = (field) =>
-    storePolicy[field] === true &&
-    (productPolicies.length === 0 ||
-      productPolicies.every((product) => {
-        const override = product.deliveryOptions;
-        return override?.mode === "override" ? override[field] === true : true;
-      }));
-  const intersected = {
+  const permits = (field) => productPolicies.length === 0 || productPolicies.every((product) => {
+    const override = product.deliveryOptions;
+    return override?.mode === "override" ? override[field] === true : storePolicy[field] === true;
+  });
+  const policy = {
+    ...storePolicy,
     customerPickup: permits("customerPickup"),
     sellerDelivery: permits("sellerDelivery"),
     platformLogistics: permits("platformLogistics"),
-  };
-  // Product overrides can restrict a store's fulfillment options, never turn on
-  // methods the store disabled; if an override leaves zero compatible options
-  // (e.g. a catalog item configured without platformLogistics on a platform-only
-  // store), fall back to the store's own policy rather than blocking checkout.
-  const hasIntersectedMethod =
-    intersected.customerPickup || intersected.sellerDelivery || intersected.platformLogistics;
-  const hasStoreMethod =
-    storePolicy.customerPickup || storePolicy.sellerDelivery || storePolicy.platformLogistics;
-  const policy = {
-    ...storePolicy,
-    ...(hasIntersectedMethod || !hasStoreMethod ? intersected : {
-      customerPickup: storePolicy.customerPickup,
-      sellerDelivery: storePolicy.sellerDelivery,
-      platformLogistics: storePolicy.platformLogistics,
-    }),
   };
 
   const operational = isStoreOperationallyOpen(store, now);

@@ -335,7 +335,7 @@ const SubscriptionManagement = () => {
   const [editForm, setEditForm] = useState(emptyPlan);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  const [requestStatusFilter, setRequestStatusFilter] = useState("pending");
+  const [requestStatusFilter, setRequestStatusFilter] = useState("all");
   const [razorpayStatusFilter, setRazorpayStatusFilter] = useState("all");
   const [rejectReasons, setRejectReasons] = useState({});
 

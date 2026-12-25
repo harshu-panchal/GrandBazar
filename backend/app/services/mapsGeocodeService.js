@@ -258,3 +258,47 @@ export async function geocodePlaceId(placeId) {
 
   return result;
 }
+
+/**
+ * Best-effort reverse geocode (lat, lng) -> { area, city, formattedAddress }.
+ * Cached by ~110m grid cell so live rider location pings never spam the API.
+ */
+export async function reverseGeocodeCoords(lat, lng) {
+  const numLat = Number(lat);
+  const numLng = Number(lng);
+  if (!Number.isFinite(numLat) || !Number.isFinite(numLng)) return null;
+  const apiKey = getApiKey();
+  if (!apiKey) return null;
+
+  const gridKey = `revgeo:v1:${numLat.toFixed(3)},${numLng.toFixed(3)}`;
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const cached = await redis.get(gridKey);
+      if (cached) return JSON.parse(cached);
+    } catch {
+      // ignore redis read failure
+    }
+  }
+
+  try {
+    const resp = await http.get("https://maps.googleapis.com/maps/api/geocode/json", {
+      params: { latlng: `${numLat},${numLng}`, key: apiKey },
+    });
+    if (resp.status !== 200 || resp.data?.status !== "OK") return null;
+    const first = resp.data?.results?.[0];
+    if (!first) return null;
+    const comps = first.address_components || [];
+    const pick = (type) => comps.find((c) => Array.isArray(c.types) && c.types.includes(type))?.long_name || "";
+    const sublocality = pick("sublocality_level_1") || pick("sublocality") || pick("neighborhood");
+    const city = pick("locality") || pick("administrative_area_level_2");
+    const area = [sublocality, city].filter(Boolean).join(", ") || first.formatted_address || "";
+    const out = { area, city, formattedAddress: first.formatted_address || area };
+    if (redis && area) {
+      await redis.set(gridKey, JSON.stringify(out), "EX", 86400).catch(() => {});
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}

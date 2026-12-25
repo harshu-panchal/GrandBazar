@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AccountLayout from '../components/layout/AccountLayout';
-import { Bell, Package, Truck, Wallet, XCircle, CheckCircle2 } from 'lucide-react';
+import { Bell, Package, Truck, Wallet, XCircle, CheckCircle2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { customerApi } from '../services/customerApi';
 
@@ -78,18 +78,51 @@ const NotificationsPage = () => {
         }
     };
 
+    const handleDeleteNotification = async (e, id) => {
+        e.stopPropagation();
+        try {
+            await customerApi.deleteNotification(id);
+            setNotifications((current) => current.filter((n) => n.id !== id));
+            toast.success('Notification deleted');
+        } catch {
+            toast.error('Failed to delete notification');
+        }
+    };
+
+    const handleClearAll = async () => {
+        try {
+            await customerApi.clearAllNotifications();
+            setNotifications([]);
+            toast.success('All notifications cleared');
+        } catch {
+            toast.error('Failed to clear notifications');
+        }
+    };
+
     const hasUnread = notifications.some((n) => !n.isRead);
 
     return (
         <AccountLayout
             title="Notifications"
-            actions={hasUnread ? (
-                <button
-                    onClick={handleMarkAllRead}
-                    className="text-xs font-bold text-primary hover:bg-primary/5 px-3 py-1.5 rounded-full transition-colors"
-                >
-                    Mark all read
-                </button>
+            actions={(hasUnread || notifications.length > 0) ? (
+                <div className="flex items-center gap-2">
+                    {hasUnread && (
+                        <button
+                            onClick={handleMarkAllRead}
+                            className="text-xs font-bold text-primary hover:bg-primary/5 px-3 py-1.5 rounded-full transition-colors"
+                        >
+                            Mark all read
+                        </button>
+                    )}
+                    {notifications.length > 0 && (
+                        <button
+                            onClick={handleClearAll}
+                            className="text-xs font-bold text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-full transition-colors"
+                        >
+                            Clear all
+                        </button>
+                    )}
+                </div>
             ) : null}
         >
             <div className="max-w-2xl mx-auto md:mx-0 px-4 md:px-0">
@@ -136,7 +169,7 @@ const NotificationsPage = () => {
                                         >
                                             <Icon size={18} />
                                         </div>
-                                        <div className="min-w-0 flex-1">
+                                        <div className="min-w-0 flex-1 pr-6">
                                             <h3 className={`text-sm font-bold ${notification.isRead ? 'text-slate-700' : 'text-slate-900'}`}>
                                                 {notification.title}
                                             </h3>
@@ -147,6 +180,14 @@ const NotificationsPage = () => {
                                                 {formatTimestamp(notification.createdAt)}
                                             </p>
                                         </div>
+                                        <button
+                                            type="button"
+                                            aria-label="Delete notification"
+                                            onClick={(e) => handleDeleteNotification(e, notification.id)}
+                                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                                        >
+                                            <Trash2 size={15} />
+                                        </button>
                                     </div>
                                 </div>
                             );

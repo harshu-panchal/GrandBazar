@@ -59,6 +59,9 @@ const ORDER_EDITABLE_STATUSES = new Set([
     'out_for_delivery',
     'delivered',
     'cancelled',
+    'price_revised',
+    'partial_cancelled',
+    'partial_updated',
 ]);
 
 /** Whether OrderStatusControl will render its own read-only status pill for this order —
@@ -176,7 +179,7 @@ function OrderStatusControl({ order, onStatusUpdate, compact = false, hideDelive
         ? pendingOnlyOptions
         : sellerDeliveryOptions.filter((o) => {
             if (isPending) return ['pending', 'confirmed', 'cancelled'].includes(o.value);
-            if (normalizedStatus === 'confirmed') {
+            if (['confirmed', 'price_revised', 'partial_cancelled', 'partial_updated'].includes(normalizedStatus)) {
                 return ['confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'].includes(o.value);
             }
             if (normalizedStatus === 'packed') {
@@ -341,6 +344,11 @@ function OrderStatusControl({ order, onStatusUpdate, compact = false, hideDelive
                                             'bg-slate-100 text-slate-700',
                 )}
             >
+                {['price_revised', 'partial_cancelled', 'partial_updated'].includes(normalizedStatus) && (
+                    <option value={order.status} disabled>
+                        {order.statusLabel || normalizedStatus.replace(/_/g, ' ')}
+                    </option>
+                )}
                 {statusOptions.map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                 ))}

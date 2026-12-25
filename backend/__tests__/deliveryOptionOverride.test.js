@@ -43,14 +43,14 @@ describe("resolveDeliveryOptions product override vs store deliveryPolicy", () =
     jest.clearAllMocks();
   });
 
-  test("store with only platformLogistics enabled offers only platform_logistics even when product override turns on pickup & sellerDelivery", async () => {
+  test("product override replaces store deliveryPolicy", async () => {
     mockProducts([
       {
         deliveryOptions: {
           mode: "override",
           customerPickup: true,
           sellerDelivery: true,
-          platformLogistics: false,
+          platformLogistics: true,
         },
       },
     ]);
@@ -65,25 +65,32 @@ describe("resolveDeliveryOptions product override vs store deliveryPolicy", () =
       now: noon,
     });
 
-    expect(result.availableMethods).toEqual(["platform_logistics"]);
+    expect(result.policy).toEqual(
+      expect.objectContaining({
+        customerPickup: true,
+        sellerDelivery: true,
+        platformLogistics: true,
+      }),
+    );
+    expect(result.availableMethods).toEqual(["customer_pickup", "seller_delivery"]);
   });
 
-  test("product override can still restrict a method when store enables multiple methods and at least one overlaps", async () => {
+  test("product with inherit mode uses store deliveryPolicy", async () => {
     mockProducts([
       {
         deliveryOptions: {
-          mode: "override",
-          customerPickup: false,
-          sellerDelivery: false,
-          platformLogistics: true,
+          mode: "inherit",
+          customerPickup: true,
+          sellerDelivery: true,
+          platformLogistics: false,
         },
       },
     ]);
 
     const result = await resolveDeliveryOptions({
       store: makeStore({
-        customerPickup: true,
-        sellerDelivery: true,
+        customerPickup: false,
+        sellerDelivery: false,
         platformLogistics: true,
       }),
       productIds: ["prod-1"],

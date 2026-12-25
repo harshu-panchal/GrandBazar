@@ -22,6 +22,7 @@ import {
   History,
   BadgeCheck,
   RotateCcw,
+  Trash2,
 } from "lucide-react";
 import { customerApi } from "../services/customerApi";
 import { useToast } from "@shared/components/ui/Toast";
@@ -169,6 +170,7 @@ const RewardsPage = () => {
   const [couponHistory, setCouponHistory] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [referrals, setReferrals] = useState([]);
+  const [referralProgram, setReferralProgram] = useState(null);
   const [notifications, setNotifications] = useState([]);
 
   const load = async () => {
@@ -181,15 +183,17 @@ const RewardsPage = () => {
         couponHistRes,
         txnRes,
         referralsRes,
+        refCodeRes,
         notifRes,
       ] = await Promise.all([
-        customerApi.getRewardSummary(),
-        customerApi.getRewardGrants({ limit: 100 }),
-        customerApi.getMyRewardCoupons(),
-        customerApi.getCouponHistory({ limit: 50 }),
-        customerApi.getRewardTransactions({ limit: 50 }),
-        customerApi.getMyReferrals({ limit: 50 }),
-        customerApi.getRewardNotifications({ limit: 50 }),
+        customerApi.getRewardSummary({ forceRefresh: true }),
+        customerApi.getRewardGrants({ limit: 100 }, { forceRefresh: true }),
+        customerApi.getMyRewardCoupons({ forceRefresh: true }),
+        customerApi.getCouponHistory({ limit: 50 }, { forceRefresh: true }),
+        customerApi.getRewardTransactions({ limit: 50 }, { forceRefresh: true }),
+        customerApi.getMyReferrals({ limit: 50 }, { forceRefresh: true }),
+        customerApi.getReferralCode({ forceRefresh: true }).catch(() => null),
+        customerApi.getRewardNotifications({ limit: 50 }, { forceRefresh: true }),
       ]);
       setSummary(summaryRes.data?.result ?? summaryRes.data?.data ?? null);
       setGrants(grantsRes.data?.result?.items ?? grantsRes.data?.result ?? []);
@@ -201,6 +205,7 @@ const RewardsPage = () => {
       setReferrals(
         referralsRes.data?.result?.items ?? referralsRes.data?.result ?? [],
       );
+      setReferralProgram(refCodeRes?.data?.result?.referralProgram ?? null);
       setNotifications(
         notifRes.data?.result?.items ?? notifRes.data?.result ?? [],
       );
@@ -273,7 +278,12 @@ const RewardsPage = () => {
   const goTab = (id, filter) => {
     setTab(id);
     if (filter) setGrantFilter(filter);
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tab]);
 
   const overviewCards = [
     {
@@ -574,7 +584,7 @@ const RewardsPage = () => {
                 </div>
                 {tab === "cashback"
                   ? renderGrantList(cashbackGrants, "No cashback yet")
-                  : renderGrantList(rewardGrants, "No rewards yet")}
+                  : renderGrantList(grants, "No rewards yet")}
               </>
             )}
 
@@ -723,6 +733,14 @@ const RewardsPage = () => {
 
             {tab === "referrals" && (
               <>
+                {referralProgram && (referralProgram.referrerAmount > 0 || referralProgram.refereeAmount > 0) && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-amber-900">
+                    <p className="text-xs font-bold uppercase tracking-wider text-amber-700">Referral Reward</p>
+                    <p className="text-sm font-bold mt-1">
+                      You get ₹{referralProgram.referrerAmount} & your friend gets ₹{referralProgram.refereeAmount} on a successful referral!
+                    </p>
+                  </div>
+                )}
                 <div className="bg-gradient-to-r from-violet-500 to-primary-600 text-white rounded-2xl p-5">
                   <p className="text-sm text-white/80">Your referral code</p>
                   <div className="flex items-center justify-between mt-2 gap-3">
@@ -931,7 +949,7 @@ const RewardsPage = () => {
                         <div className="w-10 h-10 rounded-xl bg-primary-50 flex items-center justify-center shrink-0">
                           <Bell className="w-5 h-5 text-primary-600" />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="font-bold text-slate-800 text-sm">
                             {n.title}
                           </p>
@@ -943,6 +961,22 @@ const RewardsPage = () => {
                             {String(n.type || "").replace(/_/g, " ")}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          aria-label="Delete notification"
+                          onClick={async () => {
+                            try {
+                              await customerApi.deleteNotification(n.id);
+                              setNotifications((prev) => prev.filter((item) => item.id !== n.id));
+                              showToast("Notification deleted", "success");
+                            } catch {
+                              showToast("Failed to delete notification", "error");
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   ))

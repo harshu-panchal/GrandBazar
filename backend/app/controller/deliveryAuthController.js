@@ -31,7 +31,7 @@ export const signupDelivery = async (req, res) => {
             name, phone, vehicleType,
             email, address, currentArea, city, vehicleNumber,
             drivingLicenseNumber,
-            accountHolder, accountNumber, ifsc
+            accountHolder, accountNumber, ifsc, upiId
         } = req.body;
 
         if (!name || !phone) {
@@ -91,6 +91,7 @@ export const signupDelivery = async (req, res) => {
             accountHolder,
             accountNumber,
             ifsc,
+            upiId,
             profileImage: profileImageUrl,
             documents: {
                 aadhar: aadharUrl,

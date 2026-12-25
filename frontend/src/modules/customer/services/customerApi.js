@@ -250,14 +250,14 @@ export const customerApi = {
     getWithDedupe("/coupons", { status: "active", ...params }, { ttl: 5000, ...options }),
 
   // Rewards
-  getRewardSummary: () => getWithDedupe("/rewards/customer/summary", {}, { ttl: 5000 }),
-  getRewardGrants: (params) => getWithDedupe("/rewards/customer/grants", params),
-  getRewardTransactions: (params) => getWithDedupe("/rewards/customer/transactions", params),
-  getMyRewardCoupons: () => getWithDedupe("/rewards/customer/coupons"),
-  getCouponHistory: (params) => getWithDedupe("/rewards/customer/coupon-history", params),
-  getRewardNotifications: (params) => getWithDedupe("/rewards/customer/notifications", params),
-  getMyReferrals: (params) => getWithDedupe("/rewards/customer/referrals", params),
-  getReferralCode: () => getWithDedupe("/rewards/customer/referral-code"),
+  getRewardSummary: (options = {}) => getWithDedupe("/rewards/customer/summary", {}, { ttl: 5000, ...options }),
+  getRewardGrants: (params, options = {}) => getWithDedupe("/rewards/customer/grants", params, options),
+  getRewardTransactions: (params, options = {}) => getWithDedupe("/rewards/customer/transactions", params, options),
+  getMyRewardCoupons: (options = {}) => getWithDedupe("/rewards/customer/coupons", {}, options),
+  getCouponHistory: (params, options = {}) => getWithDedupe("/rewards/customer/coupon-history", params, options),
+  getRewardNotifications: (params, options = {}) => getWithDedupe("/rewards/customer/notifications", params, options),
+  getMyReferrals: (params, options = {}) => getWithDedupe("/rewards/customer/referrals", params, options),
+  getReferralCode: (options = {}) => getWithDedupe("/rewards/customer/referral-code", {}, options),
   inviteReferral: (data) => axiosInstance.post("/rewards/customer/referrals/invite", data),
 
   // Maps (server-side geocoding)
@@ -267,7 +267,7 @@ export const customerApi = {
     axiosInstance.get("/maps/geocode", { params: { placeId, ...params } }),
 
   // General notifications (order lifecycle, returns, refunds, etc.)
-  getNotifications: (params) => getWithDedupe("/notifications", params, { ttl: 3000 }),
+  getNotifications: (params, options = {}) => getWithDedupe("/notifications", params, { ttl: 3000, ...options }),
   markNotificationRead: (notificationId) => {
     invalidateCache("/notifications");
     return axiosInstance.patch("/notifications/read", { notificationId });
@@ -275,6 +275,14 @@ export const customerApi = {
   markAllNotificationsRead: () => {
     invalidateCache("/notifications");
     return axiosInstance.patch("/notifications/read", { markAll: true });
+  },
+  deleteNotification: (notificationId) => {
+    invalidateCache("/notifications");
+    return axiosInstance.delete(`/notifications/${notificationId}`);
+  },
+  clearAllNotifications: () => {
+    invalidateCache("/notifications");
+    return axiosInstance.delete("/notifications/clear-all");
   },
 
   // Push (FCM) test

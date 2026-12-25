@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import Card from "@shared/components/ui/Card";
 import Badge from "@shared/components/ui/Badge";
 import PageHeader from "@shared/components/ui/PageHeader";
@@ -133,6 +134,8 @@ const renderGmvValue = (c, row) =>
 // customer-facing charge broken out per order, with a gross/refund/net
 // column — the "Orders / GMV" module from the reference mock.
 const OrdersGmv = () => {
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get("search") || "";
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -140,7 +143,7 @@ const OrdersGmv = () => {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [sellers, setSellers] = useState([]);
-  const [filters, setFilters] = useState({});
+  const [filters, setFilters] = useState(() => (initialSearch ? { search: initialSearch } : {}));
   const [detail, setDetail] = useState(null);
   const [maximized, setMaximized] = useState(false);
   // The mock's quick-tab row. The API decides which tabs this role gets.

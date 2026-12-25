@@ -19,12 +19,14 @@ const formatDate = (d) => {
 const TABS = [
     { id: 'payments', label: 'Payments', icon: ArrowUpRight },
     { id: 'refunds', label: 'Refunds', icon: RotateCcw },
+    { id: 'cashbacks', label: 'Cashbacks', icon: ArrowDownLeft },
 ];
 
 const WalletPage = () => {
     const [balance, setBalance] = useState(0);
     const [transactions, setTransactions] = useState([]);
     const [refunds, setRefunds] = useState([]);
+    const [cashbacks, setCashbacks] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('payments');
 
@@ -32,10 +34,11 @@ const WalletPage = () => {
         const fetchData = async () => {
             setLoading(true);
             try {
-                const [profileRes, txRes, ordersRes] = await Promise.all([
+                const [profileRes, txRes, ordersRes, rewardTxRes] = await Promise.all([
                     customerApi.getProfile().catch(() => null),
                     customerApi.getWalletTransactions({ limit: 100 }).catch(() => null),
                     customerApi.getMyOrders().catch(() => null),
+                    customerApi.getRewardTransactions({ limit: 100 }, { forceRefresh: true }).catch(() => null),
                 ]);
 
                 const profile = profileRes?.data?.result ?? profileRes?.data?.data ?? profileRes?.data;
@@ -123,17 +126,33 @@ const WalletPage = () => {
                     }
                 }
 
-                // Sort both by date descending
+                // 3. Process cashback / reward credits
+                const rawRewardTx = rewardTxRes?.data?.result?.items ?? rewardTxRes?.data?.result ?? [];
+                const cashbackItems = (Array.isArray(rawRewardTx) ? rawRewardTx : [])
+                    .filter((t) => t.type === 'credit')
+                    .map((t) => ({
+                        _id: t._id,
+                        type: 'credit',
+                        title: t.reason || t.campaignName || 'Cashback Credited',
+                        amount: Math.abs(Number(t.amount || 0)),
+                        date: t.createdAt,
+                        orderId: t.orderPublicId || null,
+                    }));
+
+                // Sort by date descending
                 paymentItems.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
                 refundItems.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+                cashbackItems.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 
                 setTransactions(paymentItems);
                 setRefunds(refundItems);
+                setCashbacks(cashbackItems);
             } catch (err) {
                 console.error('Wallet fetch error:', err);
                 setBalance(0);
                 setTransactions([]);
                 setRefunds([]);
+                setCashbacks([]);
             } finally {
                 setLoading(false);
             }
@@ -141,7 +160,7 @@ const WalletPage = () => {
         fetchData();
     }, []);
 
-    const displayList = activeTab === 'refunds' ? refunds : transactions;
+    const displayList = activeTab === 'refunds' ? refunds : activeTab === 'cashbacks' ? cashbacks : transactions;
 
     return (
         <AccountLayout title="Wallet">

@@ -371,7 +371,7 @@ const CouponManagement = () => {
                                         <div className="flex items-center gap-2 text-slate-500">
                                             <HiOutlineCalendarDays className="h-4 w-4" />
                                             <span className="text-[10px] font-bold uppercase tracking-tighter">
-                                                {c.validFrom ? new Date(c.validFrom).toLocaleDateString() : '—'} - {c.validTill ? new Date(c.validTill).toLocaleDateString() : '—'}
+                                                {c.validFrom ? new Date(c.validFrom).toLocaleDateString() : '—'} - {c.validTill ? new Date(c.validTill).toLocaleDateString() : 'Forever'}
                                             </span>
                                         </div>
                                     </td>
@@ -600,9 +600,8 @@ const CouponManagement = () => {
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">End Date</label>
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">End Date <span className="font-normal text-slate-400">(Optional — blank = forever)</span></label>
                             <input
-                                required
                                 type="date"
                                 value={formData.validTill}
                                 onChange={(e) => setFormData({ ...formData, validTill: e.target.value })}

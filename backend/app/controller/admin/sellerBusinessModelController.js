@@ -7,6 +7,8 @@ import {
   resolveOwnerIdFromSellerOrStoreId,
 } from "../../services/sellerBusinessModelService.js";
 import { getActiveSubscriptionForSeller } from "../../services/subscriptionService.js";
+import { emitNotificationEvent } from "../../modules/notifications/notification.emitter.js";
+import { NOTIFICATION_EVENTS } from "../../modules/notifications/notification.constants.js";
 
 async function resolveOwnerFromParam(id) {
   const ownerId = await resolveOwnerIdFromSellerOrStoreId(id);
@@ -168,6 +170,11 @@ export async function approveModelSwitchRequest(req, res) {
       rejectionReason: "",
     };
     await seller.save();
+
+    emitNotificationEvent(NOTIFICATION_EVENTS.MODEL_SWITCH_APPROVED, {
+      sellerId: seller._id,
+      requestedModel: requested,
+    });
 
     return handleResponse(res, 200, "Model switch approved", formatBusinessModelPayload(seller));
   } catch (error) {

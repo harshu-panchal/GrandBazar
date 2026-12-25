@@ -19,6 +19,8 @@ import {
 } from "../services/searchSyncService.js";
 import { buildKey, getOrSet, getTTL, invalidate } from "../services/cacheService.js";
 import { uploadMedia } from "../services/mediaService.js";
+import { emitNotificationEvent } from "../modules/notifications/notification.emitter.js";
+import { NOTIFICATION_EVENTS } from "../modules/notifications/notification.constants.js";
 import {
   computeCustomerPriceFieldsForWrite,
   PRICE_AFFECTING_FIELDS,
@@ -1545,6 +1547,13 @@ export const createProduct = async (req, res) => {
       // Enqueue search indexing asynchronously
       await enqueueProductIndex(product._id.toString());
       await invalidate(`cache:catalog:product:${product._id.toString()}`);
+      if (role === "admin" && product.sellerId) {
+        emitNotificationEvent(NOTIFICATION_EVENTS.ADMIN_PRODUCT_ADDED_FOR_SELLER, {
+          sellerId: product.sellerId,
+          productId: product._id,
+          productName: product.name,
+        });
+      }
     }
 
     try {

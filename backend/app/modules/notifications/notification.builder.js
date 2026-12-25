@@ -913,6 +913,26 @@ function eventDefinition(eventType) {
         body: (payload) =>
           `Your friend completed their first order. ₹${payload.amount || 0} credited to your wallet!`,
       };
+    case NOTIFICATION_EVENTS.ADMIN_PRODUCT_ADDED_FOR_SELLER:
+      return {
+        role: NOTIFICATION_ROLES.SELLER,
+        recipientIds: (payload) => normalizeIdList(payload.sellerId),
+        title: () => "New Product Added to Your Store",
+        body: (payload) =>
+          `Admin added "${payload.productName || "a product"}" to your catalog. You can review and update its price anytime.`,
+        link: (payload) => buildSellerInventoryLink(payload.productId),
+      };
+    case NOTIFICATION_EVENTS.MODEL_SWITCH_APPROVED:
+      return {
+        role: NOTIFICATION_ROLES.SELLER,
+        recipientIds: (payload) => normalizeIdList(payload.sellerId),
+        title: () => "Business Model Switch Approved",
+        body: (payload) =>
+          payload.requestedModel === "subscription"
+            ? "Your switch to the Subscription model is approved. Choose a plan and complete payment to activate."
+            : "Your switch to the Commission model is approved and active.",
+        link: () => `${getFrontendBaseUrl()}/seller/profile`,
+      };
     default:
       return null;
   }

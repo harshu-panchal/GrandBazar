@@ -58,6 +58,8 @@ const Topbar = ({ onMenuClick, sidebarMinimized = false }) => {
         if (!q) return;
         if (isSeller) {
             navigate(`/seller/products?q=${encodeURIComponent(q)}`);
+        } else if (isAdmin) {
+            navigate(`/admin/orders/all?search=${encodeURIComponent(q)}`);
         }
     };
 

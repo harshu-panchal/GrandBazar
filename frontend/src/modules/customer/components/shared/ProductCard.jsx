@@ -340,6 +340,16 @@ const ProductCard = React.memo(
               )}>
               {product.weight || "1 unit"}
             </div>
+            {Number(product.avgRating ?? product.rating) > 0 && (
+              <div
+                className={cn(
+                  "flex items-center gap-0.5 bg-amber-50 text-amber-700 font-bold rounded px-1 py-0",
+                  compact ? "text-[8px]" : "text-[8px] sm:text-[9px]",
+                )}>
+                <Star size={compact ? 7 : 8} className="fill-amber-400 text-amber-400" />
+                <span>{Number(product.avgRating ?? product.rating).toFixed(1)}</span>
+              </div>
+            )}
             {isSignature && (
               <div className="bg-gradient-to-r from-amber-400 to-orange-500 text-white font-black rounded-sm flex items-center gap-0.5 px-1 py-[1px] sm:px-1.5 sm:py-[2px] ml-auto text-[7px] sm:text-[8px] uppercase tracking-wider shadow-sm">
                 <Star size={8} className="fill-white" />
