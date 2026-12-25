@@ -145,6 +145,13 @@ const ReferAndEarnPage = () => {
         <div className="relative z-10">
           <h1 className="text-2xl font-black">Refer & Earn</h1>
           <p className="text-white/80 text-sm mt-1">Invite friends — you both get wallet rewards</p>
+          {data?.referralProgram && (data.referralProgram.referrerAmount > 0 || data.referralProgram.refereeAmount > 0) && (
+            <div className="mt-3 inline-flex flex-wrap items-center gap-2 rounded-xl bg-white/15 backdrop-blur-sm px-3 py-2 text-xs font-bold text-white border border-white/20">
+              <span>You get ₹{data.referralProgram.referrerAmount}</span>
+              <span>·</span>
+              <span>Your friend gets ₹{data.referralProgram.refereeAmount}</span>
+            </div>
+          )}
         </div>
       </div>
 

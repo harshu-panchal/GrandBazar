@@ -69,9 +69,21 @@ export async function refreshProductReviewStats(productId) {
 
 export async function refreshStoreReviewStats(storeId) {
   if (!storeId) return null;
-  const { avgRating, reviewCount } = await aggregateApprovedRatings(
-    storeReviewMatch(storeId),
-  );
+  const storeOid = asObjectId(storeId);
+  const storeProducts = await Product.find({ sellerId: storeOid }).select("_id").lean();
+  const productIds = storeProducts.map((p) => p._id);
+
+  const match =
+    productIds.length > 0
+      ? {
+          $or: [
+            storeReviewMatch(storeOid),
+            { productId: { $in: productIds } },
+          ],
+        }
+      : storeReviewMatch(storeOid);
+
+  const { avgRating, reviewCount } = await aggregateApprovedRatings(match);
   await Store.findByIdAndUpdate(storeId, {
     $set: { avgRating, reviewCount },
   });
@@ -85,7 +97,16 @@ export async function refreshReviewStatsForReview(review) {
     return refreshStoreReviewStats(review.storeId);
   }
   if (review.productId) {
-    return refreshProductReviewStats(review.productId);
+    const res = await refreshProductReviewStats(review.productId);
+    let storeId = review.storeId;
+    if (!storeId) {
+      const prod = await Product.findById(review.productId).select("sellerId").lean();
+      storeId = prod?.sellerId;
+    }
+    if (storeId) {
+      await refreshStoreReviewStats(storeId);
+    }
+    return res;
   }
   return null;
 }

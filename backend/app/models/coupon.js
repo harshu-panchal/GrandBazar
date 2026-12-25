@@ -88,7 +88,7 @@ const couponSchema = new mongoose.Schema(
         },
         validTill: {
             type: Date,
-            required: true,
+            default: null,
         },
         isActive: {
             type: Boolean,

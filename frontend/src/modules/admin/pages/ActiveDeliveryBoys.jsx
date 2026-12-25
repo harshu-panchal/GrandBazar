@@ -48,6 +48,7 @@ const ActiveDeliveryBoys = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
     const [selectedRider, setSelectedRider] = useState(null);
+    const [zones, setZones] = useState([]);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isOnboardModalOpen, setIsOnboardModalOpen] = useState(false);
     const [viewingRider, setViewingRider] = useState(null);
@@ -73,8 +74,19 @@ const ActiveDeliveryBoys = () => {
         accountHolder: '',
         accountNumber: '',
         ifsc: '',
+        upiId: '',
         location: ''
     });
+
+    useEffect(() => {
+        adminApi.getCityCommissions?.()
+            .then((res) => {
+                const list = res?.data?.result || res?.data?.results || [];
+                const names = list.map((c) => c.cityName || c.cityKey).filter(Boolean);
+                setZones([...new Set(names)]);
+            })
+            .catch(() => {});
+    }, []);
 
     // Fetch Riders
     const fetchRiders = async (requestedPage = 1) => {
@@ -113,6 +125,7 @@ const ActiveDeliveryBoys = () => {
                     accountHolder: r.accountHolder || 'Not Specified',
                     accountNumber: r.accountNumber || 'Not Specified',
                     ifsc: r.ifsc || 'Not Specified',
+                    upiId: r.upiId || '',
                     profileImage: r.profileImage || r.avatar || '',
                     documentsList: docsList,
                     documents: docsList.map(d => d.name),
@@ -170,6 +183,7 @@ const ActiveDeliveryBoys = () => {
                 accountHolder: rider.accountHolder === 'Not Specified' ? '' : (rider.accountHolder || ''),
                 accountNumber: rider.accountNumber === 'Not Specified' ? '' : (rider.accountNumber || ''),
                 ifsc: rider.ifsc === 'Not Specified' ? '' : (rider.ifsc || ''),
+                upiId: rider.upiId || '',
                 location: rider.location === 'Unknown' ? '' : (rider.location || '')
             });
             setSelectedRider(rider);
@@ -197,7 +211,7 @@ const ActiveDeliveryBoys = () => {
         setRiders([newRider, ...riders]);
         setIsOnboardModalOpen(false);
         setFormState({
-            name: '', phone: '', email: '', address: '', vehicle: 'bike', vehicleNum: '', drivingLicenseNumber: '', accountHolder: '', accountNumber: '', ifsc: '', location: ''
+            name: '', phone: '', email: '', address: '', vehicle: 'bike', vehicleNum: '', drivingLicenseNumber: '', accountHolder: '', accountNumber: '', ifsc: '', upiId: '', location: ''
         });
         toast.success('New delivery partner registered!');
     };
@@ -217,6 +231,7 @@ const ActiveDeliveryBoys = () => {
                     accountHolder: formState.accountHolder,
                     accountNumber: formState.accountNumber,
                     ifsc: formState.ifsc,
+                    upiId: formState.upiId,
                     currentArea: formState.location
                 });
             }
@@ -251,7 +266,7 @@ const ActiveDeliveryBoys = () => {
                 </div>
                 <button
                     onClick={() => {
-                        setFormState({ name: '', phone: '', email: '', address: '', vehicle: 'bike', vehicleNum: '', drivingLicenseNumber: '', accountHolder: '', accountNumber: '', ifsc: '', location: '' });
+                        setFormState({ name: '', phone: '', email: '', address: '', vehicle: 'bike', vehicleNum: '', drivingLicenseNumber: '', accountHolder: '', accountNumber: '', ifsc: '', upiId: '', location: '' });
                         setIsOnboardModalOpen(true);
                     }}
                     className="flex items-center space-x-2 bg-slate-900 text-white px-6 py-3.5 rounded-2xl text-xs font-bold hover:bg-slate-800 transition-all shadow-xl hover:shadow-slate-200 active:scale-95 group"
@@ -345,6 +360,7 @@ const ActiveDeliveryBoys = () => {
                                             <p className="text-xs font-bold text-slate-900">{rider.accountHolder}</p>
                                             <p className="text-[11px] font-mono text-indigo-700 font-bold">A/C: {rider.accountNumber}</p>
                                             <p className="text-[10px] text-slate-400 font-medium">IFSC: {rider.ifsc}</p>
+                                            {rider.upiId && <p className="text-[10px] text-emerald-700 font-mono font-semibold">UPI: {rider.upiId}</p>}
                                         </div>
                                     </td>
                                     <td className="p-4">
@@ -587,13 +603,29 @@ const ActiveDeliveryBoys = () => {
                                         </div>
                                         <div className="space-y-1">
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Assigned Operational Area</label>
-                                            <input
-                                                type="text"
-                                                value={formState.location}
-                                                onChange={(e) => setFormState({ ...formState, location: e.target.value })}
-                                                className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-primary/20"
-                                                placeholder="Operating City / Area"
-                                            />
+                                            {zones.length > 0 ? (
+                                                <select
+                                                    value={formState.location}
+                                                    onChange={(e) => setFormState({ ...formState, location: e.target.value })}
+                                                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-primary/20"
+                                                >
+                                                    <option value="">Select Zone / City</option>
+                                                    {formState.location && !zones.includes(formState.location) && (
+                                                        <option value={formState.location}>{formState.location}</option>
+                                                    )}
+                                                    {zones.map((z) => (
+                                                        <option key={z} value={z}>{z}</option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                <input
+                                                    type="text"
+                                                    value={formState.location}
+                                                    onChange={(e) => setFormState({ ...formState, location: e.target.value })}
+                                                    className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none focus:ring-2 focus:ring-primary/20"
+                                                    placeholder="Operating City / Area"
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                     <div className="space-y-1">
@@ -652,7 +684,7 @@ const ActiveDeliveryBoys = () => {
                                 {/* Section 3: Bank Payout Info */}
                                 <div className="space-y-3 p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                     <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bank Account Payout Details</h4>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                         <div className="space-y-1">
                                             <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Account Holder Name</label>
                                             <input
@@ -681,6 +713,16 @@ const ActiveDeliveryBoys = () => {
                                                 onChange={(e) => setFormState({ ...formState, ifsc: e.target.value.toUpperCase() })}
                                                 className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold font-mono outline-none focus:ring-2 focus:ring-primary/20"
                                                 placeholder="IFSC Code"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">UPI ID</label>
+                                            <input
+                                                type="text"
+                                                value={formState.upiId}
+                                                onChange={(e) => setFormState({ ...formState, upiId: e.target.value })}
+                                                className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold font-mono outline-none focus:ring-2 focus:ring-primary/20"
+                                                placeholder="name@upi"
                                             />
                                         </div>
                                     </div>

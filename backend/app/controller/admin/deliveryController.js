@@ -103,6 +103,7 @@ export const updateDeliveryPartner = async (req, res) => {
       accountHolder,
       accountNumber,
       ifsc,
+      upiId,
       currentArea,
     } = req.body;
 
@@ -117,6 +118,7 @@ export const updateDeliveryPartner = async (req, res) => {
     if (accountHolder !== undefined) updateFields.accountHolder = accountHolder;
     if (accountNumber !== undefined) updateFields.accountNumber = accountNumber;
     if (ifsc !== undefined) updateFields.ifsc = ifsc;
+    if (upiId !== undefined) updateFields.upiId = upiId;
     if (currentArea !== undefined) updateFields.currentArea = currentArea;
 
     const rider = await Delivery.findByIdAndUpdate(id, updateFields, { new: true });

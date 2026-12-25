@@ -11,12 +11,30 @@ function mapSubtypeToDiscountType(subtype) {
   return "fixed";
 }
 
+async function syncExistingCampaignCoupon(existing, campaign) {
+  const nextValidFrom = campaign.startAt ? new Date(campaign.startAt) : existing.validFrom;
+  const nextValidTill = campaign.endAt ? new Date(campaign.endAt) : existing.validTill;
+  const nextIsActive = campaign.status === CAMPAIGN_STATUS.ACTIVE;
+  const needsSync =
+    String(existing.validFrom || "") !== String(nextValidFrom || "") ||
+    String(existing.validTill || "") !== String(nextValidTill || "") ||
+    Boolean(existing.isActive) !== nextIsActive;
+
+  if (!needsSync) return existing;
+  const updated = await Coupon.findByIdAndUpdate(
+    existing._id,
+    { $set: { validFrom: nextValidFrom, validTill: nextValidTill, isActive: nextIsActive } },
+    { new: true },
+  ).lean();
+  return updated || existing;
+}
+
 export async function ensureCampaignCoupon(campaign) {
   if (!campaign || campaign.campaignType !== CAMPAIGN_TYPE.COUPON) return null;
 
   if (campaign.rewardConfig?.linkedCouponId) {
     const existing = await Coupon.findById(campaign.rewardConfig.linkedCouponId).lean();
-    if (existing) return existing;
+    if (existing) return syncExistingCampaignCoupon(existing, campaign);
   }
 
   const byMeta = await Coupon.findOne({
@@ -28,7 +46,7 @@ export async function ensureCampaignCoupon(campaign) {
       { _id: campaign._id },
       { $set: { "rewardConfig.linkedCouponId": byMeta._id } },
     ).catch(() => {});
-    return byMeta;
+    return syncExistingCampaignCoupon(byMeta, campaign);
   }
 
   const subtype = campaign.rewardConfig?.rewardSubtype;
@@ -79,14 +97,18 @@ export async function listCustomerCoupons(customerId) {
     Coupon.find({
       isActive: true,
       validFrom: { $lte: now },
-      validTill: { $gte: now },
-      sellerId: null,
-      $or: [
-        { "metadata.issuedToCustomerId": { $exists: false } },
-        { "metadata.issuedToCustomerId": null },
-        { "metadata.issuedToCustomerId": "" },
-        { "metadata.issuedToCustomerId": String(customerId) },
+      $and: [
+        { $or: [{ validTill: null }, { validTill: { $exists: false } }, { validTill: { $gte: now } }] },
+        {
+          $or: [
+            { "metadata.issuedToCustomerId": { $exists: false } },
+            { "metadata.issuedToCustomerId": null },
+            { "metadata.issuedToCustomerId": "" },
+            { "metadata.issuedToCustomerId": String(customerId) },
+          ],
+        },
       ],
+      sellerId: null,
     })
       .sort({ createdAt: -1 })
       .lean(),
@@ -186,7 +208,16 @@ export async function listCustomerCoupons(customerId) {
     }
   }
 
-  return [...byId.values()];
+  // Deduplicate by both _id and normalized code so campaign/global/grant coupons never appear twice.
+  const deduped = [];
+  const seenCodes = new Set();
+  for (const item of byId.values()) {
+    const normCode = String(item.code || "").trim().toUpperCase();
+    if (normCode && seenCodes.has(normCode)) continue;
+    if (normCode) seenCodes.add(normCode);
+    deduped.push(item);
+  }
+  return deduped;
 }
 
 export async function markGrantRedeemedForCoupon({ customerId, couponId }) {

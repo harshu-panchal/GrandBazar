@@ -8,6 +8,7 @@ import handleResponse from "../utils/helper.js";
 import mongoose from "mongoose";
 import { WORKFLOW_STATUS } from "../constants/orderWorkflow.js";
 import { writeDeliveryLocation, appendTrailPoint } from "../services/firebaseService.js";
+import { reverseGeocodeCoords } from "../services/mapsGeocodeService.js";
 import { getRedisClient } from "../config/redis.js";
 import { distanceMeters } from "../utils/geoUtils.js";
 import { applyDeliveredSettlement } from "../services/orderSettlement.js";
@@ -746,6 +747,13 @@ export const updateDeliveryLocation = async (req, res) => {
 
         // Fan out to Firebase and trail — fire-and-forget, never block the response
         writeDeliveryLocation(deliveryId, activeOrderId, snapshot).catch(() => {});
+        reverseGeocodeCoords(lat, lng)
+            .then((geo) => {
+                if (geo?.area) {
+                    return Delivery.updateOne({ _id: deliveryId }, { $set: { currentArea: geo.area } });
+                }
+            })
+            .catch(() => {});
         if (activeOrderId) {
             appendTrailPoint(activeOrderId, { lat, lng, t: Date.now() }).catch(() => {});
         }

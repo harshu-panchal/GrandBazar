@@ -66,6 +66,8 @@ const Profile = () => {
   const [faqs, setFaqs] = useState([]);
   const [stats, setStats] = useState({ deliveries: 0 });
 
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
   useEffect(() => {
     refreshUser({ forceRefresh: true });
   }, [refreshUser]);
@@ -342,13 +344,35 @@ const Profile = () => {
 
         <motion.div variants={itemVariants} className="pt-4">
           <Button
-            onClick={logout}
+            onClick={() => setShowLogoutConfirm(true)}
             variant="outline"
             className="w-full border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 py-6">
             <LogOut size={20} className="mr-2" /> Logout
           </Button>
         </motion.div>
       </motion.div>
+
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-gray-900">Log out?</h3>
+            <p className="text-sm text-gray-600">Do you really want to log out of your delivery account?</p>
+            <div className="flex gap-3 justify-end">
+              <Button variant="outline" onClick={() => setShowLogoutConfirm(false)}>
+                Cancel
+              </Button>
+              <Button
+                className="bg-red-600 hover:bg-red-700 text-white"
+                onClick={() => {
+                  setShowLogoutConfirm(false);
+                  logout();
+                }}>
+                Log out
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="text-center text-gray-400 text-xs mt-8 pb-4">
         {appName} Delivery Partner App

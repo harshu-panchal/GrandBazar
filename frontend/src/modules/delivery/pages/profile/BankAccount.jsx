@@ -17,7 +17,7 @@ const maskAccount = (accountNumber) => {
 const BankAccount = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [form, setForm] = useState({ accountHolder: "", accountNumber: "", ifsc: "" });
+  const [form, setForm] = useState({ accountHolder: "", accountNumber: "", ifsc: "", upiId: "" });
   const [submitting, setSubmitting] = useState(false);
 
   const bankDetails = {
@@ -26,7 +26,8 @@ const BankAccount = () => {
       ? maskAccount(user.accountNumber)
       : "Not added",
     ifsc: user?.ifsc || "—",
-    hasAccount: Boolean(user?.accountNumber),
+    upiId: user?.upiId || "Not added",
+    hasAccount: Boolean(user?.accountNumber || user?.upiId),
   };
 
   const handleChange = (field) => (e) => {
@@ -41,9 +42,14 @@ const BankAccount = () => {
     const holder = form.accountHolder.trim();
     const accountNumber = form.accountNumber.trim();
     const ifsc = form.ifsc.trim();
+    const upiId = form.upiId.trim();
 
     if (!holder || !accountNumber || !ifsc) {
-      toast.error("Please fill in all fields before submitting");
+      toast.error("Please fill in all bank fields before submitting");
+      return;
+    }
+    if (upiId && !/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(upiId)) {
+      toast.error("Please enter a valid UPI ID (e.g. name@upi)");
       return;
     }
     if (!/^[A-Za-z .]{2,}$/.test(holder)) {
@@ -68,12 +74,13 @@ const BankAccount = () => {
           `Account Holder: ${holder}`,
           `Account Number: ${accountNumber}`,
           `IFSC Code: ${ifsc}`,
+          ...(upiId ? [`UPI ID: ${upiId}`] : []),
         ].join("\n"),
         priority: "medium",
         userType: "Rider",
       });
       toast.success("Request submitted — support will contact you shortly");
-      setForm({ accountHolder: "", accountNumber: "", ifsc: "" });
+      setForm({ accountHolder: "", accountNumber: "", ifsc: "", upiId: "" });
     } catch (error) {
       toast.error(
         error?.response?.data?.message ||
@@ -135,6 +142,10 @@ const BankAccount = () => {
               <p className="text-white font-bold">{bankDetails.ifsc}</p>
             </div>
           </div>
+          <div className="mt-4 pt-3 border-t border-white/15 relative z-10 flex items-center justify-between text-xs">
+            <span className="text-brand-200 uppercase tracking-wider">UPI ID</span>
+            <span className="font-mono font-semibold text-white">{bankDetails.upiId}</span>
+          </div>
         </div>
 
         {/* Info Box */}
@@ -181,6 +192,13 @@ const BankAccount = () => {
               placeholder="e.g. HDFC0001234"
               value={form.ifsc}
               onChange={handleChange("ifsc")}
+              disabled={submitting}
+            />
+            <Input
+              label="UPI ID (Optional)"
+              placeholder="e.g. yourname@okaxis"
+              value={form.upiId}
+              onChange={handleChange("upiId")}
               disabled={submitting}
             />
             <Button className="w-full" onClick={handleSubmit} disabled={submitting}>

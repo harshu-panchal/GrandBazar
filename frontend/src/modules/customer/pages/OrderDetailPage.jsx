@@ -460,7 +460,7 @@ const OrderDetailPage = () => {
       if (ws) {
         setOrder((prev) => {
           if (!prev) return prev;
-          const patched = { ...prev, workflowStatus: ws };
+          const patched = { ...prev, workflowStatus: ws, displayStatus: undefined };
           return {
             ...patched,
             // Keep legacy status in sync for components that read

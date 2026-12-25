@@ -30,7 +30,7 @@ import {
 import Modal from "@shared/components/ui/Modal";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { sellerApi } from "../services/sellerApi";
 import { toast } from "sonner";
 import Pagination from "@shared/components/ui/Pagination";
@@ -737,7 +737,10 @@ const ProductManagement = () => {
             </Badge>
           </h1>
           <p className="text-gray-500 mt-1">
-            Track your items, prices, and how many are left in stock.
+            Track your items, prices, and how many are left in stock.{" "}
+            <Link to="/seller/products/catalog" className="text-primary font-semibold hover:underline">
+              Go to Catalog to get products →
+            </Link>
           </p>
         </div>
 

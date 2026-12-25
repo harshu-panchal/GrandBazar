@@ -2644,6 +2644,7 @@ export async function requestHandoffOtpAtomic(deliveryId, orderId, lat, lng) {
     orderId,
     orderMongoId: order._id,
     codeHash,
+    code,
     expiresAt,
     lastGeneratedAt: new Date(),
   });
@@ -2664,6 +2665,11 @@ export async function requestHandoffOtpAtomic(deliveryId, orderId, lat, lng) {
     },
   });
   emitOrderStatusUpdate(orderId, { otpSent: true }, order.customer);
+  emitNotificationEvent(NOTIFICATION_EVENTS.ORDER_DELIVERY_OTP, {
+    orderId,
+    customerId: order.customer,
+    data: { otp: code },
+  });
 
   return { expiresAt, message: "OTP sent to customer" };
 }

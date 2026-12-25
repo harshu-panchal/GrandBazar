@@ -26,7 +26,10 @@ const buildAndRunCouponQuery = async (req, res, { excludeExhausted = false } = {
       const timezoneForwardBuffer = new Date(now.getTime() + 24 * 60 * 60 * 1000);
       query.isActive = true;
       query.validFrom = { $lte: timezoneForwardBuffer };
-      query.validTill = { $gte: activeDayStart };
+      query.$and = [
+        ...(query.$and || []),
+        { $or: [{ validTill: null }, { validTill: { $exists: false } }, { validTill: { $gte: activeDayStart } }] },
+      ];
     } else if (status === "expired") {
       query.$or = [{ isActive: false }, { validTill: { $lt: startOfUtcDay(new Date()) } }];
     }
@@ -136,7 +139,11 @@ export const createCoupon = async (req, res) => {
       data.perUserLimit = 1;
     }
     if (data.validFrom) data.validFrom = normalizeCouponDateInput(data.validFrom, "start");
-    if (data.validTill) data.validTill = normalizeCouponDateInput(data.validTill, "end");
+    if (data.validTill) {
+      data.validTill = normalizeCouponDateInput(data.validTill, "end");
+    } else if (data.validTill === "" || data.validTill === null || data.validTill === undefined) {
+      data.validTill = null;
+    }
     // Admin-created coupons are always platform coupons unless explicitly marked otherwise
     if (!data.sponsor) data.sponsor = "admin";
     if (data.sponsor === "admin") data.sellerId = null;
@@ -168,7 +175,11 @@ export const updateCoupon = async (req, res) => {
       data.perUserLimit = Number.isFinite(limit) && limit >= 1 ? limit : 1;
     }
     if (data.validFrom) data.validFrom = normalizeCouponDateInput(data.validFrom, "start");
-    if (data.validTill) data.validTill = normalizeCouponDateInput(data.validTill, "end");
+    if (data.validTill) {
+      data.validTill = normalizeCouponDateInput(data.validTill, "end");
+    } else if (Object.prototype.hasOwnProperty.call(data, "validTill")) {
+      data.validTill = null;
+    }
 
     const discountError = validateDiscountValue(
       data.discountType ?? existing.discountType,

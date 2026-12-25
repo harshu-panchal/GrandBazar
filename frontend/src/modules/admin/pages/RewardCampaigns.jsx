@@ -277,7 +277,30 @@ const RewardCampaigns = () => {
                 <h2 className="text-xl font-bold">{viewCampaign.name}</h2>
                 <p className="text-slate-500 mt-1">{viewCampaign.description || "No description"}</p>
               </div>
-              <Badge variant={statusVariant(viewCampaign.status)}>{viewCampaign.status}</Badge>
+              <div className="flex items-center gap-2 shrink-0">
+                <Badge variant={statusVariant(viewCampaign.status)}>{viewCampaign.status}</Badge>
+                <select
+                  aria-label="Change campaign status"
+                  value={viewCampaign.status}
+                  onChange={async (e) => {
+                    const nextStatus = e.target.value;
+                    try {
+                      await adminApi.updateRewardCampaignStatus(viewCampaign._id, nextStatus);
+                      setViewCampaign((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+                      toast.success(`Status updated to ${nextStatus}`);
+                      fetchCampaigns();
+                    } catch (err) {
+                      toast.error(err.response?.data?.message || "Failed to update status");
+                    }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-semibold capitalize outline-none"
+                >
+                  <option value="draft">Draft</option>
+                  <option value="active">Active</option>
+                  <option value="paused">Paused</option>
+                  <option value="ended">Ended</option>
+                </select>
+              </div>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {[

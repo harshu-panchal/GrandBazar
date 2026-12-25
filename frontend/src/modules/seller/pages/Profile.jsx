@@ -664,6 +664,14 @@ const SellerProfile = () => {
                 </div>
               )}
 
+              {modelSwitch?.status === "approved" && modelSwitch.requestedModel === "commission" && currentModel === "commission" && (
+                <div className="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-100">
+                  <p className="text-xs font-bold text-emerald-800">
+                    Switch approved — your account is now on the Commission model.
+                  </p>
+                </div>
+              )}
+
               {modelSwitch?.status !== "pending" && currentModel === "commission" && (
                 <Button
                   variant="outline"

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { PRODUCT_FORM_TABS, createProductFormState, getProductFormErrorsByTab } from "./productFormModel";
+import { sellerApi } from "@modules/seller/services/sellerApi";
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-100";
 const Field = ({ label, required, hint, children, className = "" }) => <label className={`block ${className}`}><span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}{required && <b className="text-rose-600"> *</b>}</span>{children}{hint && <small className="mt-1 block text-xs text-slate-500">{hint}</small>}</label>;
@@ -74,7 +75,19 @@ export default function UnifiedProductForm({ initialData, categories = [], produ
           const variantCols = catalog
             ? [["name", "Variant"], ["sku", "SKU"], ["barcode", "Barcode"]]
             : [["name", "Variant"], ["price", "Price ₹"], ["salePrice", "Sale ₹"], ["stock", "Stock"], ["sku", "SKU"], ["barcode", "Barcode"]];
-          return <section><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead><tr className="text-left text-xs uppercase text-slate-500">{[...variantCols.map(([, label]) => label), ""].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{state.variants.map((row,index) => <tr key={row.id || index}>{variantCols.map(([key]) => <td key={key} className="p-1"><Text type={["price","salePrice","stock"].includes(key) ? "number" : "text"} value={row[key] ?? ""} onChange={(e) => variant(index, key, key === "stock" ? e.target.value.replace(/^0+(?=\d)/, "") : e.target.value)} /></td>)}<td><button type="button" onClick={() => set("variants", state.variants.filter((_,i) => i !== index))}>✕</button></td></tr>)}</tbody></table></div><button type="button" className="mt-3 rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold" onClick={() => set("variants", [...state.variants, { id: Date.now(), name: "", price: "", salePrice: "", stock: 0, sku: "", barcode: "" }])}>+ Add variant</button></section>;
+          const handleVariantPhoto = async (index, file) => {
+            if (!file) return;
+            try {
+              const fd = new FormData();
+              fd.append("file", file);
+              const res = await sellerApi.uploadMedia(fd);
+              const url = res?.data?.result?.url || res?.data?.url || res?.data?.result?.secure_url;
+              if (url) variant(index, "image", url);
+            } catch {
+              // ignore upload error
+            }
+          };
+          return <section><div className="overflow-x-auto"><table className="w-full min-w-[780px] text-sm"><thead><tr className="text-left text-xs uppercase text-slate-500">{[...variantCols.map(([, label]) => label), "Photo", ""].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{state.variants.map((row,index) => <tr key={row.id || index}>{variantCols.map(([key]) => <td key={key} className="p-1"><Text type={["price","salePrice","stock"].includes(key) ? "number" : "text"} value={row[key] ?? ""} onChange={(e) => variant(index, key, key === "stock" ? e.target.value.replace(/^0+(?=\d)/, "") : e.target.value)} /></td>)}<td className="p-1"><div className="flex items-center gap-2">{row.image && <img src={row.image} alt="" className="h-9 w-9 rounded object-cover border border-slate-200" />}<input type="file" accept="image/*" className="w-28 text-[11px]" onChange={(e) => handleVariantPhoto(index, e.target.files?.[0])} /></div></td><td><button type="button" onClick={() => set("variants", state.variants.filter((_,i) => i !== index))}>✕</button></td></tr>)}</tbody></table></div><button type="button" className="mt-3 rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold" onClick={() => set("variants", [...state.variants, { id: Date.now(), name: "", price: "", salePrice: "", stock: 0, sku: "", barcode: "", image: "" }])}>+ Add variant</button></section>;
         })()}
         {tab === "addons" && <section><Field label="Optional add-on products"><select multiple className={`${inputClass} min-h-56`} value={state.addons} onChange={(e) => set("addons", Array.from(e.target.selectedOptions).map((o) => o.value))}>{products.filter((p) => idOf(p) !== idOf(initialData)).map((p) => <option key={idOf(p)} value={idOf(p)}>{p.name}</option>)}</select></Field></section>}
         {tab === "groups" && <section className="grid gap-4 md:grid-cols-3">{[["headerId","Main group",roots],["categoryId","Category",level2],["subcategoryId","Sub-category",level3]].map(([key,label,options]) => <Field key={key} label={label} required><Select disabled={locked} value={state[key]} onChange={(e) => { set(key,e.target.value); if (key === "headerId") setState((p) => ({...p,headerId:e.target.value,categoryId:"",subcategoryId:""})); if (key === "categoryId") setState((p) => ({...p,categoryId:e.target.value,subcategoryId:""})); }}><option value="">Select…</option>{options.map((item) => <option key={idOf(item)} value={idOf(item)}>{item.name}</option>)}</Select></Field>)}</section>}

@@ -457,11 +457,11 @@ const StaffManagement = () => {
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <HiOutlineUserGroup className="h-8 w-8 text-indigo-600" />
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <HiOutlineUserGroup className="h-6 w-6 text-indigo-600" />
             Team & Access
           </h1>
-          <p className="text-slate-500 text-sm mt-1 max-w-2xl">
+          <p className="text-slate-500 text-xs mt-1 max-w-2xl">
             Create custom roles per shop (or across all your shops), then onboard assistants and assign them a role with scoped read/write permissions.
           </p>
         </div>
@@ -484,17 +484,17 @@ const StaffManagement = () => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-5">
-          <p className="text-xs font-black uppercase tracking-wider text-slate-400">Total assistants</p>
-          <p className="text-3xl font-black text-slate-900 mt-2">{overview.totalAssistants}</p>
+        <Card className="p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total assistants</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{overview.totalAssistants}</p>
         </Card>
-        <Card className="p-5">
-          <p className="text-xs font-black uppercase tracking-wider text-slate-400">Custom roles</p>
-          <p className="text-3xl font-black text-slate-900 mt-2">{roles.length}</p>
+        <Card className="p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Custom roles</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{roles.length}</p>
         </Card>
-        <Card className="p-5">
-          <p className="text-xs font-black uppercase tracking-wider text-slate-400">Stores covered</p>
-          <p className="text-3xl font-black text-slate-900 mt-2">{storeOptions.length}</p>
+        <Card className="p-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Stores covered</p>
+          <p className="text-2xl font-bold text-slate-900 mt-1">{storeOptions.length}</p>
         </Card>
       </div>
 

@@ -89,7 +89,7 @@ export const createCampaign = async (req, res) => {
       },
     };
     const campaign = await RewardCampaign.create(data);
-    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+    if (campaign.campaignType === "coupon" && (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.rewardConfig?.linkedCouponId)) {
       await ensureCampaignCoupon(campaign).catch(() => {});
     }
     return handleResponse(res, 201, "Campaign created", campaign);
@@ -120,7 +120,7 @@ export const updateCampaign = async (req, res) => {
       runValidators: true,
     });
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
-    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+    if (campaign.campaignType === "coupon" && (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.rewardConfig?.linkedCouponId)) {
       await ensureCampaignCoupon(campaign).catch(() => {});
     }
     return handleResponse(res, 200, "Campaign updated", campaign);
@@ -141,7 +141,7 @@ export const updateCampaignStatus = async (req, res) => {
       { new: true },
     );
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
-    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+    if (campaign.campaignType === "coupon" && (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.rewardConfig?.linkedCouponId)) {
       await ensureCampaignCoupon(campaign).catch(() => {});
     }
     return handleResponse(res, 200, "Campaign status updated", campaign);
@@ -262,7 +262,7 @@ export const updateSellerCampaign = async (req, res) => {
       { new: true, runValidators: true },
     );
     if (!campaign) return handleResponse(res, 404, "Campaign not found");
-    if (campaign.campaignType === "coupon" && campaign.status === CAMPAIGN_STATUS.ACTIVE) {
+    if (campaign.campaignType === "coupon" && (campaign.status === CAMPAIGN_STATUS.ACTIVE || campaign.rewardConfig?.linkedCouponId)) {
       await ensureCampaignCoupon(campaign).catch(() => {});
     }
     return handleResponse(res, 200, "Campaign updated", campaign);
@@ -531,9 +531,33 @@ export const getMyReferralCode = async (req, res) => {
     const code = await ensureCustomerReferralCode(customerId);
     const stats = await getReferralStats(customerId);
     const storeLinks = await getAppStoreLinks();
+    const now = new Date();
+    const activeReferralCampaigns = await RewardCampaign.find({
+      campaignType: CAMPAIGN_TYPE.REFERRAL,
+      status: CAMPAIGN_STATUS.ACTIVE,
+      startAt: { $lte: now },
+      endAt: { $gte: now },
+    })
+      .sort({ priority: 1, createdAt: -1 })
+      .select("name rewardConfig")
+      .lean();
+    const primaryCampaign = activeReferralCampaigns[0] || null;
+    const referralProgram = primaryCampaign
+      ? {
+          campaignName: primaryCampaign.name || "Refer & Earn",
+          referrerAmount: Number(primaryCampaign.rewardConfig?.value || 0),
+          refereeAmount: Number(
+            primaryCampaign.rewardConfig?.refereeValue ??
+              primaryCampaign.rewardConfig?.value ??
+              0,
+          ),
+          valueType: primaryCampaign.rewardConfig?.valueType || "fixed",
+        }
+      : null;
     return handleResponse(res, 200, "Referral code fetched", {
       referralCode: code,
       ...stats,
+      referralProgram,
       shareLink: `${process.env.FRONTEND_URL || "http://localhost:5173"}/signup?ref=${code}`,
       ...storeLinks,
     });
