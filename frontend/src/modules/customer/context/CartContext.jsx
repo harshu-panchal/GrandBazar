@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from "react";
 import { customerApi } from "../services/customerApi";
-import { useAuth } from "../../../core/context/AuthContext";
+import { useAuth, registerCustomerLogoutHook } from "../../../core/context/AuthContext";
 import {
   resolveCartItemSellerId,
   getCartSellerIds,
@@ -35,6 +35,13 @@ export const CartProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const pendingRequestsRef = React.useRef(0);
   const lsDebounceRef = useRef(null);
+  const latestCartRef = useRef(cart);
+  const hasModifiedCartRef = useRef(false);
+  const isLoggingOutRef = useRef(false);
+
+  useEffect(() => {
+    latestCartRef.current = cart;
+  }, [cart]);
 
   const [fulfillmentType, setFulfillmentType] = useState("instant");
   const [selectedTimeSlot, setSelectedTimeSlot] = useState("now");
@@ -149,12 +156,13 @@ export const CartProvider = ({ children }) => {
   // Fetch cart from backend on mount or authentication change (merging any guest items)
   useEffect(() => {
     if (isAuthenticated) {
+      isLoggingOutRef.current = false;
       const syncGuestThenFetch = async () => {
         try {
           const raw = localStorage.getItem("cart");
+          localStorage.removeItem("cart");
           const guestItems = raw ? JSON.parse(raw) : [];
           if (Array.isArray(guestItems) && guestItems.length > 0) {
-            localStorage.removeItem("cart");
             for (const item of guestItems) {
               const productId = item?.id || item?._id || item?.productId;
               if (!productId) continue;
@@ -172,6 +180,11 @@ export const CartProvider = ({ children }) => {
       };
       syncGuestThenFetch();
     } else {
+      if (isLoggingOutRef.current) {
+        localStorage.removeItem("cart");
+        setCart([]);
+        return;
+      }
       // Clear cart state and load from local storage for guests
       try {
         const savedCart = localStorage.getItem("cart");
@@ -182,17 +195,51 @@ export const CartProvider = ({ children }) => {
     }
   }, [isAuthenticated]);
 
+  // Persist cart to DB and remove from browser localStorage before logout clears the auth token
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    return registerCustomerLogoutHook(async ({ skipDbSync = false } = {}) => {
+      isLoggingOutRef.current = true;
+      clearTimeout(lsDebounceRef.current);
+
+      const currentCart = Array.isArray(latestCartRef.current)
+        ? latestCartRef.current
+        : [];
+      if (!skipDbSync && (currentCart.length > 0 || hasModifiedCartRef.current)) {
+        const items = currentCart
+          .map((item) => ({
+            productId: item?.id || item?._id || item?.productId,
+            variantSku: String(item?.variantSku || "").trim(),
+            quantity: Math.max(1, Number(item?.quantity) || 1),
+          }))
+          .filter((item) => Boolean(item.productId));
+
+        await customerApi.syncCart(items);
+        hasModifiedCartRef.current = false;
+      }
+
+      localStorage.removeItem("cart");
+      setCart([]);
+      setFulfillmentType("instant");
+      setSelectedTimeSlot("now");
+      setSchedulePayload(null);
+    });
+  }, [isAuthenticated]);
+
   // Save local cart to localStorage (fallback/guest mode) — debounced to 300 ms
   useEffect(() => {
-    if (isAuthenticated) return;           // backend is source of truth
+    if (isAuthenticated || isLoggingOutRef.current) return; // backend is source of truth
 
     clearTimeout(lsDebounceRef.current);
     lsDebounceRef.current = setTimeout(() => {
-      localStorage.setItem("cart", JSON.stringify(cart));
+      if (!isLoggingOutRef.current) {
+        localStorage.setItem("cart", JSON.stringify(cart));
+      }
     }, 300);
 
     return () => {
-      if (isAuthenticated) return;
+      if (isAuthenticated || isLoggingOutRef.current) return;
       // Flush on unmount — no data loss
       clearTimeout(lsDebounceRef.current);
       localStorage.setItem("cart", JSON.stringify(cart));
@@ -249,6 +296,11 @@ export const CartProvider = ({ children }) => {
       }
     }
 
+    if (!isAuthenticated) {
+      isLoggingOutRef.current = false;
+    } else {
+      hasModifiedCartRef.current = true;
+    }
     // Optimistic UI update for instant feedback (single-store cart only)
     setCart((prev) => {
       const sameStorePrev = incomingSellerId
@@ -346,6 +398,7 @@ export const CartProvider = ({ children }) => {
     );
 
     if (isAuthenticated) {
+      hasModifiedCartRef.current = true;
       pendingRequestsRef.current += 1;
       try {
         const response = await customerApi.removeFromCart(
@@ -394,6 +447,7 @@ export const CartProvider = ({ children }) => {
     );
 
     if (isAuthenticated) {
+      hasModifiedCartRef.current = true;
       pendingRequestsRef.current += 1;
       try {
         const response = await customerApi.updateCartQuantity({
@@ -416,6 +470,7 @@ export const CartProvider = ({ children }) => {
 
   const clearCart = async () => {
     if (isAuthenticated) {
+      hasModifiedCartRef.current = true;
       try {
         await customerApi.clearCart();
         setCart([]);

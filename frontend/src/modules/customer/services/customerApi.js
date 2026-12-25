@@ -64,6 +64,10 @@ export const customerApi = {
     invalidateCache("/cart");
     return axiosInstance.delete("/cart/clear");
   },
+  syncCart: (items) => {
+    invalidateCache("/cart");
+    return axiosInstance.put("/cart/sync", { items });
+  },
 
   // Wishlist
   getWishlist: (params) => getWithDedupe("/wishlist", params, { ttl: 5000 }),

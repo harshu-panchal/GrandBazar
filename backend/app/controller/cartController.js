@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Cart from "../models/cart.js";
 import Product from "../models/product.js";
 import Store from "../models/store.js";
@@ -436,6 +437,126 @@ export const clearCart = async (req, res) => {
     }
 
     return handleResponse(res, 200, "Cart cleared successfully");
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
+
+/* ===============================
+   SYNC / SAVE CART
+================================ */
+export const syncCart = async (req, res) => {
+  try {
+    const customerId = req.user.id;
+    const rawItems = req.body?.items;
+    if (!Array.isArray(rawItems)) {
+      return handleResponse(res, 400, "Cart items must be an array");
+    }
+
+    let cart = await Cart.findOne({ customerId });
+    if (!cart) {
+      cart = new Cart({ customerId, items: [] });
+    }
+
+    if (rawItems.length === 0) {
+      cart.items = [];
+      await cart.save();
+      const updatedCart = await fetchPopulatedCart(cart._id);
+      return handleResponse(res, 200, "Cart saved successfully", updatedCart);
+    }
+
+    const mergedByKey = new Map();
+    for (const entry of rawItems) {
+      const productId = entry?.productId || entry?.id || entry?._id;
+      if (!productId || !mongoose.Types.ObjectId.isValid(String(productId))) continue;
+      const variantSku = String(entry?.variantSku || "").trim();
+      const qty = Math.max(1, Number(entry?.quantity) || 1);
+      const key = `${String(productId)}::${variantSku}`;
+      const existing = mergedByKey.get(key);
+      if (existing) {
+        existing.quantity += qty;
+      } else {
+        mergedByKey.set(key, {
+          productId: String(productId),
+          variantSku,
+          quantity: qty,
+        });
+      }
+    }
+
+    const mergedEntries = Array.from(mergedByKey.values());
+    const productIds = [...new Set(mergedEntries.map((item) => item.productId))];
+    const [products, bookingMap] = await Promise.all([
+      productIds.length
+        ? Product.find({
+            _id: { $in: productIds },
+            ...CUSTOMER_VISIBLE_PRODUCT_MATCH,
+          })
+            .select("_id name sellerId price salePrice customerPrice customerSalePrice stock variants minOrderQuantity maxOrderQuantity")
+            .lean()
+        : [],
+      productIds.length ? getAdvanceBookingMapForProductIds(productIds) : new Map(),
+    ]);
+
+    const productById = new Map(products.map((p) => [String(p._id), p]));
+    let targetSellerId = "";
+    const nextItems = [];
+
+    for (const entry of mergedEntries) {
+      const product = productById.get(entry.productId);
+      if (!product) continue;
+
+      const sellerId = toSellerIdString(product.sellerId);
+      if (!sellerId) continue;
+      if (!targetSellerId) {
+        targetSellerId = sellerId;
+      } else if (sellerId !== targetSellerId) {
+        continue;
+      }
+
+      const bookingMeta = bookingMap.get(entry.productId) || null;
+      if (bookingMeta && !bookingMeta.bookingOpen) continue;
+
+      let availableStock = Number(product.stock || 0);
+      if (entry.variantSku) {
+        const matchedVariant = Array.isArray(product.variants)
+          ? product.variants.find(
+              (variant) => String(variant?.sku || variant?.name || "").trim() === entry.variantSku,
+            )
+          : null;
+        if (!matchedVariant) continue;
+        availableStock = Number(matchedVariant.stock || 0);
+      }
+
+      const minQty = Math.max(1, Number(product.minOrderQuantity || 1));
+      const maxQty = product.maxOrderQuantity == null ? Infinity : Number(product.maxOrderQuantity);
+      const effectiveCap = Math.min(availableStock, maxQty);
+      if (effectiveCap < minQty) continue;
+
+      nextItems.push({
+        productId: product._id,
+        variantSku: entry.variantSku,
+        quantity: Math.min(Math.max(entry.quantity, minQty), effectiveCap),
+        campaignId: bookingMeta?.campaignId || null,
+        priceSnapshot: product.salePrice || product.price || null,
+        sellerId,
+      });
+    }
+
+    try {
+      await assertCartPreorderRules(nextItems);
+    } catch (preorderRuleError) {
+      return handleResponse(
+        res,
+        preorderRuleError.statusCode || 400,
+        preorderRuleError.message,
+      );
+    }
+
+    cart.items = nextItems;
+    await cart.save();
+    const updatedCart = await fetchPopulatedCart(cart._id);
+    return handleResponse(res, 200, "Cart saved successfully", updatedCart);
   } catch (error) {
     return handleResponse(res, 500, error.message);
   }

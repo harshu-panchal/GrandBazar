@@ -45,7 +45,7 @@ const SettingsPage = () => {
         try {
             await customerApi.deleteAccount();
             toast.success('Your account has been deleted');
-            await logout();
+            await logout({ skipCartSync: true });
             navigate('/login', { replace: true });
         } catch (error) {
             toast.error(error.response?.data?.message || 'Failed to delete account');

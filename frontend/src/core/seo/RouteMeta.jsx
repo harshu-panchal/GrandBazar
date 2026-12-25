@@ -107,11 +107,18 @@ function upsertCanonical(href) {
     return node;
 }
 
+const DEFAULT_VIEWPORT = 'width=device-width, initial-scale=1.0, viewport-fit=cover';
+const NO_ZOOM_VIEWPORT = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+
 export default function RouteMeta() {
     const { pathname } = useLocation();
 
     useEffect(() => {
         const normalized = pathname.toLowerCase();
+        const isAdminRoute = normalized === '/admin' || normalized.startsWith('/admin/');
+        document.documentElement.classList.toggle('no-mobile-zoom', !isAdminRoute);
+        upsertMeta('viewport', isAdminRoute ? DEFAULT_VIEWPORT : NO_ZOOM_VIEWPORT);
+
         const staticEntry = STATIC_ROUTE_SEO[normalized];
         if (staticEntry) {
             document.title = staticEntry.title;

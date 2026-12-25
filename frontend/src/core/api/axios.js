@@ -150,6 +150,9 @@ axiosInstance.interceptors.response.use(
                 const roleToken = localStorage.getItem(`auth_${role}`);
                 if (roleToken && originalRequest.headers?.Authorization === `Bearer ${roleToken}`) {
                     clearRoleToken(role);
+                    if (role === 'customer') {
+                        localStorage.removeItem('cart');
+                    }
                     sessionStorage.removeItem(`push:registered:${role}`);
                     sessionStorage.removeItem('auth_customer_profile_snapshot');
                     const loginPath = role === 'admin'

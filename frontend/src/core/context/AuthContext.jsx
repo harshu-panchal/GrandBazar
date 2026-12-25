@@ -6,6 +6,18 @@ import { setRoleToken, clearRoleToken, syncRoleTokensFromStorage, getRoleToken }
 
 const AuthContext = createContext(undefined);
 
+let customerLogoutHook = null;
+
+// Allows CartProvider (mounted below AuthProvider) to persist cart to DB and clear localStorage before token removal.
+export function registerCustomerLogoutHook(fn) {
+    customerLogoutHook = typeof fn === 'function' ? fn : null;
+    return () => {
+        if (customerLogoutHook === fn) {
+            customerLogoutHook = null;
+        }
+    };
+}
+
 const ROLE_STORAGE_KEYS = {
     customer: 'auth_customer',
     seller: 'auth_seller',
@@ -238,8 +250,37 @@ export const AuthProvider = ({ children }) => {
         }));
     };
 
-    const logout = async () => {
+    const logout = async (options) => {
         const storageKey = ROLE_STORAGE_KEYS[currentRole];
+        const skipCartSync = options?.skipCartSync === true;
+
+        if (currentRole === 'customer') {
+            try {
+                if (customerLogoutHook) {
+                    await customerLogoutHook({ skipDbSync: skipCartSync });
+                } else if (!skipCartSync) {
+                    const rawCart = localStorage.getItem('cart');
+                    const parsedCart = rawCart ? JSON.parse(rawCart) : [];
+                    if (Array.isArray(parsedCart) && parsedCart.length > 0) {
+                        const items = parsedCart
+                            .map((item) => ({
+                                productId: item?.id || item?._id || item?.productId,
+                                variantSku: String(item?.variantSku || '').trim(),
+                                quantity: Math.max(1, Number(item?.quantity) || 1),
+                            }))
+                            .filter((item) => Boolean(item.productId));
+                        if (items.length > 0) {
+                            await axiosInstance.put('/cart/sync', { items });
+                        }
+                    }
+                }
+            } catch (error) {
+                console.warn('Failed to save cart during logout:', error);
+            } finally {
+                localStorage.removeItem('cart');
+                invalidateCache('/cart');
+            }
+        }
 
         try {
             const { removeStoredFcmToken } = await import('@core/firebase/pushClient');

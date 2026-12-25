@@ -423,6 +423,20 @@ body {
   }
 }
 
+/* Disable finger pinch-zoom & double-tap zoom on customer, delivery, and seller panels */
+html.no-mobile-zoom,
+html.no-mobile-zoom body {
+  touch-action: pan-x pan-y;
+}
+
+html.no-mobile-zoom button,
+html.no-mobile-zoom a,
+html.no-mobile-zoom input,
+html.no-mobile-zoom select,
+html.no-mobile-zoom textarea {
+  touch-action: pan-x pan-y;
+}
+
 /* Number inputs: hide spinners; wheel change is blocked in main.jsx */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {

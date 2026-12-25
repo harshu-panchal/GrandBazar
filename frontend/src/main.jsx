@@ -6,6 +6,41 @@ import { registerChunkErrorListeners } from '@core/utils/lazyWithRetry';
 
 registerChunkErrorListeners();
 
+const initialPath = window.location.pathname.toLowerCase();
+const isInitialAdminRoute = initialPath === '/admin' || initialPath.startsWith('/admin/');
+document.documentElement.classList.toggle('no-mobile-zoom', !isInitialAdminRoute);
+
+const shouldBlockMobileZoom = () =>
+  document.documentElement.classList.contains('no-mobile-zoom');
+
+const isInsideMap = (target) =>
+  target instanceof Element && Boolean(target.closest('.gm-style'));
+
+// Prevent multi-finger pinch-zoom on mobile (iOS Safari ignores user-scalable=no)
+for (const touchEvent of ['touchstart', 'touchmove']) {
+  document.addEventListener(
+    touchEvent,
+    (event) => {
+      if (shouldBlockMobileZoom() && event.touches.length > 1 && !isInsideMap(event.target)) {
+        event.preventDefault();
+      }
+    },
+    { passive: false },
+  );
+}
+
+for (const gestureEvent of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(
+    gestureEvent,
+    (event) => {
+      if (shouldBlockMobileZoom()) {
+        event.preventDefault();
+      }
+    },
+    { passive: false },
+  );
+}
+
 // Prevent mouse-wheel from changing values in focused number inputs
 document.addEventListener(
   'wheel',
