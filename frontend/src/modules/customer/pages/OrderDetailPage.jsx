@@ -460,7 +460,12 @@ const OrderDetailPage = () => {
       if (ws) {
         setOrder((prev) => {
           if (!prev) return prev;
-          const patched = { ...prev, workflowStatus: ws, displayStatus: undefined };
+          const patched = {
+            ...prev,
+            workflowStatus: ws,
+            displayStatus: undefined,
+            ...(payload?.deliveryAssigneeType && { deliveryAssigneeType: payload.deliveryAssigneeType }),
+          };
           return {
             ...patched,
             // Keep legacy status in sync for components that read
@@ -1195,8 +1200,8 @@ const OrderDetailPage = () => {
             track, or estimate an arrival time for — the customer travels to
             the store, not the other way around. */}
         {!isAwaitingOnlinePayment && !isDeliveredOrder && status !== "cancelled"
-          // A seller-assigned guest courier is "external" logistics but does send live GPS.
-          && (order.logisticsMode !== "external" || order.deliveryAssigneeType === "guest") && !order.externalTrackingLink
+          // A seller-assigned guest courier is "external" logistics but shows simulated/live tracking.
+          && (order.logisticsMode !== "external" || order.deliveryAssigneeType === "guest" || order.deliveryAssignee?.type === "guest") && !order.externalTrackingLink
           && order.fulfillmentMethod !== "customer_pickup" && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -1220,6 +1225,8 @@ const OrderDetailPage = () => {
               }
               routePhase={routePhase}
               routePolyline={activeRoutePolyline}
+              isGuestCourier={order.deliveryAssigneeType === "guest" || order.deliveryAssignee?.type === "guest"}
+              onFetchRoute={(params) => customerApi.getOrderRoute(resolveOrderLookupId(order), params)}
               onOpenInMaps={handleOpenInMaps}
               onOpenChat={() => setShowChatModal(true)}
             />
@@ -1810,7 +1817,7 @@ const OrderDetailPage = () => {
                       <LiveTrackingMap
                         status="out_for_delivery"
                         workflowStatus="DELIVERY_ASSIGNED"
-                        eta="Live return tracking"
+                        eta={returnCourier.type === "guest" && !liveLocation ? "Simulated" : "Live return tracking"}
                         riderName={returnCourier.name || "Return Courier"}
                         riderPhoto={returnCourier.profileImage}
                         riderPhone={returnCourier.phone}
@@ -1820,6 +1827,9 @@ const OrderDetailPage = () => {
                         destinationLocation={order.address?.location || null}
                         routePhase={activeReturnStatus === "return_pickup_assigned" ? "delivery" : "pickup"}
                         routePolyline={null}
+                        isGuestCourier={returnCourier.type === "guest" || order.returnDeliveryAssigneeType === "guest"}
+                        isReturn={true}
+                        onFetchRoute={(params) => customerApi.getOrderRoute(resolveOrderLookupId(order), params)}
                       />
                     </div>
                   </div>

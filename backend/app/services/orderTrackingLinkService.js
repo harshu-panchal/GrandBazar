@@ -6,6 +6,7 @@ import Delivery from "../models/delivery.js";
 import GuestCourierAssignment from "../models/guestCourierAssignment.js";
 import { sendTrackingWhatsapp, displayOrderId } from "./bhashWhatsappService.js";
 import { signShort, verifyShort } from "../utils/shortToken.js";
+import { getCachedRoute } from "./mapsRouteService.js";
 
 const PURPOSE = "order_track";
 
@@ -38,7 +39,7 @@ const point = (coords) =>
     ? { lat: coords[1], lng: coords[0] }
     : null;
 
-export async function getPublicTracking(token) {
+function verifyOrderTrackingToken(token) {
   let orderId = verifyShort(PURPOSE, token)?.toString();
   if (!orderId) {
     // Links already sent before the compact format are JWTs (never expire); keep them working.
@@ -52,6 +53,11 @@ export async function getPublicTracking(token) {
   if (!orderId) {
     throw Object.assign(new Error("This tracking link is invalid"), { statusCode: 400 });
   }
+  return orderId;
+}
+
+export async function getPublicTracking(token) {
+  const orderId = verifyOrderTrackingToken(token);
 
   const order = await Order.findOne({ orderId })
     .select("orderId status workflowStatus deliveryAssigneeType deliveryBoy guestCourierAssignment guestCourierLiveLocation address.location seller fulfillmentMethod deliveryTimer.limitHours deliveryTimer.startAt deliveryTimer.deadlineAt")
@@ -77,6 +83,7 @@ export async function getPublicTracking(token) {
     orderId: order.orderId,
     status: order.status,
     workflowStatus: order.workflowStatus,
+    deliveryAssigneeType: order.deliveryAssigneeType || null,
     riderName,
     riderLocation,
     sellerLocation: point(store?.location?.coordinates),
@@ -84,4 +91,38 @@ export async function getPublicTracking(token) {
     fulfillmentMethod: order.fulfillmentMethod || null,
     deliveryTimer: order.deliveryTimer || null,
   };
+}
+
+export async function getPublicTrackingRoute(token, query = {}) {
+  const orderId = verifyOrderTrackingToken(token);
+  const phase = String(query.phase || "pickup").toLowerCase();
+  const originLat = parseFloat(query.originLat);
+  const originLng = parseFloat(query.originLng);
+  if (!Number.isFinite(originLat) || !Number.isFinite(originLng)) {
+    throw Object.assign(new Error("originLat and originLng required"), { statusCode: 400 });
+  }
+
+  const order = await Order.findOne({ orderId })
+    .select("orderId seller address.location returnStatus")
+    .lean();
+  if (!order) throw Object.assign(new Error("Order not found"), { statusCode: 404 });
+
+  const store = await Store.findById(order.seller).select("location").lean();
+  const sellerLoc = point(store?.location?.coordinates);
+  const custLoc =
+    order.address?.location &&
+    Number.isFinite(order.address.location.lat) &&
+    Number.isFinite(order.address.location.lng)
+      ? { lat: order.address.location.lat, lng: order.address.location.lng }
+      : null;
+  const isReturn = Boolean(order.returnStatus && order.returnStatus !== "none");
+  const wantSeller = phase === "pickup" ? !isReturn : isReturn;
+  const dest = wantSeller ? sellerLoc : custLoc;
+
+  if (!dest) {
+    return { polyline: null, bounds: null, distanceMeters: null, duration: null, degraded: true, destination: null };
+  }
+
+  const route = await getCachedRoute({ lat: originLat, lng: originLng }, dest, "driving", order.orderId, phase);
+  return { ...route, destination: dest };
 }

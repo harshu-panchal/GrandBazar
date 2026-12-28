@@ -83,7 +83,10 @@ import {
   correctOrderTimeController,
 } from "../controller/operatorCallController.js";
 import { escalateOrderController } from "../controller/admin/exceptionQueueController.js";
-import { getPublicTracking } from "../services/orderTrackingLinkService.js";
+import {
+  getPublicTracking,
+  getPublicTrackingRoute,
+} from "../services/orderTrackingLinkService.js";
 import { requireReason } from "../middleware/requireReasonMiddleware.js";
 import {
   getSellerSchedulingSettings,
@@ -158,6 +161,13 @@ const router = express.Router();
 router.get("/track/:token", async (req, res) => {
   try {
     return handleResponse(res, 200, "Tracking fetched", await getPublicTracking(req.params.token));
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+});
+router.get("/track/:token/route", async (req, res) => {
+  try {
+    return handleResponse(res, 200, "Route", await getPublicTrackingRoute(req.params.token, req.query));
   } catch (error) {
     return handleResponse(res, error.statusCode || 500, error.message);
   }

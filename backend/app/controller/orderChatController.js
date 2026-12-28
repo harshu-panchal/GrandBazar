@@ -10,13 +10,19 @@ const CLOSED_STATUSES = ["delivered", "cancelled", "returned", "failed"];
   - Order is assigned a delivery partner (or in active workflow)
   - Order status is active (not delivered, cancelled, returned)
  */
-function checkDeliveryWindowChatActive(order) {
+export function checkDeliveryWindowChatActive(order) {
   if (!order) return false;
+  const returnStatus = String(order.returnStatus || "").toLowerCase();
+  const isActiveReturn =
+    ["return_pickup_assigned", "return_in_transit", "return_drop_pending"].includes(returnStatus) &&
+    Boolean(order.returnDeliveryBoy || order.returnGuestCourierAssignment);
+  if (isActiveReturn) return true;
+
   const legacyStatus = String(order.status || "").toLowerCase();
   if (CLOSED_STATUSES.includes(legacyStatus)) return false;
 
   // Active delivery window: assigned to rider or rider in workflow
-  const hasDeliveryBoy = Boolean(order.deliveryBoy);
+  const hasDeliveryBoy = Boolean(order.deliveryBoy || order.guestCourierAssignment);
   const riderStep = Number(order.deliveryRiderStep) || 0;
   const isDeliveryWorkflow = [
     "DELIVERY_ASSIGNED",
@@ -41,6 +47,7 @@ export const getOrderChatMessages = async (req, res) => {
     })
       .populate("customer", "name phone avatar")
       .populate("deliveryBoy", "name phone avatar profileImage vehicleType")
+      .populate("guestCourierAssignment", "courier status")
       .lean();
 
     if (!order) {
@@ -99,7 +106,14 @@ export const getOrderChatMessages = async (req, res) => {
               phone: order.deliveryBoy.phone || "",
               avatar: order.deliveryBoy.avatar || order.deliveryBoy.profileImage || "",
             }
-          : null,
+          : order.deliveryAssigneeType === "guest" && order.guestCourierAssignment?.courier
+            ? {
+                id: String(order.guestCourierAssignment._id),
+                name: order.guestCourierAssignment.courier.name || "Delivery Partner",
+                phone: order.guestCourierAssignment.courier.phone || "",
+                avatar: "",
+              }
+            : null,
         messages,
       },
     });

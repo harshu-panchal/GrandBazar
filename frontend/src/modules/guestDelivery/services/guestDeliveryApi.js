@@ -16,6 +16,10 @@ export function clearGuestToken() {
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
+export function getGuestToken() {
+  return sessionStorage.getItem(TOKEN_KEY) || '';
+}
+
 function config(extra = {}) {
   return {
     ...extra,
@@ -39,4 +43,7 @@ export const guestDeliveryApi = {
   verifyReturnDropOtp: (code) => axiosInstance.post('/guest-deliveries/return/drop-otp/verify', { code }, config()),
   initiateCod: (amount) => axiosInstance.post('/guest-deliveries/cod/initiate', { amount }, config()),
   verifyCod: (data) => axiosInstance.post('/guest-deliveries/cod/verify', data, config()),
+  getChat: () => axiosInstance.get('/guest-deliveries/chat', config()),
+  sendChat: (data) => axiosInstance.post('/guest-deliveries/chat', data, config()),
+  getRoute: (params) => axiosInstance.get('/guest-deliveries/route', config({ params })),
 };

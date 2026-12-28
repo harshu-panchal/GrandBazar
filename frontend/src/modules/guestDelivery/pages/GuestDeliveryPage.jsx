@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MapPin, Navigation, Phone, Mail, Package, ShieldCheck, RefreshCw, IndianRupee, Camera, Truck } from 'lucide-react';
+import { MapPin, Navigation, Phone, Mail, Package, ShieldCheck, RefreshCw, IndianRupee, Camera, Truck, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { openRazorpayCheckout } from '@shared/hooks/useRazorpayCheckout';
-import { captureGuestTokenFromUrl, clearGuestToken, guestDeliveryApi } from '../services/guestDeliveryApi';
+import OrderDeliveryChatModal from '@shared/components/OrderDeliveryChatModal';
+import { getGuestOrderSocket, disconnectGuestOrderSocket } from '@core/services/orderSocket';
+import { captureGuestTokenFromUrl, clearGuestToken, getGuestToken, guestDeliveryApi } from '../services/guestDeliveryApi';
 import GuestNavigationMap from '../components/GuestNavigationMap';
 
 const money = (value) => `₹${Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -36,12 +38,18 @@ export default function GuestDeliveryPage() {
   const [courierLocation, setCourierLocation] = useState(null);
   const [locationError, setLocationError] = useState('');
   const [otpResendSeconds, setOtpResendSeconds] = useState(0);
+  const [showChatModal, setShowChatModal] = useState(false);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [latestCustomerMsg, setLatestCustomerMsg] = useState('');
+  const [guestSocket, setGuestSocket] = useState(null);
 
   const load = useCallback(async () => {
     try {
       captureGuestTokenFromUrl();
       const res = await guestDeliveryApi.getTask();
-      setTask(res.data.result);
+      const nextTask = res.data.result;
+      setTask(nextTask);
+      setUnreadChatCount(Number(nextTask?.order?.unreadChatCount || 0));
       setFatal('');
     } catch (error) {
       const status = error.response?.status;
@@ -53,6 +61,40 @@ export default function GuestDeliveryPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    const orderId = task?.order?.orderId;
+    const assignmentId = task?.assignment?._id;
+    const guestToken = getGuestToken();
+    if (!orderId || completed || !guestToken) {
+      disconnectGuestOrderSocket();
+      setGuestSocket(null);
+      return undefined;
+    }
+
+    const sock = getGuestOrderSocket(guestToken);
+    setGuestSocket(sock);
+    if (!sock) return undefined;
+
+    sock.emit('join_order', orderId);
+    const onChatMessage = (data) => {
+      if (data?.orderId !== orderId || !data?.message) return;
+      const msg = data.message;
+      const fromSelf =
+        String(msg.senderId) === String(assignmentId) || msg.senderRole === 'delivery';
+      if (!fromSelf && !showChatModal) {
+        setUnreadChatCount((c) => c + 1);
+        setLatestCustomerMsg(String(msg.message || ''));
+        toast.info(`Message from customer: ${msg.message}`);
+      }
+    };
+    sock.on('order:chat:message', onChatMessage);
+    return () => {
+      sock.off('order:chat:message', onChatMessage);
+    };
+  }, [task?.order?.orderId, task?.assignment?._id, completed, showChatModal]);
+
+  useEffect(() => () => disconnectGuestOrderSocket(), []);
 
   useEffect(() => {
     if (!task || completed || !navigator.geolocation) return undefined;
@@ -220,8 +262,11 @@ export default function GuestDeliveryPage() {
         <GuestNavigationMap
           courierLocation={courierLocation}
           destination={destination}
+          alternateLocation={goingToStore ? order.address?.location : sellerLocation}
           destinationLabel={destinationLabel}
           destinationKind={goingToStore ? 'store' : 'customer'}
+          routePhase={goingToStore ? 'pickup' : 'delivery'}
+          onFetchRoute={(params) => guestDeliveryApi.getRoute(params)}
           onRequestLocation={refreshCourierLocation}
           onNavigate={navigate}
         />
@@ -230,11 +275,66 @@ export default function GuestDeliveryPage() {
             {locationError}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3"><a href={`tel:${isReturn ? order.address?.phone || order.customer?.phone : order.seller?.phone}`} className="flex items-center justify-center gap-2 rounded-2xl bg-white p-4 text-sm font-black shadow-sm"><Phone size={17} />Call pickup</a><button onClick={navigate} className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 p-4 text-sm font-black text-white"><Navigation size={17} />Navigate</button></div>
+        {unreadChatCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowChatModal(true);
+              setUnreadChatCount(0);
+              setLatestCustomerMsg('');
+            }}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-left shadow-sm transition-colors hover:bg-orange-100"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-white">
+                <MessageSquare size={17} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-orange-950">
+                  {unreadChatCount === 1 ? 'New message from customer' : `${unreadChatCount} unread messages from customer`}
+                </p>
+                {latestCustomerMsg && (
+                  <p className="truncate text-xs font-medium text-orange-800">{latestCustomerMsg}</p>
+                )}
+              </div>
+            </div>
+            <span className="shrink-0 rounded-xl bg-orange-600 px-3 py-1.5 text-xs font-black text-white">
+              Reply
+            </span>
+          </button>
+        )}
+        <div className="grid grid-cols-3 gap-3">
+          <a href={`tel:${isReturn ? order.address?.phone || order.customer?.phone : order.seller?.phone}`} className="flex items-center justify-center gap-2 rounded-2xl bg-white p-4 text-xs sm:text-sm font-black shadow-sm"><Phone size={17} />Call pickup</a>
+          <button type="button" onClick={() => { setShowChatModal(true); setUnreadChatCount(0); setLatestCustomerMsg(''); }} className="relative flex items-center justify-center gap-2 rounded-2xl bg-orange-600 p-4 text-xs sm:text-sm font-black text-white shadow-sm hover:bg-orange-700">
+            <MessageSquare size={17} />
+            <span>Message</span>
+            {unreadChatCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-black text-white ring-2 ring-white">
+                {unreadChatCount}
+              </span>
+            )}
+          </button>
+          <button onClick={navigate} className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 p-4 text-xs sm:text-sm font-black text-white"><Navigation size={17} />Navigate</button>
+        </div>
         {order.paymentMode === 'COD' && !isReturn && order.cashSettlement && Number(order.cashSettlement.pendingAmount) > 0 && <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-center gap-3"><IndianRupee className="text-amber-700" /><div><h3 className="font-black text-amber-950">COD cash to submit</h3><p className="text-sm text-amber-800">{money(order.cashSettlement.pendingAmount)} due to admin</p></div></div><button disabled={busy === 'cod'} onClick={payCod} className="mt-4 w-full rounded-2xl bg-amber-700 py-3 text-sm font-black text-white disabled:opacity-50">{busy === 'cod' ? 'Opening payment…' : 'Pay online now'}</button><p className="mt-2 text-xs text-amber-700">You may also hand over physical cash to an administrator for a recorded receipt.</p></section>}
         {action?.renderUpload ? <label className="flex cursor-pointer flex-col items-center rounded-3xl border-2 border-dashed border-orange-200 bg-orange-50 p-8 text-orange-700"><Camera className="h-8 w-8" /><span className="mt-3 text-sm font-black">{busy === 'proof' ? 'Uploading…' : 'Take or upload pickup photos'}</span><input type="file" accept="image/*" capture="environment" multiple className="hidden" disabled={busy === 'proof'} onChange={(e) => uploadProof(e.target.files)} /></label> : action && <button disabled={busy || action.disabled} onClick={() => act('action', action.run, action.success)} className="w-full rounded-2xl bg-orange-600 py-4 text-sm font-black text-white shadow-lg disabled:bg-slate-300">{busy === 'action' ? 'Please wait…' : action.label}</button>}
         {needsOtpEntry && <section className="rounded-3xl bg-white p-5 shadow-sm"><div className="flex items-start justify-between gap-3"><div><h3 className="font-black">Enter the 4-digit OTP</h3><p className="mt-1 text-xs text-slate-500">{order.otpState?.active ? `Ask ${isReturn && order.returnStatus !== 'return_pickup_assigned' ? 'the seller' : 'the customer'} for the code.` : 'Request the code first.'}</p></div>{order.otpState?.active && <button type="button" disabled={Boolean(busy) || otpResendSeconds > 0} onClick={() => act('resendOtp', requestTaskOtp, 'A new OTP has been sent')} className="shrink-0 rounded-xl bg-orange-50 px-3 py-2 text-xs font-black text-orange-700 disabled:cursor-not-allowed disabled:opacity-50">{busy === 'resendOtp' ? 'Sending…' : otpResendSeconds > 0 ? `Resend in ${otpResendSeconds}s` : 'Resend OTP'}</button>}</div><div className="mt-4 flex gap-3"><input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" className="min-w-0 flex-1 rounded-2xl border border-slate-200 px-4 text-center text-xl font-black tracking-[0.4em] outline-none focus:border-orange-500" placeholder="0000" /><button disabled={otp.length !== 4 || busy === 'otp'} onClick={() => act('otp', verifyOtp, terminalOtp ? 'Task completed' : 'Pickup verified', { terminal: terminalOtp })} className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white disabled:opacity-40">Verify</button></div></section>}
       </main>
+      <OrderDeliveryChatModal
+        isOpen={showChatModal}
+        onClose={() => setShowChatModal(false)}
+        orderId={order.orderId}
+        shortOrderId={order.shortOrderId}
+        currentUserRole="delivery"
+        currentUserId={assignment?._id}
+        partnerInfo={{
+          name: order.customer?.name || order.address?.name || 'Customer',
+          phone: order.customer?.phone || order.address?.phone || '',
+        }}
+        fetchChatFn={() => guestDeliveryApi.getChat()}
+        sendChatFn={(payload) => guestDeliveryApi.sendChat(payload)}
+        socketOverride={guestSocket}
+      />
     </div>
   );
 }

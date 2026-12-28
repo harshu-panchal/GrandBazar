@@ -18,6 +18,9 @@ import {
   postGuestReturnDropOtpVerify,
   postGuestCodInitiate,
   postGuestCodVerify,
+  getGuestChat,
+  postGuestChat,
+  getGuestRoute,
 } from "../controller/guestCourierController.js";
 
 const router = express.Router();
@@ -37,6 +40,9 @@ router.post("/return/drop-otp/request", postGuestReturnDropOtpRequest);
 router.post("/return/drop-otp/verify", postGuestReturnDropOtpVerify);
 router.post("/cod/initiate", postGuestCodInitiate);
 router.post("/cod/verify", postGuestCodVerify);
+router.get("/chat", getGuestChat);
+router.post("/chat", postGuestChat);
+router.get("/route", getGuestRoute);
 router.post("/upload", upload.single("file"), async (req, res) => {
   try {
     if (!req.file || !String(req.file.mimetype || "").startsWith("image/")) return handleResponse(res, 400, "An image file is required");

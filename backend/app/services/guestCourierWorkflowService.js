@@ -4,10 +4,13 @@ import Store from "../models/store.js";
 import Customer from "../models/customer.js";
 import Seller from "../models/seller.js";
 import OrderOtp from "../models/orderOtp.js";
+import OrderChat from "../models/orderChat.js";
 import { WORKFLOW_STATUS, legacyStatusFromWorkflow } from "../constants/orderWorkflow.js";
 import { distanceMeters } from "../utils/geoUtils.js";
 import { writeDeliveryLocation, appendTrailPoint } from "./firebaseService.js";
-import { emitOrderStatusUpdate, emitReturnStatusUpdate, emitToCustomer, emitToSeller } from "./orderSocketEmitter.js";
+import { emitOrderStatusUpdate, emitReturnStatusUpdate, emitToCustomer, emitToSeller, emitOrderChatMessage } from "./orderSocketEmitter.js";
+import { checkDeliveryWindowChatActive } from "../controller/orderChatController.js";
+import { getCachedRoute } from "./mapsRouteService.js";
 import { generateReturnPickupOtp, validateReturnPickupOtp, generateReturnDropOtp, validateReturnDropOtp } from "./deliveryOtpService.js";
 import { applyDeliveredSettlement } from "./orderSettlement.js";
 import { completeGuestAssignment, assignmentPublicView } from "./guestCourierAssignmentService.js";
@@ -48,6 +51,11 @@ export async function getGuestTaskView(assignment, order) {
     .populate("seller", "shopName name phone address city state pincode landmark location")
     .lean();
   const cashSettlement = await getGuestCodSettlement(assignment._id);
+  const unreadChatCount = await OrderChat.countDocuments({
+    orderId: populated.orderId,
+    senderId: { $ne: assignment._id },
+    isRead: false,
+  });
   const otpType = assignment.taskType === "forward_delivery"
     ? "delivery"
     : populated.returnStatus === "return_pickup_assigned"
@@ -89,6 +97,7 @@ export async function getGuestTaskView(assignment, order) {
       pickupProofImages: populated.pickupProofImages || [],
       returnPickupImages: populated.returnPickupImages || [],
       cashSettlement,
+      unreadChatCount,
       otpState: {
         active: Boolean(activeOtp),
         expiresAt: activeOtp?.expiresAt || null,
@@ -309,4 +318,91 @@ export async function guestVerifyReturnDropOtp(assignment, order, code) {
   await completeGuestAssignment(assignment._id);
   emitReturnStatusUpdate(updated);
   return { orderId: updated.orderId, completed: true };
+}
+
+export async function getGuestChatMessages(assignment, order) {
+  const populated = await Order.findById(order._id)
+    .populate("customer", "name phone avatar")
+    .lean();
+  const canChat = checkDeliveryWindowChatActive(populated || order);
+  await OrderChat.updateMany(
+    { orderId: order.orderId, senderId: { $ne: assignment._id }, isRead: false },
+    { $set: { isRead: true, readAt: new Date() } },
+  );
+  const messages = await OrderChat.find({ orderId: order.orderId }).sort({ createdAt: 1 }).lean();
+  return {
+    canChat,
+    orderId: order.orderId,
+    shortOrderId: order.shortOrderId,
+    orderStatus: order.status,
+    workflowStatus: order.workflowStatus,
+    assignmentId: String(assignment._id),
+    courierName: assignment.courier?.name || "Delivery Partner",
+    customer: populated?.customer
+      ? {
+          id: String(populated.customer._id),
+          name: populated.customer.name || "Customer",
+          phone: populated.customer.phone || "",
+          avatar: populated.customer.avatar || "",
+        }
+      : null,
+    messages,
+  };
+}
+
+export async function sendGuestChatMessage(assignment, order, payload = {}) {
+  const rawMessage = payload?.message;
+  if (!rawMessage || typeof rawMessage !== "string" || !rawMessage.trim()) {
+    throw Object.assign(new Error("Message content cannot be empty"), { statusCode: 400 });
+  }
+  if (rawMessage.length > 1000) {
+    throw Object.assign(new Error("Message exceeds maximum length of 1000 characters"), { statusCode: 400 });
+  }
+  if (!checkDeliveryWindowChatActive(order)) {
+    throw Object.assign(
+      new Error("Chat window is closed for this order because delivery is completed or cancelled."),
+      { statusCode: 400 },
+    );
+  }
+  const chatDoc = await OrderChat.create({
+    orderId: order.orderId,
+    orderMongoId: order._id,
+    senderId: assignment._id,
+    senderRole: "delivery",
+    senderName: assignment.courier?.name || "Delivery Partner",
+    message: rawMessage.trim(),
+    quickReplyType: payload?.quickReplyType || null,
+    isRead: false,
+  });
+  const populatedMsg = chatDoc.toObject();
+  const customerIdStr = order.customer?._id?.toString() || order.customer?.toString() || null;
+  emitOrderChatMessage(order.orderId, populatedMsg, customerIdStr, null);
+  return populatedMsg;
+}
+
+export async function getGuestNavigationRoute(assignment, order, query = {}) {
+  const phase = String(query.phase || "pickup").toLowerCase();
+  const originLat = parseFloat(query.originLat);
+  const originLng = parseFloat(query.originLng);
+  if (!Number.isFinite(originLat) || !Number.isFinite(originLng)) {
+    throw Object.assign(new Error("originLat and originLng required"), { statusCode: 400 });
+  }
+  const store = await Store.findById(order.seller).select("location").lean();
+  const coords = store?.location?.coordinates;
+  const sellerLoc =
+    Array.isArray(coords) && Number.isFinite(coords[0]) && Number.isFinite(coords[1]) && (coords[0] || coords[1])
+      ? { lat: coords[1], lng: coords[0] }
+      : null;
+  const custLoc =
+    order.address?.location && Number.isFinite(order.address.location.lat) && Number.isFinite(order.address.location.lng)
+      ? { lat: order.address.location.lat, lng: order.address.location.lng }
+      : null;
+  const isReturn = assignment.taskType === "return_pickup";
+  const wantSeller = phase === "pickup" ? !isReturn : isReturn;
+  const dest = wantSeller ? sellerLoc : custLoc;
+  if (!dest) {
+    return { polyline: null, bounds: null, distanceMeters: null, duration: null, degraded: true, destination: null };
+  }
+  const route = await getCachedRoute({ lat: originLat, lng: originLng }, dest, "driving", order.orderId, phase);
+  return { ...route, destination: dest };
 }

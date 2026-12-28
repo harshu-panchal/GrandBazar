@@ -175,6 +175,15 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
     }, [order?.address]);
 
     const riderLocation = useMemo(() => {
+        if (order?.deliveryAssigneeType === 'guest') {
+            const guestLoc = order?.guestCourierLiveLocation;
+            const updatedAt = new Date(guestLoc?.lastUpdatedAt || 0).getTime();
+            const isRecent = Number.isFinite(updatedAt) && Date.now() - updatedAt <= 10 * 60 * 1000;
+            if (isRecent && typeof guestLoc?.lat === 'number' && typeof guestLoc?.lng === 'number') {
+                return { lat: guestLoc.lat, lng: guestLoc.lng };
+            }
+            return null;
+        }
         const deliveryBoy = order?.deliveryBoy || order?.deliveryPartner;
         const coords = deliveryBoy?.location?.coordinates;
         if (Array.isArray(coords) && coords.length === 2 && Number.isFinite(coords[1]) && Number.isFinite(coords[0])) {
@@ -184,7 +193,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
             return { lat: deliveryBoy.location.lat, lng: deliveryBoy.location.lng };
         }
         return null;
-    }, [order?.deliveryBoy, order?.deliveryPartner]);
+    }, [order?.deliveryAssigneeType, order?.guestCourierLiveLocation, order?.deliveryBoy, order?.deliveryPartner]);
 
     const loadRiders = async () => {
         try {
@@ -1474,7 +1483,9 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
                             <div className={PANEL_HEADER}>
                                 <h3 className={PANEL_TITLE}>
                                 <MapPin className="h-4 w-4 text-slate-400" />
-                                Live Tracking
+                                {order.deliveryAssigneeType === 'guest' && !riderLocation
+                                    ? 'Tracking (Simulated)'
+                                    : 'Live Tracking'}
                             </h3>
                                 <div className="flex items-center gap-2">
                                     {(destinationLocation || sellerLocation) && (
@@ -1502,11 +1513,15 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
                                     status={legacyStatus}
                                     workflowStatus={order.workflowStatus}
                                     eta={order.deliveryEta?.label || "10-20 mins"}
-                                    riderName={order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider"}
+                                    riderName={order.deliveryAssignee?.name || order.deliveryBoy?.name || order.deliveryPartner?.name || "Rider"}
+                                    riderPhone={order.deliveryAssignee?.phone || order.deliveryBoy?.phone || order.deliveryPartner?.phone}
+                                    riderEmail={order.deliveryAssignee?.email || order.deliveryBoy?.email || order.deliveryPartner?.email}
                                     riderLocation={riderLocation}
                                     sellerLocation={sellerLocation}
                                     destinationLocation={destinationLocation}
                                     routePhase={['out_for_delivery', 'delivered'].includes(legacyStatus) ? 'delivery' : 'pickup'}
+                                    isGuestCourier={order.deliveryAssigneeType === 'guest' || order.deliveryAssignee?.type === 'guest'}
+                                    onFetchRoute={(params) => adminApi.getOrderRoute(order.orderId || order._id, params)}
                                     onOpenInMaps={({ destinationLocation: dest }) => {
                                         const target = dest || destinationLocation || sellerLocation;
                                         if (target) {
@@ -1519,7 +1534,7 @@ const OrderDetail = ({ orderId: orderIdProp, onBack, onNoteAdded }) => {
                             <dl className="grid grid-cols-1 divide-y divide-slate-100 border-t border-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                                 {[
                                     ['Store', order.seller?.shopName || 'Store Location'],
-                                    ['Rider', order.deliveryBoy?.name || order.deliveryPartner?.name || 'Unassigned'],
+                                    ['Rider', order.deliveryAssignee?.name || order.deliveryBoy?.name || order.deliveryPartner?.name || 'Unassigned'],
                                     ['Destination', order.address?.city || order.address?.address || 'Customer Location'],
                                 ].map(([label, value]) => (
                                     <div key={label} className="min-w-0 px-4 py-2">

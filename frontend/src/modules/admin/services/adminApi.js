@@ -207,6 +207,7 @@ export const adminApi = {
 
     getOrders: (params) => axiosInstance.get('/orders/seller-orders', { params }),
     getOrderDetails: (orderId) => axiosInstance.get(`/orders/details/${orderId}`),
+    getOrderRoute: (orderId, params) => axiosInstance.get(`/orders/workflow/${orderId}/route`, { params }),
     getOrderReviews: (orderId, params) => axiosInstance.get(`/reviews/order/${orderId}`, { params }),
     updateOrderStatus: (orderId, data) => axiosInstance.put(`/orders/status/${orderId}`, data),
     revealOrderAddress: (orderId, reason) =>

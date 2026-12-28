@@ -202,6 +202,8 @@ export const customerApi = {
     axiosInstance.post(`/payments/cancel/${id}`, { reason }),
   getPublicTracking: (token) =>
     axiosInstance.get(`/orders/track/${encodeURIComponent(token)}`),
+  getPublicTrackingRoute: (token, params) =>
+    axiosInstance.get(`/orders/track/${encodeURIComponent(token)}/route`, { params }),
   resolvePhoneOrderPayLink: (token) =>
     axiosInstance.get(`/payments/pay-link/${encodeURIComponent(token)}`),
 

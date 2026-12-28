@@ -3,6 +3,53 @@ import { resolveSocketBaseUrl } from "@core/api/resolveApiBaseUrl";
 
 let socket = null;
 let socketUrl = "";
+let guestSocket = null;
+let guestSocketToken = "";
+
+export function getGuestOrderSocket(guestToken) {
+  const token = String(guestToken || "").trim();
+  if (!token) return null;
+
+  const url = socketBaseUrl();
+  if (guestSocket && guestSocketToken === token) {
+    if (guestSocket.disconnected) guestSocket.connect();
+    return guestSocket;
+  }
+
+  if (guestSocket) {
+    try {
+      guestSocket.removeAllListeners();
+      guestSocket.disconnect();
+    } catch {
+      /* ignore */
+    }
+    guestSocket = null;
+  }
+
+  guestSocketToken = token;
+  guestSocket = io(url, {
+    autoConnect: true,
+    auth: { guestToken: token },
+    transports: ["polling", "websocket"],
+    reconnection: true,
+    reconnectionDelay: 2000,
+    reconnectionDelayMax: 10000,
+  });
+  return guestSocket;
+}
+
+export function disconnectGuestOrderSocket() {
+  if (guestSocket) {
+    try {
+      guestSocket.removeAllListeners();
+      guestSocket.disconnect();
+    } catch {
+      /* ignore */
+    }
+    guestSocket = null;
+    guestSocketToken = "";
+  }
+}
 
 function socketBaseUrl() {
   return resolveSocketBaseUrl();

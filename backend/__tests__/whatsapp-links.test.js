@@ -1,7 +1,7 @@
 import { jest } from "@jest/globals";
 import jwt from "jsonwebtoken";
 import { sendWhatsappTemplate, mapWhatsappFailure, displayOrderId, sendInvoiceWhatsapp } from "../app/services/bhashWhatsappService.js";
-import { getPublicTracking, signOrderTrackingToken } from "../app/services/orderTrackingLinkService.js";
+import { getPublicTracking, getPublicTrackingRoute, signOrderTrackingToken } from "../app/services/orderTrackingLinkService.js";
 import { signPhoneOrderPayLinkToken, verifyPhoneOrderPayLinkToken } from "../app/services/paymentService.js";
 import { verifyShort } from "../app/utils/shortToken.js";
 
@@ -46,6 +46,7 @@ describe("bhashWhatsappService", () => {
     const payToken = jwt.sign({ orderId: "X", purpose: "phone_order_pay_link" }, "test-secret");
     await expect(getPublicTracking(payToken)).rejects.toMatchObject({ statusCode: 400 });
     await expect(getPublicTracking("garbage")).rejects.toMatchObject({ statusCode: 400 });
+    await expect(getPublicTrackingRoute("garbage", { originLat: 26.9, originLng: 75.8 })).rejects.toMatchObject({ statusCode: 400 });
     expect(verifyShort("order_track", signOrderTrackingToken("ORD1")).toString()).toBe("ORD1");
   });
 });

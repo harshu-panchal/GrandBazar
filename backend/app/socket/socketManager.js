@@ -7,6 +7,8 @@ import { createAdapter } from "@socket.io/redis-adapter";
 import { Emitter } from "@socket.io/redis-emitter";
 import Ticket from "../models/ticket.js";
 import Order from "../models/order.js";
+import GuestCourierAssignment from "../models/guestCourierAssignment.js";
+import { hashGuestToken, ACTIVE_STATUSES } from "../services/guestCourierAssignmentService.js";
 import { orderMatchQueryFlexible } from "../utils/orderLookup.js";
 import { getRedisClient } from "../config/redis.js";
 import logger from "../services/logger.js";
@@ -18,21 +20,46 @@ const deliverySockets = new Map();
 export const initSocket = (io) => {
   _io = io;
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token =
       socket.handshake.auth?.token ||
       socket.handshake.query?.token ||
       null;
-    if (!token) {
-      socket.user = null;
+    if (token) {
+      const user = verifySocketToken(token);
+      if (!user) {
+        return next(new Error("Unauthorized"));
+      }
+      socket.user = user;
       return next();
     }
-    const user = verifySocketToken(token);
-    if (!user) {
-      return next(new Error("Unauthorized"));
+
+    const guestToken = socket.handshake.auth?.guestToken;
+    if (guestToken && typeof guestToken === "string") {
+      try {
+        const assignment = await GuestCourierAssignment.findOne({
+          tokenHash: hashGuestToken(guestToken.trim()),
+          status: { $in: ACTIVE_STATUSES },
+        })
+          .select("_id order orderId taskType")
+          .lean();
+        if (!assignment) {
+          return next(new Error("Unauthorized"));
+        }
+        socket.user = {
+          id: String(assignment._id),
+          role: "guest_delivery",
+          orderId: assignment.orderId,
+          orderMongoId: String(assignment.order),
+        };
+        return next();
+      } catch {
+        return next(new Error("Unauthorized"));
+      }
     }
-    socket.user = user;
-    next();
+
+    socket.user = null;
+    return next();
   });
 
   io.on("connection", (socket) => {
@@ -74,6 +101,9 @@ export const initSocket = (io) => {
     }
     if (role === "customer" || role === "user") {
       socket.join(`customer:${userId}`);
+    }
+    if (role === "guest_delivery" && socket.user?.orderId) {
+      socket.join(`order:${socket.user.orderId}`);
     }
     if (role === "admin") {
       socket.join("admin:orders");
@@ -148,6 +178,9 @@ export const notifyDeliveryPartners = (orderData) => {
 // Order rooms carry live status, rider location and chat, so only parties to the order may join.
 export async function canJoinOrderRoom(user, roomId) {
   const role = String(user?.role || "").toLowerCase();
+  if (role === "guest_delivery") {
+    return Boolean(user?.orderId && String(roomId) === String(user.orderId));
+  }
   if (role === "admin" || role === "superadmin" || user?.scope === "admin") return true;
   const match = orderMatchQueryFlexible(roomId);
   const uid = user?.id ? String(user.id) : "";

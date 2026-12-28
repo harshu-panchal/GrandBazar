@@ -43,11 +43,13 @@ const PublicTrackingPage = () => {
                 <LiveTrackingMap
                     status={data.status}
                     workflowStatus={data.workflowStatus}
-                    riderName={data.riderName}
+                    riderName={data.riderName || (data.deliveryAssigneeType === "guest" ? "Guest Delivery Partner" : undefined)}
                     riderLocation={data.riderLocation}
                     sellerLocation={data.sellerLocation}
                     destinationLocation={data.destinationLocation}
                     routePhase={delivering ? "delivery" : "pickup"}
+                    isGuestCourier={data.deliveryAssigneeType === "guest"}
+                    onFetchRoute={(params) => customerApi.getPublicTrackingRoute(token, params)}
                 />
             </div>
         </div>

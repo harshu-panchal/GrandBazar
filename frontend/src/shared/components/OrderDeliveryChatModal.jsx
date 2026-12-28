@@ -40,6 +40,9 @@ export default function OrderDeliveryChatModal({
   currentUserRole = "customer", // 'customer' | 'delivery' | 'admin'
   currentUserId,
   partnerInfo = null, // { name, phone, avatar }
+  fetchChatFn = null,
+  sendChatFn = null,
+  socketOverride = null,
 }) {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState("");
@@ -60,7 +63,9 @@ export default function OrderDeliveryChatModal({
     if (!orderId) return;
     if (showLoader) setLoading(true);
     try {
-      const res = await axiosInstance.get(`/orders/${orderId}/chat`);
+      const res = typeof fetchChatFn === "function"
+        ? await fetchChatFn()
+        : await axiosInstance.get(`/orders/${orderId}/chat`);
       const result = res.data?.result || {};
       setCanChat(result.canChat ?? true);
       setMessages(result.messages || []);
@@ -85,7 +90,7 @@ export default function OrderDeliveryChatModal({
 
     fetchChatMessages(true);
 
-    const socket = getOrderSocket();
+    const socket = socketOverride || getOrderSocket();
     if (socket) {
       socket.emit("join_order", orderId);
 
@@ -108,7 +113,7 @@ export default function OrderDeliveryChatModal({
         socket.off("order:chat:message", handleIncomingMessage);
       };
     }
-  }, [isOpen, orderId]);
+  }, [isOpen, orderId, socketOverride]);
 
   useEffect(() => {
     if (!loading && isOpen) {
@@ -122,9 +127,11 @@ export default function OrderDeliveryChatModal({
 
     setSending(true);
     try {
-      const res = await axiosInstance.post(`/orders/${orderId}/chat`, {
-        message: content,
-      });
+      const res = typeof sendChatFn === "function"
+        ? await sendChatFn({ message: content })
+        : await axiosInstance.post(`/orders/${orderId}/chat`, {
+            message: content,
+          });
 
       const newMsg = res.data?.result;
       if (newMsg) {

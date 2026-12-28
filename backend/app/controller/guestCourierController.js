@@ -12,6 +12,9 @@ import {
   guestVerifyReturnPickupOtp,
   guestRequestReturnDropOtp,
   guestVerifyReturnDropOtp,
+  getGuestChatMessages,
+  sendGuestChatMessage,
+  getGuestNavigationRoute,
 } from "../services/guestCourierWorkflowService.js";
 import { initiateGuestCodOnlinePayment, verifyGuestCodOnlinePayment } from "../services/guestCourierFinanceService.js";
 
@@ -39,3 +42,30 @@ export const postGuestReturnDropOtpRequest = run((a, o) => guestRequestReturnDro
 export const postGuestReturnDropOtpVerify = run((a, o, body) => guestVerifyReturnDropOtp(a, o, body.code || body.otp), "Return completed");
 export const postGuestCodInitiate = run((a, _o, body) => initiateGuestCodOnlinePayment(a, body.amount), "COD remittance initiated");
 export const postGuestCodVerify = run((a, _o, body) => verifyGuestCodOnlinePayment(a, body), "COD remittance recorded");
+
+export const getGuestChat = async (req, res) => {
+  try {
+    const { assignment, order } = req.guestCourier;
+    return handleResponse(res, 200, "Guest chat fetched", await getGuestChatMessages(assignment, order));
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const postGuestChat = async (req, res) => {
+  try {
+    const { assignment, order } = req.guestCourier;
+    return handleResponse(res, 201, "Message sent", await sendGuestChatMessage(assignment, order, req.body || {}));
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
+
+export const getGuestRoute = async (req, res) => {
+  try {
+    const { assignment, order } = req.guestCourier;
+    return handleResponse(res, 200, "Route", await getGuestNavigationRoute(assignment, order, req.query || {}));
+  } catch (error) {
+    return handleResponse(res, error.statusCode || 500, error.message);
+  }
+};
