@@ -219,6 +219,7 @@ function providerOf(config = {}) {
     const url = new URL(config.url || "", config.baseURL || undefined);
     const host = url.hostname;
     if (host === "geocode.googleapis.com") return "google_maps:geocode";
+    if (host === "routes.googleapis.com") return "google_maps:directions";
     if (host.endsWith("googleapis.com")) {
       const api = url.pathname.split("/")[3]; // /maps/api/<geocode|directions|...>/json
       return `google_maps:${api || "other"}`;

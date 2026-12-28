@@ -19,6 +19,7 @@ import storePin from "@/assets/store-pin.png";
 import { getGoogleMapsJsApiLoaderOptions } from "@/core/services/googleMapsLoader";
 import {
   hasValidLatLng,
+  distanceMeters,
   computeStartPointNear,
   fetchDrivableLegRoute,
   buildSimulatedGuestRoute,
@@ -194,17 +195,23 @@ const LiveTrackingMap = memo(({
           destination: !isReturn ? sellerLocation : destinationLocation,
           phase: "pickup",
           fetchBackendRoute: fetchRouteRef.current,
+          routesApiKey: apiKey,
         })
       : Promise.resolve(existingLeg1);
 
     const leg2Promise = needLeg2 && !existingLeg2
       ? fetchDrivableLegRoute({
           origin: !isReturn
-            ? (hasSellerLoc ? sellerLocation : computeStartPointNear(destinationLocation, null))
-            : (hasCustomerLoc ? destinationLocation : computeStartPointNear(sellerLocation, null)),
+            ? (hasSellerLoc && (!hasCustomerLoc || distanceMeters(sellerLocation, destinationLocation) >= 50)
+                ? sellerLocation
+                : computeStartPointNear(destinationLocation, null))
+            : (hasCustomerLoc && (!hasSellerLoc || distanceMeters(destinationLocation, sellerLocation) >= 50)
+                ? destinationLocation
+                : computeStartPointNear(sellerLocation, null)),
           destination: !isReturn ? destinationLocation : sellerLocation,
           phase: "delivery",
           fetchBackendRoute: fetchRouteRef.current,
+          routesApiKey: apiKey,
         })
       : Promise.resolve(existingLeg2);
 

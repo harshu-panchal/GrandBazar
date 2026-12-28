@@ -315,8 +315,37 @@ describe("guestRiderSimulation (arrival, pause/resume, road-route, direction)", 
       directionsService: {
         route: (_req, cb) => cb(null, "ZERO_RESULTS"),
       },
+      routesApiKey: "test-key",
+      fetchFn: async () => ({ ok: false, status: 403 }),
     });
     expect(failed).toBeNull();
+
+    // Falls back to Routes API v2 when backend & legacy DirectionsService fail
+    const fromRoutesV2 = await fetchDrivableLegRoute({
+      origin: LEG1_CURVED[0],
+      destination: LEG1_CURVED[2],
+      phase: "pickup",
+      fetchBackendRoute: async () => ({ data: { result: { polyline: null, degraded: true } } }),
+      directionsService: {
+        route: (_req, cb) => cb(null, "REQUEST_DENIED"),
+      },
+      routesApiKey: "test-key",
+      fetchFn: async () => ({
+        ok: true,
+        json: async () => ({
+          routes: [
+            {
+              distanceMeters: 2200,
+              duration: "320s",
+              polyline: { encodedPolyline: encodePolyline(LEG1_CURVED) },
+            },
+          ],
+        }),
+      }),
+    });
+    expect(fromRoutesV2?.source).toBe("routes_v2");
+    expect(fromRoutesV2?.points).toHaveLength(3);
+    expect(fromRoutesV2?.duration).toBe(320);
   });
 
   test("LiveTrackingMap guards arrival stop, Start/Pause controls, rotated bike marker, simulated label, and real-rider isolation", () => {

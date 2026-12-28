@@ -161,15 +161,18 @@ export default function GuestNavigationMap({
     }
 
     setSimRouteStatus('loading');
-    const origin = toLatLng(courierLocation)
-      || (destinationKind === 'customer' && altPoint ? altPoint : null)
-      || computeStartPointNear(destPoint, altPoint);
+    const candidateOrigin = toLatLng(courierLocation)
+      || (destinationKind === 'customer' && altPoint ? altPoint : null);
+    const origin = candidateOrigin && distanceMeters(candidateOrigin, destPoint) >= 50
+      ? candidateOrigin
+      : computeStartPointNear(destPoint, altPoint);
 
     const legRoute = await fetchDrivableLegRoute({
       origin,
       destination: destPoint,
       phase: routePhase,
       fetchBackendRoute: fetchRouteRef.current,
+      routesApiKey: apiKey,
     });
 
     const isToStore = destinationKind === 'store';
@@ -193,7 +196,7 @@ export default function GuestNavigationMap({
     setSimRouteStatus('ready');
     setSimElapsedMs(0);
     setSimPlayback(startSimulationPlayback(createSimulationPlaybackState(), Date.now(), built.totalDurationMs));
-  }, [destPoint, altPoint, courierLocation, destinationKind, routePhase, simRouteStatus, simRoute, simPlayback.hasArrived]);
+  }, [destPoint, altPoint, courierLocation, destinationKind, routePhase, simRouteStatus, simRoute, simPlayback.hasArrived, apiKey]);
 
   const handleStopSimulation = useCallback(() => {
     setSimEnabled(false);

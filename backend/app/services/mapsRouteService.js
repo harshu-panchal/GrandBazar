@@ -1,3 +1,4 @@
+import axios from "axios";
 import { Client } from "@googlemaps/google-maps-services-js";
 import { installOutboundTracking } from "./systemTelemetry.js";
 import polyline from "@mapbox/polyline";
@@ -7,6 +8,72 @@ import { distanceMeters } from "../utils/geoUtils.js";
 
 const client = new Client({});
 installOutboundTracking(client.axiosInstance);
+
+const routesHttp = axios.create({ timeout: 10000, validateStatus: () => true });
+installOutboundTracking(routesHttp);
+
+const ROUTES_API_V2_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
+
+function toRoutesV2TravelMode(mode) {
+  switch (String(mode || "driving").toLowerCase()) {
+    case "walking":
+      return "WALK";
+    case "bicycling":
+      return "BICYCLE";
+    case "transit":
+      return "TRANSIT";
+    default:
+      return "DRIVE";
+  }
+}
+
+async function fetchRoutesApiV2(origin, dest, mode, apiKey) {
+  try {
+    const resp = await routesHttp.post(
+      ROUTES_API_V2_URL,
+      {
+        origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+        destination: { location: { latLng: { latitude: dest.lat, longitude: dest.lng } } },
+        travelMode: toRoutesV2TravelMode(mode),
+        polylineQuality: "HIGH_QUALITY",
+        polylineEncoding: "ENCODED_POLYLINE",
+      },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": apiKey,
+          "X-Goog-FieldMask":
+            "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.viewport",
+        },
+      },
+    );
+    if (resp.status >= 400) return null;
+    const route = resp.data?.routes?.[0];
+    const encoded = route?.polyline?.encodedPolyline || null;
+    if (!encoded) return null;
+    const duration = route?.duration
+      ? parseInt(String(route.duration).replace(/s$/i, ""), 10)
+      : null;
+    const viewport = route?.viewport;
+    const bounds =
+      viewport?.low && viewport?.high
+        ? {
+            southwest: { lat: viewport.low.latitude, lng: viewport.low.longitude },
+            northeast: { lat: viewport.high.latitude, lng: viewport.high.longitude },
+          }
+        : null;
+    return {
+      polyline: encoded,
+      bounds,
+      distanceMeters: Number.isFinite(Number(route?.distanceMeters))
+        ? Number(route.distanceMeters)
+        : null,
+      duration: Number.isFinite(duration) ? duration : null,
+    };
+  } catch {
+    return null;
+  }
+}
 
 const ROUTE_CACHE_TTL_SEC = () =>
   parseInt(process.env.ROUTE_CACHE_TTL_SEC || "900", 10);
@@ -173,6 +240,7 @@ export async function getCachedRoute(origin, dest, mode = "driving", orderId = n
     return degradedPayload();
   }
 
+  let resolved = null;
   try {
     const resp = await client.directions({
       params: {
@@ -185,61 +253,68 @@ export async function getCachedRoute(origin, dest, mode = "driving", orderId = n
     });
 
     const status = resp.data?.status;
-    if (status && status !== "OK") {
-      return degradedPayload();
-    }
-
-    const route = resp.data.routes?.[0];
-    const leg = route?.legs?.[0];
-    const mergedFromSteps = mergeRouteStepPolylines(route);
-    const polyline =
-      mergedFromSteps || route?.overview_polyline?.points || null;
-    const distanceMeters = leg?.distance?.value ?? null;
-    const duration = leg?.duration?.value ?? null;
-
-    if (!polyline) {
-      return degradedPayload();
-    }
-
-    const payload = {
-      polyline,
-      bounds: route?.bounds || null,
-      distanceMeters,
-      duration,
-      degraded: false,
-      source: 'api',
-      phase,
-    };
-
-    // Cache in Redis
-    if (redis) {
-      try {
-        await redis.set(key, JSON.stringify(payload), "EX", ROUTE_CACHE_TTL_SEC());
-      } catch {
-        /* ignore */
-      }
-    }
-
-    // Cache in Firebase if orderId is provided
-    if (orderId) {
-      try {
-        await writeRoutePolyline(orderId, {
-          polyline,
-          phase,
-          origin,
-          destination: dest,
-          mode,
+    if (!status || status === "OK") {
+      const route = resp.data.routes?.[0];
+      const leg = route?.legs?.[0];
+      const mergedFromSteps = mergeRouteStepPolylines(route);
+      const poly = mergedFromSteps || route?.overview_polyline?.points || null;
+      if (poly) {
+        resolved = {
+          polyline: poly,
           bounds: route?.bounds || null,
-          distance: distanceMeters,
-          duration,
-        });
-      } catch {
-        /* ignore firebase write errors */
+          distanceMeters: leg?.distance?.value ?? null,
+          duration: leg?.duration?.value ?? null,
+        };
       }
     }
-
-    return payload;
   } catch {
+    // Fall through to Routes API v2 (required on newer Google Cloud projects where legacy Directions v3 is blocked).
+  }
+
+  if (!resolved) {
+    resolved = await fetchRoutesApiV2(origin, dest, mode, apiKey);
+  }
+
+  if (!resolved?.polyline) {
     return degradedPayload();
   }
+
+  const payload = {
+    polyline: resolved.polyline,
+    bounds: resolved.bounds,
+    distanceMeters: resolved.distanceMeters,
+    duration: resolved.duration,
+    degraded: false,
+    source: "api",
+    phase,
+  };
+
+  // Cache in Redis
+  if (redis) {
+    try {
+      await redis.set(key, JSON.stringify(payload), "EX", ROUTE_CACHE_TTL_SEC());
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // Cache in Firebase if orderId is provided
+  if (orderId) {
+    try {
+      await writeRoutePolyline(orderId, {
+        polyline: resolved.polyline,
+        phase,
+        origin,
+        destination: dest,
+        mode,
+        bounds: resolved.bounds,
+        distance: resolved.distanceMeters,
+        duration: resolved.duration,
+      });
+    } catch {
+      /* ignore firebase write errors */
+    }
+  }
+
+  return payload;
 }

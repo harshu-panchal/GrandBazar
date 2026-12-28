@@ -591,8 +591,10 @@ export function resetSimulationPlaybackForRoute(state, nowMs = Date.now()) {
 
 /**
  * Resolves a drivable road route using existing routing infrastructure:
- * 1) Backend `/orders/.../route` (Redis/Firebase-cached Google Directions step geometry)
- * 2) Browser Google Maps `DirectionsService` fallback (if backend route is degraded/unconfigured)
+ * 1) Backend `/orders/.../route` (Redis/Firebase-cached Google Directions / Routes API v2)
+ * 2) Browser Google Maps `DirectionsService` fallback
+ * 3) Browser Google Routes API v2 (`routes.googleapis.com/directions/v2:computeRoutes`) fallback
+ *    for projects where legacy Directions v3 is blocked
  * Returns `null` when no drivable route is available (never falls back to a straight line).
  */
 export async function fetchDrivableLegRoute({
@@ -601,6 +603,8 @@ export async function fetchDrivableLegRoute({
   phase,
   fetchBackendRoute,
   directionsService,
+  routesApiKey = "",
+  fetchFn = typeof fetch === "function" ? fetch : null,
 }) {
   if (!hasValidLatLng(origin) || !hasValidLatLng(destination)) {
     return null;
@@ -626,7 +630,7 @@ export async function fetchDrivableLegRoute({
         }
       }
     } catch {
-      // Fall through to browser DirectionsService if available.
+      // Fall through to browser DirectionsService / Routes API v2.
     }
   }
 
@@ -636,47 +640,89 @@ export async function fetchDrivableLegRoute({
       ? new window.google.maps.DirectionsService()
       : null);
 
-  if (!svc || typeof svc.route !== "function") {
-    return null;
+  if (svc && typeof svc.route === "function") {
+    try {
+      const result = await new Promise((resolve) => {
+        let settled = false;
+        const done = (val) => {
+          if (!settled) {
+            settled = true;
+            resolve(val);
+          }
+        };
+        const maybePromise = svc.route(
+          {
+            origin,
+            destination,
+            travelMode:
+              (typeof window !== "undefined" && window.google?.maps?.TravelMode?.DRIVING) || "DRIVING",
+          },
+          (res, status) => {
+            done(status === "OK" && res ? res : null);
+          },
+        );
+        if (maybePromise && typeof maybePromise.then === "function") {
+          maybePromise.then((res) => done(res || null)).catch(() => done(null));
+        }
+      });
+
+      const points = extractDirectionsPath(result);
+      if (points.length >= 2) {
+        const leg = result?.routes?.[0]?.legs?.[0];
+        return {
+          points,
+          distanceMeters: leg?.distance?.value ?? null,
+          duration: leg?.duration?.value ?? null,
+          source: "directions",
+        };
+      }
+    } catch {
+      // Fall through to Routes API v2.
+    }
   }
 
-  try {
-    const result = await new Promise((resolve) => {
-      let settled = false;
-      const done = (val) => {
-        if (!settled) {
-          settled = true;
-          resolve(val);
+  const key = String(routesApiKey || "").trim();
+  if (key && typeof fetchFn === "function") {
+    try {
+      const resp = await fetchFn("https://routes.googleapis.com/directions/v2:computeRoutes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline",
+        },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: origin.lat, longitude: origin.lng } } },
+          destination: { location: { latLng: { latitude: destination.lat, longitude: destination.lng } } },
+          travelMode: "DRIVE",
+          polylineQuality: "HIGH_QUALITY",
+          polylineEncoding: "ENCODED_POLYLINE",
+        }),
+      });
+      if (resp?.ok) {
+        const data = await resp.json();
+        const route = data?.routes?.[0];
+        const encoded = route?.polyline?.encodedPolyline;
+        if (typeof encoded === "string" && encoded.length > 0) {
+          const points = decodeEncodedPolyline(encoded);
+          if (points.length >= 2) {
+            const dur = route?.duration
+              ? parseInt(String(route.duration).replace(/s$/i, ""), 10)
+              : null;
+            return {
+              points,
+              distanceMeters: Number.isFinite(Number(route?.distanceMeters))
+                ? Number(route.distanceMeters)
+                : null,
+              duration: Number.isFinite(dur) ? dur : null,
+              source: "routes_v2",
+            };
+          }
         }
-      };
-      const maybePromise = svc.route(
-        {
-          origin,
-          destination,
-          travelMode:
-            (typeof window !== "undefined" && window.google?.maps?.TravelMode?.DRIVING) || "DRIVING",
-        },
-        (res, status) => {
-          done(status === "OK" && res ? res : null);
-        },
-      );
-      if (maybePromise && typeof maybePromise.then === "function") {
-        maybePromise.then((res) => done(res || null)).catch(() => done(null));
       }
-    });
-
-    const points = extractDirectionsPath(result);
-    if (points.length >= 2) {
-      const leg = result?.routes?.[0]?.legs?.[0];
-      return {
-        points,
-        distanceMeters: leg?.distance?.value ?? null,
-        duration: leg?.duration?.value ?? null,
-        source: "directions",
-      };
+    } catch {
+      return null;
     }
-  } catch {
-    return null;
   }
 
   return null;
