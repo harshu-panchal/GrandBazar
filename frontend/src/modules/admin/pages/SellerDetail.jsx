@@ -197,7 +197,11 @@ const SellerDetail = () => {
                 if (Array.isArray(list)) {
                     setSubscriptionPlans(list);
                     if (list.length > 0) {
-                        setShopSetupForm((prev) => ({ ...prev, subscriptionPlanId: list[0]._id || list[0].id }));
+                        setShopSetupForm((prev) =>
+                            prev.subscriptionPlanId
+                                ? prev
+                                : { ...prev, subscriptionPlanId: String(list[0]._id || list[0].id) },
+                        );
                     }
                 }
             } catch (err) {
@@ -322,9 +326,15 @@ const SellerDetail = () => {
             if (bmRes?.data?.result) {
                 const data = bmRes.data.result;
                 setBusinessModelData(data);
-                if (data?.businessModel === 'commission' || data?.businessModel === 'subscription') {
-                    setShopSetupForm((prev) => ({ ...prev, businessModel: data.businessModel }));
-                }
+                setShopSetupForm((prev) => ({
+                    ...prev,
+                    ...(data?.businessModel === 'commission' || data?.businessModel === 'subscription'
+                        ? { businessModel: data.businessModel }
+                        : {}),
+                    ...(data?.activeSubscription?.planId
+                        ? { subscriptionPlanId: String(data.activeSubscription.planId) }
+                        : {}),
+                }));
                 if (data?.commissionConfig) {
                     setCommissionForm({
                         scope: data.commissionConfig.scope || 'category',
@@ -1101,6 +1111,10 @@ const SellerDetail = () => {
             if (chosenModel === 'commission' || chosenModel === 'subscription') {
                 await adminApi.updateSellerBusinessModel(id, { businessModel: chosenModel });
             }
+            const currentPlanId = businessModelData?.activeSubscription?.planId
+                ? String(businessModelData.activeSubscription.planId)
+                : '';
+            const selectedPlanId = String(shopSetupForm.subscriptionPlanId || '');
             if (shopSetupForm.businessModel === 'commission') {
                 await adminApi.updateStoreCommission(id, {
                     applyCommission: shopSetupForm.applyCommission,
@@ -1110,14 +1124,14 @@ const SellerDetail = () => {
                 });
             } else if (
                 shopSetupForm.businessModel === 'subscription' &&
-                shopSetupForm.subscriptionPlanId &&
-                // Only when switching TO a subscription: re-saving an existing subscriber
-                // must not hand out another complimentary plan every time.
-                businessModelData?.businessModel !== 'subscription'
+                selectedPlanId &&
+                // Assign when switching TO subscription OR explicitly changing to a different plan,
+                // so unrelated shop edits don't reset the seller's active billing period.
+                (businessModelData?.businessModel !== 'subscription' || selectedPlanId !== currentPlanId)
             ) {
                 await adminApi.assignComplimentarySubscription({
                     sellerId: id,
-                    planId: shopSetupForm.subscriptionPlanId,
+                    planId: selectedPlanId,
                 });
             }
 
@@ -1659,6 +1673,11 @@ const SellerDetail = () => {
                                                     <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Business model</p>
                                                         <p className="text-xs font-black text-slate-900 capitalize">{businessModelData?.businessModel || 'Not set'}</p>
+                                                        {businessModelData?.businessModel === 'subscription' && businessModelData?.activeSubscription?.planSnapshot?.name && (
+                                                            <p className="text-[10px] font-bold text-slate-500 mt-1">
+                                                                Plan: {businessModelData.activeSubscription.planSnapshot.name}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
                                                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Commission</p>

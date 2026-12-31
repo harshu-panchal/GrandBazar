@@ -209,7 +209,7 @@ const navItems = [
       { label: "Create Sections", path: "/admin/experience-studio", permission: "marketing.sections" },
       { label: "Hero & categories per page", path: "/admin/hero-categories", permission: "marketing.hero" },
       { label: "Send Notifications", path: "/admin/notifications", permission: "marketing.notifications" },
-      { label: "Coupons & Promos", path: "/admin/coupons", permission: "marketing.coupons" },
+      // { label: "Coupons & Promos", path: "/admin/coupons", permission: "marketing.coupons" },
       { label: "Reward Campaigns", path: "/admin/reward-campaigns", permission: "marketing.reward_campaigns" },
       { label: "Advance Booking", path: "/admin/advance-bookings", permission: "marketing.advance_booking" },
       { label: "Reward Analytics", path: "/admin/reward-analytics", permission: "marketing.reward_analytics" },

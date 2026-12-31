@@ -49,9 +49,20 @@ export async function getAdminSellerBusinessModel(req, res) {
       return handleResponse(res, 404, "Seller owner not found");
     }
 
+    const activeSub = await getActiveSubscriptionForSeller(seller._id);
+
     return handleResponse(res, 200, "Seller business model fetched", {
       ownerId: seller._id,
       ...formatBusinessModelPayload(seller),
+      activeSubscription: activeSub
+        ? {
+            id: String(activeSub._id),
+            planId: activeSub.planId ? String(activeSub.planId) : "",
+            planSnapshot: activeSub.planSnapshot || null,
+            currentPeriodEnd: activeSub.currentPeriodEnd || null,
+            isComplimentary: Boolean(activeSub.isComplimentary),
+          }
+        : null,
       name: seller.name,
       email: seller.email,
     });

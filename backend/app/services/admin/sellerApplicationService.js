@@ -1,5 +1,8 @@
+import mongoose from "mongoose";
 import Store from "../../models/store.js";
 import Seller from "../../models/seller.js";
+import SellerSubscription from "../../models/sellerSubscription.js";
+import { SUBSCRIPTION_STATUS } from "../../constants/subscription.js";
 import {
   escapeRegExp,
   formatSellerApplication,
@@ -9,6 +12,7 @@ import { emitNotificationEvent } from "../../modules/notifications/notification.
 import { NOTIFICATION_EVENTS } from "../../modules/notifications/notification.constants.js";
 import { sendVendorWelcomeEmail, sendSellerInviteEmail } from "../emailService.js";
 import { describeSellerConflict } from "../sellerVerificationService.js";
+import { isOwnerAccountApproved } from "../sellerAccountService.js";
 import SellerInvite from "../../models/sellerInvite.js";
 import { recordAuditLog } from "../auditTrailService.js";
 
@@ -159,20 +163,50 @@ export async function getPendingSellerApplications({
   const total = mergedRaw.length;
   const paginated = mergedRaw.slice(skip, skip + limit);
 
+  const subscriptionOwnerIds = paginated
+    .filter((entry) => (entry.applicationType === "seller_admin" ? entry.businessModel : entry.ownerId?.businessModel) === "subscription")
+    .map((entry) => entry.applicationType === "seller_admin" ? entry._id : entry.ownerId._id);
+  const activeSubscriptions = subscriptionOwnerIds.length
+    ? await SellerSubscription.find({
+        sellerId: { $in: subscriptionOwnerIds },
+        status: SUBSCRIPTION_STATUS.ACTIVE,
+        currentPeriodEnd: { $gt: new Date() },
+      })
+        .select("sellerId planId planSnapshot currentPeriodEnd isComplimentary")
+        .sort({ currentPeriodEnd: -1 })
+        .populate("planId", "name price shopCount productCountPerShop")
+        .lean()
+    : [];
+  const subscriptionsByOwner = new Map();
+  for (const subscription of activeSubscriptions) {
+    const ownerId = String(subscription.sellerId);
+    if (!subscriptionsByOwner.has(ownerId)) subscriptionsByOwner.set(ownerId, subscription);
+  }
+
   const items = paginated.map((entry) => {
+    const ownerId = entry.applicationType === "seller_admin" ? entry._id : entry.ownerId?._id;
+    const subscription = subscriptionsByOwner.get(String(ownerId));
+    const subscriptionInfo = subscription && {
+      name: subscription.planSnapshot?.name || subscription.planId?.name || "Subscription plan",
+      price: subscription.planSnapshot?.price ?? subscription.planId?.price,
+      shopCount: subscription.planSnapshot?.shopCount ?? subscription.planId?.shopCount,
+      productCountPerShop: subscription.planSnapshot?.productCountPerShop ?? subscription.planId?.productCountPerShop,
+      currentPeriodEnd: subscription.currentPeriodEnd,
+      isComplimentary: subscription.isComplimentary,
+    };
     if (entry.applicationType === "seller_admin") {
-      return formatSellerApplication(entry);
+      return { ...formatSellerApplication(entry), subscription: subscriptionInfo || null };
     }
 
     const owner = entry.ownerId || {};
-    return formatSellerApplication({
+    return { ...formatSellerApplication({
       ...entry,
       name: owner.name || "Unnamed Owner",
       email: owner.email || "",
       phone: owner.phone || "",
       businessModel: owner.businessModel || "",
       ownerId: owner._id ? String(owner._id) : "",
-    });
+    }), subscription: subscriptionInfo || null };
   });
 
   const totalApplications = allPendingStores.length + allPendingOwners.length;
@@ -333,6 +367,7 @@ export async function approveSellerApplicationById({
  * Creates a new vendor/seller account directly from Admin Panel and dispatches welcome email with credentials.
  */
 export async function createVendorAccountByAdmin({
+  existingOwnerId,
   name,
   email,
   phone,
@@ -367,67 +402,105 @@ export async function createVendorAccountByAdmin({
   commissionConfig,
   subscriptionPlanId,
 }) {
-  const normalizedEmail = String(email || "").trim().toLowerCase();
-  const normalizedPhone = String(phone || "").trim();
-  const existingSeller = await Seller.findOne({
-    $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
-  });
-
-  const canReonboardRejected =
-    existingSeller &&
-    existingSeller.applicationStatus === "rejected" &&
-    existingSeller.accountType !== "staff" &&
-    existingSeller.email === normalizedEmail &&
-    existingSeller.phone === normalizedPhone;
-
-  if (existingSeller && !canReonboardRejected) {
-    throw new Error(describeSellerConflict(existingSeller, normalizedEmail, normalizedPhone));
-  }
-
-  const generatedPassword = password || Math.random().toString(36).slice(-8) + "@Gb1";
-
+  const addingToExistingOwner = Boolean(String(existingOwnerId || "").trim());
   let seller;
-  if (canReonboardRejected) {
-    existingSeller.name = name;
-    existingSeller.password = generatedPassword;
-    existingSeller.accountType = "owner";
-    existingSeller.role = "seller";
-    existingSeller.isVerified = true;
-    existingSeller.isActive = true;
-    existingSeller.applicationStatus = "approved";
-    existingSeller.reviewedAt = new Date();
-    existingSeller.reviewedBy = reviewedBy;
-    existingSeller.rejectionReason = undefined;
-    seller = await existingSeller.save();
-  } else {
-    seller = await Seller.create({
-      name,
-      email: normalizedEmail,
-      phone: normalizedPhone,
-      password: generatedPassword,
-      accountType: "owner",
-      role: "seller",
-      isVerified: true,
-      isActive: true,
-      applicationStatus: "approved",
-      reviewedAt: new Date(),
-      reviewedBy,
-      // Business model left unset on purpose — the seller picks it themselves
-      // at /seller/choose-model on first login, same as a self-registered one.
-    });
-  }
+  let generatedPassword = null;
 
-  if (seller && subscriptionPlanId) {
-    try {
-      const { assignComplimentarySubscription } = await import("../subscriptionService.js");
-      await assignComplimentarySubscription({
-        sellerId: seller._id,
-        planId: subscriptionPlanId,
-        adminId: reviewedBy,
-        note: "Assigned by admin during vendor account creation",
+  if (addingToExistingOwner) {
+    const ownerId = String(existingOwnerId).trim();
+    if (!mongoose.Types.ObjectId.isValid(ownerId)) {
+      const err = new Error("Invalid seller owner ID");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!String(shopName || "").trim()) {
+      const err = new Error("Shop name is required when adding a shop to an existing seller");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    seller = await Seller.findOne({
+      _id: ownerId,
+      accountType: { $ne: "staff" },
+      $or: [{ parentId: { $exists: false } }, { parentId: null }],
+    });
+    if (!seller) {
+      const err = new Error("Registered seller owner account not found");
+      err.statusCode = 404;
+      throw err;
+    }
+    if (seller.applicationStatus === "rejected") {
+      const err = new Error("Cannot add a shop to a rejected seller account");
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!isOwnerAccountApproved(seller) || seller.isActive === false) {
+      const err = new Error("Seller owner account must be approved and active before adding a shop");
+      err.statusCode = 400;
+      throw err;
+    }
+  } else {
+    const normalizedEmail = String(email || "").trim().toLowerCase();
+    const normalizedPhone = String(phone || "").trim();
+    const existingSeller = await Seller.findOne({
+      $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
+    });
+
+    const canReonboardRejected =
+      existingSeller &&
+      existingSeller.applicationStatus === "rejected" &&
+      existingSeller.accountType !== "staff" &&
+      existingSeller.email === normalizedEmail &&
+      existingSeller.phone === normalizedPhone;
+
+    if (existingSeller && !canReonboardRejected) {
+      throw new Error(describeSellerConflict(existingSeller, normalizedEmail, normalizedPhone));
+    }
+
+    generatedPassword = password || Math.random().toString(36).slice(-8) + "@Gb1";
+
+    if (canReonboardRejected) {
+      existingSeller.name = name;
+      existingSeller.password = generatedPassword;
+      existingSeller.accountType = "owner";
+      existingSeller.role = "seller";
+      existingSeller.isVerified = true;
+      existingSeller.isActive = true;
+      existingSeller.applicationStatus = "approved";
+      existingSeller.reviewedAt = new Date();
+      existingSeller.reviewedBy = reviewedBy;
+      existingSeller.rejectionReason = undefined;
+      seller = await existingSeller.save();
+    } else {
+      seller = await Seller.create({
+        name,
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        password: generatedPassword,
+        accountType: "owner",
+        role: "seller",
+        isVerified: true,
+        isActive: true,
+        applicationStatus: "approved",
+        reviewedAt: new Date(),
+        reviewedBy,
+        // Business model left unset on purpose — the seller picks it themselves
+        // at /seller/choose-model on first login, same as a self-registered one.
       });
-    } catch (err) {
-      console.warn("Failed to assign subscription during vendor creation:", err.message);
+    }
+
+    if (seller && subscriptionPlanId) {
+      try {
+        const { assignComplimentarySubscription } = await import("../subscriptionService.js");
+        await assignComplimentarySubscription({
+          sellerId: seller._id,
+          planId: subscriptionPlanId,
+          adminId: reviewedBy,
+          note: "Assigned by admin during vendor account creation",
+        });
+      } catch (err) {
+        console.warn("Failed to assign subscription during vendor creation:", err.message);
+      }
     }
   }
 
@@ -497,12 +570,28 @@ export async function createVendorAccountByAdmin({
     });
   }
 
-  sendVendorWelcomeEmail({
-    email: seller.email,
-    name: seller.name,
-    password: generatedPassword,
-    storeName: shopName || "",
-  }).catch(() => {});
+  if (addingToExistingOwner && store) {
+    void recordAuditLog({
+      actorId: reviewedBy,
+      action: "ADMIN_STORE_CREATED_FOR_EXISTING_SELLER",
+      targetType: "Store",
+      targetId: store._id,
+      after: { ownerId: String(seller._id), shopName: store.shopName },
+    });
+    emitNotificationEvent(NOTIFICATION_EVENTS.STORE_APPLICATION_APPROVED, {
+      sellerId: seller._id,
+      shopName: store.shopName,
+    }).catch(() => {});
+  }
+
+  if (seller.email) {
+    sendVendorWelcomeEmail({
+      email: seller.email,
+      name: seller.name,
+      password: generatedPassword,
+      storeName: shopName || "",
+    }).catch(() => {});
+  }
 
   return {
     seller: {
@@ -512,10 +601,13 @@ export async function createVendorAccountByAdmin({
       phone: seller.phone,
     },
     store: store ? { id: store._id, shopName: store.shopName } : null,
-    credentials: {
-      email: seller.email,
-      password: generatedPassword,
-    },
+    credentials: addingToExistingOwner
+      ? null
+      : {
+          email: seller.email,
+          password: generatedPassword,
+        },
+    addedToExistingSeller: addingToExistingOwner,
   };
 }
 

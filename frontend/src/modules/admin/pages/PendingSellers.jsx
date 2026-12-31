@@ -666,7 +666,7 @@ const PendingSellers = ({
                             >
                                 <div className="grid grid-cols-1 lg:grid-cols-12">
                                     {/* Sidebar Info */}
-                                    <div className="lg:col-span-4 bg-slate-50 p-4 border-r border-slate-100">
+                                    <div className="lg:col-span-4 bg-slate-50 p-4 border-r border-slate-100 flex flex-col">
                                         <div className="flex justify-between items-start mb-8">
                                             <div className="h-20 w-20 rounded-xl bg-white shadow-xl flex items-center justify-center ds-stat-large font-bold text-primary border-4 border-white">
                                                 {(viewingSeller.shopName || 'S').charAt(0)}
@@ -720,6 +720,26 @@ const PendingSellers = ({
                                                 </p>
                                             </div>
                                         </div>
+                                        {viewingSeller.businessModel && (
+                                            <div className="mt-8 lg:mt-auto pt-6 border-t border-slate-200 text-xs text-slate-600">
+                                                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Business Model</h4>
+                                                {viewingSeller.businessModel === 'commission' ? (
+                                                    <Badge variant="info">Commission</Badge>
+                                                ) : viewingSeller.businessModel === 'subscription' ? (
+                                                    <div className="space-y-1">
+                                                        <Badge variant="success">Subscription</Badge>
+                                                        {viewingSeller.subscription ? (
+                                                            <>
+                                                                <p className="font-bold text-slate-800 pt-2">{viewingSeller.subscription.name}</p>
+                                                                <p>{viewingSeller.subscription.isComplimentary ? 'Complimentary' : viewingSeller.subscription.price != null ? `₹${Number(viewingSeller.subscription.price).toLocaleString('en-IN')}` : 'Price unavailable'}</p>
+                                                                <p>{viewingSeller.subscription.shopCount ?? '—'} shops · {viewingSeller.subscription.productCountPerShop ?? '—'} products per shop</p>
+                                                                <p>Valid until {new Date(viewingSeller.subscription.currentPeriodEnd).toLocaleDateString('en-IN')}</p>
+                                                            </>
+                                                        ) : <p className="pt-2">No active subscription</p>}
+                                                    </div>
+                                                ) : null}
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* Main Review Section */}

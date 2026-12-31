@@ -209,6 +209,11 @@ const ActiveSellers = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isCreatingVendor, setIsCreatingVendor] = useState(false);
   const [isMapOpen, setIsMapOpen] = useState(false);
+  const [sellerMode, setSellerMode] = useState("new");
+  const [existingOwnerId, setExistingOwnerId] = useState("");
+  const [registeredOwners, setRegisteredOwners] = useState([]);
+  const [loadingRegisteredOwners, setLoadingRegisteredOwners] = useState(false);
+  const [ownerSearch, setOwnerSearch] = useState("");
 
   const INITIAL_CREATE_FORM = {
     name: "",
@@ -272,16 +277,47 @@ const ActiveSellers = () => {
 
   const handleCreateVendorSubmit = async (e) => {
     e.preventDefault();
-    if (!createForm.name || !createForm.email || !createForm.phone) {
+    const isExisting = sellerMode === "existing";
+    if (isExisting) {
+      if (!existingOwnerId) {
+        toast.error("Please select an already registered seller");
+        return;
+      }
+      if (!createForm.shopName.trim()) {
+        toast.error("Shop name is required");
+        return;
+      }
+    } else if (!createForm.name || !createForm.email || !createForm.phone) {
       toast.error("Owner name, email, and phone are required");
       return;
     }
+
+    const payload = isExisting
+      ? {
+          ...createForm,
+          existingOwnerId,
+          subscriptionPlanId: "",
+        }
+      : {
+          ...createForm,
+          subscriptionPlanId:
+            createForm.businessModel === "subscription" ? createForm.subscriptionPlanId : "",
+        };
+
     setIsCreatingVendor(true);
     try {
-      const res = await adminApi.createVendorAccount(createForm);
-      toast.success(res.data?.message || "Seller account & shop created successfully! Credentials emailed.");
+      const res = await adminApi.createVendorAccount(payload);
+      toast.success(
+        res.data?.message ||
+          (isExisting
+            ? "New shop added to existing seller account!"
+            : "Seller account & shop created successfully! Credentials emailed."),
+      );
       setIsCreateModalOpen(false);
       setCreateForm(INITIAL_CREATE_FORM);
+      setSellerMode("new");
+      setExistingOwnerId("");
+      setOwnerSearch("");
       setRefreshTick((v) => v + 1);
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || "Failed to create vendor account");
@@ -349,6 +385,51 @@ const ActiveSellers = () => {
     };
     fetchSubscriptionPlans();
   }, []);
+
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    let active = true;
+    const loadRegisteredOwners = async () => {
+      setLoadingRegisteredOwners(true);
+      try {
+        const res = await adminApi.getSellerOwners();
+        const list = res.data?.results || res.data?.result || [];
+        if (active && Array.isArray(list)) {
+          setRegisteredOwners(list);
+        }
+      } catch (err) {
+        if (active) {
+          toast.error("Failed to load registered sellers");
+        }
+      } finally {
+        if (active) setLoadingRegisteredOwners(false);
+      }
+    };
+    loadRegisteredOwners();
+    return () => {
+      active = false;
+    };
+  }, [isCreateModalOpen]);
+
+  const filteredRegisteredOwners = useMemo(() => {
+    const q = ownerSearch.trim().toLowerCase();
+    if (!q) return registeredOwners;
+    return registeredOwners.filter((o) => {
+      const fields = [
+        o.name,
+        o.email,
+        o.phone,
+        ...(Array.isArray(o.shopNames) ? o.shopNames : []),
+        ...(Array.isArray(o.shopCodes) ? o.shopCodes : []),
+      ];
+      return fields.some((val) => String(val || "").toLowerCase().includes(q));
+    });
+  }, [registeredOwners, ownerSearch]);
+
+  const selectedExistingOwner = useMemo(
+    () => registeredOwners.find((o) => o.id === existingOwnerId) || null,
+    [registeredOwners, existingOwnerId],
+  );
 
   useEffect(() => {
     if (!selectedSeller) {
@@ -1525,10 +1606,14 @@ const ActiveSellers = () => {
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                     <HiOutlineBuildingOffice2 className="h-5 w-5 text-brand-600" />
-                    Create Seller Account & Setup Shop
+                    {sellerMode === "existing"
+                      ? "Add Shop for Registered Seller"
+                      : "Create Seller Account & Setup Shop"}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Super Admin can create a new seller account and configure their store on their behalf.
+                    {sellerMode === "existing"
+                      ? "Select an already registered seller account and configure a new shop under them."
+                      : "Super Admin can create a new seller account and configure their store on their behalf."}
                   </p>
                 </div>
                 <button
@@ -1545,62 +1630,215 @@ const ActiveSellers = () => {
                   <h4 className="text-xs font-black uppercase tracking-wider text-brand-700 mb-3 bg-brand-50/60 px-3 py-1.5 rounded-lg inline-block">
                     1. Seller Owner Credentials & Account
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Owner Name <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={createForm.name}
-                        onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-                        placeholder="e.g. Ramesh Kumar"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
-                      />
-                    </div>
 
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Login Email <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={createForm.email}
-                        onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                        placeholder="seller@example.com"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Phone Number <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="tel"
-                        required
-                        value={createForm.phone}
-                        onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
-                        placeholder="+91 9876543210"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Password (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={createForm.password}
-                        onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-                        placeholder="Auto-generated if empty"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl mb-4">
+                    <button
+                      type="button"
+                      onClick={() => setSellerMode("new")}
+                      className={cn(
+                        "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer",
+                        sellerMode === "new"
+                          ? "bg-white text-brand-700 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900",
+                      )}
+                    >
+                      New Seller Account
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSellerMode("existing")}
+                      className={cn(
+                        "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center cursor-pointer",
+                        sellerMode === "existing"
+                          ? "bg-white text-brand-700 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900",
+                      )}
+                    >
+                      Existing Registered Seller
+                    </button>
                   </div>
+
+                  {sellerMode === "existing" ? (
+                    <div className="space-y-3 p-4 bg-slate-50 border border-slate-200/80 rounded-2xl">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Search & Select Registered Seller <span className="text-rose-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <HiOutlineMagnifyingGlass className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                          <input
+                            type="text"
+                            value={ownerSearch}
+                            onChange={(e) => setOwnerSearch(e.target.value)}
+                            placeholder="Search by owner name, shop name, email, phone or shop ID..."
+                            className="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-brand-500 outline-none"
+                          />
+                          {ownerSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setOwnerSearch("")}
+                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                              title="Clear search"
+                            >
+                              <HiOutlineXMark className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 custom-scrollbar">
+                        {loadingRegisteredOwners ? (
+                          <div className="px-3.5 py-4 text-xs font-medium text-slate-500 text-center">
+                            Loading registered sellers...
+                          </div>
+                        ) : filteredRegisteredOwners.length === 0 ? (
+                          <div className="px-3.5 py-4 text-xs font-medium text-slate-500 text-center">
+                            No matching sellers found
+                          </div>
+                        ) : (
+                          filteredRegisteredOwners.map((owner) => {
+                            const eligible =
+                              owner.isVerified &&
+                              owner.applicationStatus === "approved" &&
+                              owner.isActive !== false;
+                            const isSelected = existingOwnerId === owner.id;
+                            const shopsLabel =
+                              Array.isArray(owner.shopNames) && owner.shopNames.length
+                                ? owner.shopNames.join(", ")
+                                : "No shops yet";
+                            return (
+                              <button
+                                key={owner.id}
+                                type="button"
+                                disabled={!eligible}
+                                onClick={() => setExistingOwnerId(owner.id)}
+                                className={cn(
+                                  "w-full px-3.5 py-2.5 text-left transition-colors flex items-start justify-between gap-2",
+                                  eligible ? "cursor-pointer hover:bg-slate-50" : "opacity-55 cursor-not-allowed bg-slate-50/60",
+                                  isSelected && "bg-emerald-50 hover:bg-emerald-50 ring-1 ring-inset ring-emerald-300",
+                                )}
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold text-slate-900 truncate">
+                                    {owner.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-600 truncate">
+                                    {shopsLabel}
+                                  </p>
+                                  <p className="text-[10px] text-slate-400 truncate">
+                                    {owner.email || "No email"}
+                                    {owner.phone ? ` · ${owner.phone}` : ""}
+                                  </p>
+                                </div>
+                                <div className="flex flex-col items-end gap-1 shrink-0">
+                                  <Badge
+                                    variant={eligible ? "success" : "warning"}
+                                    className="text-[10px] font-bold"
+                                  >
+                                    {eligible
+                                      ? `${owner.shopCount} ${owner.shopCount === 1 ? "shop" : "shops"}`
+                                      : owner.applicationStatus !== "approved"
+                                      ? "Pending"
+                                      : "Blocked"}
+                                  </Badge>
+                                  {isSelected && (
+                                    <span className="text-[10px] font-bold text-emerald-700">
+                                      Selected
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {selectedExistingOwner && (
+                        <div className="p-3 bg-white border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-900 truncate">
+                              {selectedExistingOwner.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {selectedExistingOwner.email}
+                              {selectedExistingOwner.phone ? ` · ${selectedExistingOwner.phone}` : ""}
+                            </p>
+                            {selectedExistingOwner.shopNames?.length > 0 && (
+                              <p className="text-[10px] text-slate-500 truncate mt-0.5">
+                                Existing shops: {selectedExistingOwner.shopNames.join(", ")}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant="success" className="text-[10px] font-bold">
+                              {selectedExistingOwner.shopCount}{" "}
+                              {selectedExistingOwner.shopCount === 1 ? "shop" : "shops"}
+                            </Badge>
+                            <Badge className="text-[10px] font-bold capitalize">
+                              {selectedExistingOwner.businessModel || "Model unset"}
+                            </Badge>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Owner Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={createForm.name}
+                          onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
+                          placeholder="e.g. Ramesh Kumar"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Login Email <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={createForm.email}
+                          onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
+                          placeholder="seller@example.com"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Phone Number <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="tel"
+                          required
+                          value={createForm.phone}
+                          onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
+                          placeholder="+91 9876543210"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Password (Optional)
+                        </label>
+                        <input
+                          type="text"
+                          value={createForm.password}
+                          onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
+                          placeholder="Auto-generated if empty"
+                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. Shop Profile & Categories */}
@@ -1994,35 +2232,46 @@ const ActiveSellers = () => {
                   </h4>
                   
                   <div className="p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-4">
-                    {/* Model Type Selector Tabs */}
-                    <div className="grid grid-cols-2 gap-2 bg-slate-200/60 p-1 rounded-xl">
-                      <button
-                        type="button"
-                        onClick={() => setCreateForm((prev) => ({ ...prev, businessModel: "commission" }))}
-                        className={cn(
-                          "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center",
-                          createForm.businessModel === "commission"
-                            ? "bg-white text-brand-700 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
-                        )}
-                      >
-                        Commission Based
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCreateForm((prev) => ({ ...prev, businessModel: "subscription" }))}
-                        className={cn(
-                          "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center",
-                          createForm.businessModel === "subscription"
-                            ? "bg-white text-brand-700 shadow-sm"
-                            : "text-slate-600 hover:text-slate-900"
-                        )}
-                      >
-                        Subscription Plan
-                      </button>
-                    </div>
+                    {sellerMode === "existing" ? (
+                      <p className="text-xs text-slate-600">
+                        Account-level business model{" "}
+                        <span className="font-bold text-slate-900 capitalize">
+                          ({selectedExistingOwner?.businessModel || "not chosen yet"})
+                        </span>{" "}
+                        is preserved for this seller. You can optionally set a shop-wise commission
+                        override below.
+                      </p>
+                    ) : (
+                      /* Model Type Selector Tabs */
+                      <div className="grid grid-cols-2 gap-2 bg-slate-200/60 p-1 rounded-xl">
+                        <button
+                          type="button"
+                          onClick={() => setCreateForm((prev) => ({ ...prev, businessModel: "commission" }))}
+                          className={cn(
+                            "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center",
+                            createForm.businessModel === "commission"
+                              ? "bg-white text-brand-700 shadow-sm"
+                              : "text-slate-600 hover:text-slate-900"
+                          )}
+                        >
+                          Commission Based
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCreateForm((prev) => ({ ...prev, businessModel: "subscription" }))}
+                          className={cn(
+                            "py-2 px-3 rounded-lg text-xs font-bold transition-all text-center",
+                            createForm.businessModel === "subscription"
+                              ? "bg-white text-brand-700 shadow-sm"
+                              : "text-slate-600 hover:text-slate-900"
+                          )}
+                        >
+                          Subscription Plan
+                        </button>
+                      </div>
+                    )}
 
-                    {createForm.businessModel === "commission" ? (
+                    {sellerMode === "existing" || createForm.businessModel === "commission" ? (
                       <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-3">
                         <div className="flex items-center justify-between">
                           <label className="flex items-center gap-2 cursor-pointer">
@@ -2270,7 +2519,13 @@ const ActiveSellers = () => {
                     disabled={isCreatingVendor}
                     className="px-6 py-2.5 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-md transition-all disabled:opacity-60 flex items-center gap-2"
                   >
-                    {isCreatingVendor ? "Creating & Emailing..." : "Create Seller & Send Credentials"}
+                    {isCreatingVendor
+                      ? sellerMode === "existing"
+                        ? "Adding Shop..."
+                        : "Creating & Emailing..."
+                      : sellerMode === "existing"
+                      ? "Add Shop to Seller"
+                      : "Create Seller & Send Credentials"}
                   </button>
                 </div>
               </form>

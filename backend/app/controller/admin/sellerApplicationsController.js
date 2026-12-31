@@ -80,14 +80,18 @@ export const rejectSellerApplication = async (req, res) => {
 export const createVendorAccount = async (req, res) => {
   try {
     const {
-      name, email, phone, password, shopName, category, categories, city, state,
-      description, address, locality, pincode, serviceRadius, lat, lng,
-      aadharNumber, panNumber, gstNumber,
-      packagingCharge, packagingChargeEnabled, accountHolder,
-      accountNumber, ifsc, bankName, deliveryPolicy,
+      existingOwnerId,
+      name,
+      email,
+      phone,
+      shopName,
     } = req.body || {};
 
-    if (!name || !email || !phone) {
+    if (existingOwnerId) {
+      if (!String(shopName || "").trim()) {
+        return handleResponse(res, 400, "Shop name is required when adding a shop to an existing seller");
+      }
+    } else if (!name || !email || !phone) {
       return handleResponse(res, 400, "Name, email, and phone are required");
     }
 
@@ -96,14 +100,13 @@ export const createVendorAccount = async (req, res) => {
       reviewedBy: req.user?.id,
     });
 
-    return handleResponse(
-      res,
-      201,
-      "Vendor account created and welcome email dispatched successfully",
-      result,
-    );
+    const message = result.addedToExistingSeller
+      ? "New shop added to existing seller account successfully"
+      : "Vendor account created and welcome email dispatched successfully";
+
+    return handleResponse(res, 201, message, result);
   } catch (error) {
-    return handleResponse(res, 400, error.message);
+    return handleResponse(res, error.statusCode || 400, error.message);
   }
 };
 

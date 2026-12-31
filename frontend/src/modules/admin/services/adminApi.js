@@ -14,6 +14,7 @@ export const adminApi = {
     updateUserStatus: (id, data) => axiosInstance.patch(`/admin/users/${id}/status`, data),
     sendCustomerNotification: (id, data) => axiosInstance.post(`/admin/users/${id}/notify`, data),
     getActiveSellers: (params) => axiosInstance.get('/admin/sellers/active', { params }),
+    getSellerOwners: () => axiosInstance.get('/admin/sellers/owners'),
     getActiveSellerById: (id) => axiosInstance.get(`/admin/sellers/active/${id}`),
     getSellerLocations: (params) => axiosInstance.get('/admin/sellers/locations', { params }),
     getPendingSellers: (params) => axiosInstance.get('/admin/sellers/pending', { params }),

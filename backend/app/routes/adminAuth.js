@@ -83,6 +83,7 @@ import {
     updateUserStatus,
     sendCustomerNotification,
     getSellers,
+    getSellerOwners,
     getSellerLocations,
     sendMessageToSeller,
     getPlatformSettings,
@@ -456,6 +457,7 @@ router.post("/users/:id/notify", verifyToken, allowRoles("admin"), checkAdminPer
 router.get("/login-activities", verifyToken, allowSuperAdminOnly, getLoginActivities);
 router.delete("/login-activities/:id", verifyToken, allowSuperAdminOnly, terminateSession);
 router.get("/sellers", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellers);
+router.get("/sellers/owners", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellerOwners);
 router.get("/sellers/locations", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getSellerLocations);
 router.get("/sellers/active", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getActiveSellers);
 router.get("/sellers/active/:id", verifyToken, allowRoles("admin"), checkAdminPermission("sellers"), getActiveSellerById);

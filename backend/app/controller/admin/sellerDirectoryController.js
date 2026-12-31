@@ -5,6 +5,7 @@ import {
   getActiveSellerByIdData,
   getSellerLocationsData,
   getSellerOptions,
+  getSellerOwnerOptions,
 } from "../../services/admin/sellerDirectoryService.js";
 import SellerMessage from "../../models/sellerMessage.js";
 
@@ -112,6 +113,15 @@ export const getSellers = async (req, res) => {
   try {
     const sellers = await getSellerOptions();
     return handleResponse(res, 200, "Sellers fetched", sellers);
+  } catch (error) {
+    return handleResponse(res, 500, error.message);
+  }
+};
+
+export const getSellerOwners = async (req, res) => {
+  try {
+    const owners = await getSellerOwnerOptions();
+    return handleResponse(res, 200, "Registered seller owners fetched", owners);
   } catch (error) {
     return handleResponse(res, 500, error.message);
   }

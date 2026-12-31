@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Store from "../../models/store.js";
+import Seller from "../../models/seller.js";
 import Order from "../../models/order.js";
 import Product from "../../models/product.js";
 import { buildKey, getOrSet } from "../cacheService.js";
@@ -765,4 +766,47 @@ export async function getSellerOptions() {
     .select("_id shopName category")
     .sort({ shopName: 1 })
     .lean();
+}
+
+export async function getSellerOwnerOptions() {
+  const owners = await Seller.find({
+    accountType: { $ne: "staff" },
+    applicationStatus: { $ne: "rejected" },
+    $or: [{ parentId: { $exists: false } }, { parentId: null }],
+  })
+    .select("_id name email phone businessModel applicationStatus isVerified isActive")
+    .sort({ name: 1 })
+    .lean();
+
+  if (!owners.length) return [];
+
+  const counts = await Store.aggregate([
+    { $match: { ownerId: { $in: owners.map((o) => o._id) } } },
+    {
+      $group: {
+        _id: "$ownerId",
+        shopCount: { $sum: 1 },
+        shopNames: { $push: "$shopName" },
+        shopCodes: { $push: "$code" },
+      },
+    },
+  ]);
+  const storeMetaMap = new Map(counts.map((c) => [String(c._id), c]));
+
+  return owners.map((o) => {
+    const meta = storeMetaMap.get(String(o._id));
+    return {
+      id: String(o._id),
+      name: o.name || "Unnamed Seller",
+      email: o.email || "",
+      phone: o.phone || "",
+      businessModel: o.businessModel || null,
+      applicationStatus: o.applicationStatus || (o.isVerified ? "approved" : "pending"),
+      isVerified: o.isVerified === true,
+      isActive: o.isActive !== false,
+      shopCount: meta?.shopCount || 0,
+      shopNames: Array.isArray(meta?.shopNames) ? meta.shopNames.filter(Boolean) : [],
+      shopCodes: Array.isArray(meta?.shopCodes) ? meta.shopCodes.filter(Boolean) : [],
+    };
+  });
 }
